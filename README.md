@@ -62,7 +62,7 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 
 ## Instalação
 
-**Pelo CurseForge (recomendado):** procure **Magrão Community Addon** no app do CurseForge e instale. As atualizações chegam sozinhas.
+**Pelo CurseForge (recomendado):** instale pela [página do projeto](https://www.curseforge.com/projects/1834409) ou procure **Magrão Community Addon** no app do CurseForge. As atualizações chegam sozinhas.
 
 **Manual:**
 1. Baixe o `MagraoCommunityAddon-vX.Y.Z-forever.zip` na [última versão](https://github.com/Magrao456/MagraoCommunity-Addon-Wow-Forever/releases/latest).
