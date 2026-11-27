@@ -1,0 +1,26 @@
+# Publica no CurseForge sozinho quando uma tag de versão (v1.2.3) é enviada
+name: Publicar no CurseForge
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # cria a Release no GitHub com o mesmo zip
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Empacotar e enviar
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -g 1.60.1

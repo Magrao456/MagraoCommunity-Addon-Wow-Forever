@@ -1,0 +1,333 @@
+-- ============================================================================
+-- Magrão Community Addon
+-- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
+-- Todos os direitos reservados. © Magrão Community
+-- ============================================================================
+-- Magrão Community Addon - Boas-vindas, novidades e "tudo que o addon tem"
+-- Abre ao entrar no jogo (e a cada /reload). Na primeira vez pergunta o idioma.
+local _, M = ...
+local T = M.T
+
+local Mod = M:NewModule("sobre", T("Sobre"), {
+	enabled = true,
+	mostrarAoEntrar = true,
+})
+Mod.description = T("Janela de boas-vindas com quem criou o addon, o Discord da comunidade, as novidades de cada versão e um resumo de tudo que o addon tem.")
+
+Mod.options = {
+	{ type = "check", key = "mostrarAoEntrar", label = "Mostrar a janela de boas-vindas ao entrar no jogo" },
+	{ type = "button", label = "Abrir agora", func = function() M.ShowWelcome() end },
+}
+
+local INSTAGRAM = "@Oliveirareal7"
+local DISCORD_USER = "magrao_."
+local DISCORD_LINK = "https://discord.gg/BwWEpDnJC7"
+
+---------------------------------------------------------------------------
+-- Textos (cada linha é traduzida)
+---------------------------------------------------------------------------
+-- { "h", título } = cabeçalho; { "t", texto } = linha normal; { "s", texto } = linha menor
+local INICIO = {
+	{ "h", "Bem-vindo ao Magrão Community Addon!" },
+	{ "t", "Um addon só que junta mapa, guias, missões, bolsas, vendas e muito mais, feito para a comunidade do WoW Forever." },
+	{ "t", " " },
+	{ "h", "Quem criou" },
+	{ "t", "Magrão  ·  Instagram: |cffffd100@Oliveirareal7|r  ·  Discord: |cffffd100magrao_.|r" },
+	{ "t", " " },
+	{ "h", "Comunidade no Discord" },
+	{ "t", "Tire dúvidas, mande sugestões e acompanhe as novidades. O link está logo abaixo: clique em \"Copiar link\" e cole no navegador." },
+	{ "t", " " },
+	{ "h", "Primeiros passos" },
+	{ "t", "· |cffffd100/magrao|r abre as configurações (ou clique no ícone do minimapa)." },
+	{ "t", "· |cffffd100/magrao guia|r escolhe uma guia de up da Horda." },
+	{ "t", "· |cffffd100/xp|r mostra as missões e o XP que elas dão." },
+	{ "t", "· Ctrl + clique no mapa marca o seu destino (seta amarela)." },
+}
+
+local NOVIDADES = {
+	{ "h", "Versão 1.2.2" },
+	{ "t", "· Janela própria de detalhes da missão, com ícones; o mapa não se mexe." },
+	{ "t", "· \"Seguir esta missão\": a seta vai sozinha de objetivo em objetivo e depois para a entrega." },
+	{ "t", "· Clicar numa missão já põe a seta nela; compartilhar todas as missões num clique." },
+	{ "t", "· Ícones de leiloeiro, banco, mercadores e voos no minimapa." },
+	{ "t", "· Marcar e desmarcar no mapa corrigidos; o mapa não troca de zona em combate." },
+	{ "t", " " },
+	{ "h", "Versão 1.2.1" },
+	{ "t", "· Nomes de vilas e cidades (Encruzilhada, Vila Catraca etc.) sempre visíveis no mapa." },
+	{ "t", "· Busca de locais: encontra vilas e cidades em português ou inglês e vai até elas suavemente." },
+	{ "t", "· Clique nos ícones do mapa (loja, banco, mestre de voo) marca a seta até lá." },
+	{ "t", "· Correção: a bolsa de herbalismo, mineração ou reagentes abre a janela unificada." },
+	{ "t", "· Bolsas de profissão e reagentes agora aparecem com as outras; só os baús do banco abrem a janela do banco." },
+	{ "t", "· Créditos e licenças de terceiros removidos: tudo é da Magrão Community." },
+	{ "t", "· Guias e textos atualizados, sem menções a outros projetos." },
+	{ "t", " " },
+	{ "h", "Versão 1.2.0" },
+	{ "t", "· Mapa único: tudo no continente, sem trocar de mapa." },
+	{ "t", "· Terreno realista (visto de cima) em todas as zonas, com o mar azul." },
+	{ "t", "· Nomes e níveis das zonas, mestres de voo e zepelins no continente." },
+	{ "t", "· Botão \"Onde estou\": o mapa vai até você e acompanha." },
+	{ "t", "· O mapa abre onde você parou; arrastar passa para as regiões vizinhas." },
+	{ "t", "· Ícones das missões no mapa: objetivos, onde entregar (?) e missões novas (!)." },
+	{ "t", "· Seta amarela só sua (lugar marcado, missão ou membro do grupo); a da guia fica na guia." },
+	{ "t", "· Distâncias em metros e quilômetros." },
+	{ "t", "· Barra de XP com o XP das missões prontas em verde; clique para ver a lista." },
+	{ "t", "· Bússola no minimapa e valor do equipamento na janela do personagem." },
+	{ "t", "· Destruir item com um clique e pegar o item de missão que não cabia." },
+	{ "t", "· Janela de boas-vindas, novidades e escolha de idioma na primeira vez." },
+	{ "t", " " },
+	{ "h", "Versão 1.1.0" },
+	{ "t", "· Módulo Missões: aceitar e entregar sozinho, voo automático da guia, avisos ao grupo." },
+	{ "t", "· Navegação com seta, linha pontilhada no mapa e \"Ir até...\" alguém do grupo." },
+	{ "t", "· Aba de treino no grimório." },
+	{ "t", "· Idiomas: português, inglês e espanhol." },
+	{ "t", " " },
+	{ "h", "Versão 1.0.0" },
+	{ "t", "· Primeira versão: busca no mapa, vendas, destruir itens, bolsas unificadas e guias da Horda 1-38." },
+}
+
+local TUDO = {
+	{ "h", "Mapa" },
+	{ "t", "· Busca de locais: digite o nome e o mapa vai até lá." },
+	{ "t", "· Mapa único com terreno realista, zoom suave que segue o mouse e mar azul." },
+	{ "t", "· Nomes e níveis das zonas, voos, zepelins, navios, masmorras, serviços das cidades." },
+	{ "t", "· Revela as áreas não exploradas. Botão \"Onde estou\" que acompanha você." },
+	{ "t", "· Bússola (N, S, L, O) no minimapa." },
+	{ "h", "Missões no mapa" },
+	{ "t", "· Onde ficam os objetivos que faltam, onde entregar (?) e quem tem missão nova (!)." },
+	{ "t", "· Clique num ícone para marcar o caminho até ele." },
+	{ "h", "Navegação" },
+	{ "t", "· Seta verde da guia e seta amarela só sua, com distância em metros/km." },
+	{ "t", "· Ctrl + clique em qualquer lugar do mapa marca; botão direito na seta apaga." },
+	{ "t", "· \"Ir até...\" segue alguém do grupo. Linha pontilhada no mapa até o destino." },
+	{ "h", "Guias" },
+	{ "t", "· Guias de up da Horda do 1 ao 38, passo a passo." },
+	{ "t", "· Clique num passo para marcar no mapa." },
+	{ "h", "Missões" },
+	{ "t", "· Aceitar e entregar sozinho (com guia: só as missões da guia)." },
+	{ "t", "· Voo automático para o destino da guia. Avisos ao grupo." },
+	{ "h", "Experiência" },
+	{ "t", "· Pedaço verde na barra de XP com o XP das missões prontas." },
+	{ "t", "· Clique na barra (ou |cffffd100/xp|r) para ver cada missão e quanto falta para upar." },
+	{ "h", "Bolsas, vendas e itens" },
+	{ "t", "· Bolsas e banco unificados, com busca e valor de venda." },
+	{ "t", "· Vende o lixo e conserta sozinho no vendedor." },
+	{ "t", "· Destruir os itens mais baratos com um clique quando a bolsa enche." },
+	{ "t", "· Saque rápido e tecla para saquear o corpo mais perto." },
+	{ "t", "· Valor do equipamento na janela do personagem e no Inspecionar." },
+	{ "h", "Treino" },
+	{ "t", "· Aba no grimório com as magias que você já pode aprender e as próximas." },
+	{ "h", "Comandos" },
+	{ "s", "/magrao  ·  /magrao guia  ·  /mapa <lugar>  ·  /caminho 45 60  ·  /xp  ·  /terreno" },
+}
+
+---------------------------------------------------------------------------
+-- Janela
+---------------------------------------------------------------------------
+local win
+local TABS = { { "Início", INICIO }, { "Novidades", NOVIDADES }, { "Tudo que o addon tem", TUDO } }
+
+local function Solid(f)
+	local t = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	t:SetPoint("TOPLEFT", 3, -3)
+	t:SetPoint("BOTTOMRIGHT", -3, 3)
+	t:SetColorTexture(0.06, 0.06, 0.07, 0.97)
+end
+
+local function Fill(lines)
+	local content = win.content
+	content.used = 0
+	local y = -4
+	local w = win.scroll:GetWidth() - 8
+	for _, l in ipairs(lines) do
+		content.used = content.used + 1
+		local fs = content.lines[content.used]
+		if not fs then
+			fs = content:CreateFontString(nil, "OVERLAY")
+			fs:SetJustifyH("LEFT")
+			content.lines[content.used] = fs
+		end
+		fs:SetFontObject(l[1] == "h" and "GameFontNormalLarge" or (l[1] == "s" and "GameFontHighlightSmall" or "GameFontHighlight"))
+		fs:SetWidth(w)
+		fs:ClearAllPoints()
+		if l[1] == "h" and content.used > 1 then y = y - 6 end
+		fs:SetPoint("TOPLEFT", 4, y)
+		fs:SetText(T(l[2]))
+		fs:Show()
+		y = y - (fs:GetStringHeight() or 14) - 3
+	end
+	for i = content.used + 1, #content.lines do content.lines[i]:Hide() end
+	content:SetHeight(-y + 8)
+	win.scroll:SetVerticalScroll(0)
+end
+
+local function SelectTab(i)
+	for j, b in ipairs(win.tabs) do
+		if j == i then b:LockHighlight() else b:UnlockHighlight() end
+	end
+	Fill(TABS[i][2])
+end
+
+local function CreateWelcome()
+	win = CreateFrame("Frame", "MagraoWelcome", UIParent, "BasicFrameTemplateWithInset")
+	win:SetSize(560, 470)
+	win:SetPoint("CENTER", 0, 30)
+	win:SetFrameStrata("FULLSCREEN_DIALOG")
+	win:SetToplevel(true)
+	Solid(win)
+	win:SetMovable(true)
+	win:EnableMouse(true)
+	win:RegisterForDrag("LeftButton")
+	win:SetScript("OnDragStart", win.StartMoving)
+	win:SetScript("OnDragStop", win.StopMovingOrSizing)
+	local title = win.TitleText or win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	if not win.TitleText then title:SetPoint("TOP", 0, -5) end
+	title:SetText("|cffff8000Magrão|r Community Addon  v" .. (M.VERSION or ""))
+
+	-- abas
+	win.tabs = {}
+	local x = 14
+	for i, tab in ipairs(TABS) do
+		local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+		b:SetText(T(tab[1]))
+		b:SetSize(math.max(110, (b:GetTextWidth() or 80) + 30), 24)
+		b:SetPoint("TOPLEFT", x, -30)
+		x = x + b:GetWidth() + 6
+		b:SetScript("OnClick", function() SelectTab(i) end)
+		win.tabs[i] = b
+	end
+
+	-- texto com rolagem
+	win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+	win.scroll:SetPoint("TOPLEFT", 16, -62)
+	win.scroll:SetPoint("BOTTOMRIGHT", -34, 96)
+	win.content = CreateFrame("Frame", nil, win.scroll)
+	win.content:SetSize(500, 10)
+	win.content.lines = {}
+	win.scroll:SetScrollChild(win.content)
+
+	-- rodapé: contatos e Discord
+	local sep = win:CreateTexture(nil, "ARTWORK")
+	sep:SetColorTexture(1, 0.82, 0, 0.35)
+	sep:SetHeight(1)
+	sep:SetPoint("BOTTOMLEFT", 14, 90)
+	sep:SetPoint("BOTTOMRIGHT", -14, 90)
+	local who = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	who:SetPoint("BOTTOMLEFT", 18, 66)
+	who:SetText((T("Criado por Magrão  ·  Instagram %s  ·  Discord %s")):format("|cffffffff" .. INSTAGRAM .. "|r", "|cffffffff" .. DISCORD_USER .. "|r"))
+
+	local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
+	box:SetSize(300, 22)
+	box:SetPoint("BOTTOMLEFT", 24, 38)
+	box:SetAutoFocus(false)
+	box:SetText(DISCORD_LINK)
+	box:SetCursorPosition(0)
+	-- o link não pode ser apagado: qualquer edição volta ao original
+	box:SetScript("OnTextChanged", function(self, user) if user and self:GetText() ~= DISCORD_LINK then self:SetText(DISCORD_LINK); self:HighlightText() end end)
+	box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	win.box = box
+
+	local hint = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	hint:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -4, -4)
+	hint:SetText(T("Clique em \"Copiar link\" e aperte Ctrl + C. Depois cole no navegador."))
+
+	local copy = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	copy:SetSize(110, 24)
+	copy:SetPoint("LEFT", box, "RIGHT", 10, 0)
+	copy:SetText(T("Copiar link"))
+	copy:SetScript("OnClick", function()
+		box:SetFocus()
+		box:HighlightText()
+		M.Print("link do Discord selecionado: aperte |cffffd100Ctrl + C|r para copiar.")
+	end)
+
+	local discord = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	discord:SetSize(120, 24)
+	discord:SetPoint("LEFT", copy, "RIGHT", 6, 0)
+	discord:SetText(T("Entrar no Discord"))
+	discord:SetScript("OnClick", function()
+		-- o jogo não deixa addons abrirem o navegador: copia o link pelo chat também
+		box:SetFocus()
+		box:HighlightText()
+		M.Print("Discord da comunidade: |cffffd100%s|r (aperte Ctrl + C na caixa de link e cole no navegador).", DISCORD_LINK)
+	end)
+
+	local close = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	close:SetSize(90, 22)
+	close:SetPoint("BOTTOMRIGHT", -16, 12)
+	close:SetText(T("Fechar"))
+	close:SetScript("OnClick", function() win:Hide() end)
+
+	local never = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
+	never:SetSize(22, 22)
+	never:SetPoint("BOTTOMLEFT", 14, 10)
+	never.text = never:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	never.text:SetPoint("LEFT", never, "RIGHT", 2, 0)
+	never.text:SetText(T("Mostrar ao entrar no jogo"))
+	never:SetScript("OnShow", function(self) self:SetChecked(Mod.db.mostrarAoEntrar) end)
+	never:SetScript("OnClick", function(self) Mod.db.mostrarAoEntrar = self:GetChecked() and true or false end)
+
+	tinsert(UISpecialFrames, "MagraoWelcome")
+	win:Hide()
+end
+
+function M.ShowWelcome(tab)
+	if not win then CreateWelcome() end
+	win:Show()
+	SelectTab(tab or 1)
+end
+
+---------------------------------------------------------------------------
+-- Primeira vez: escolher o idioma
+---------------------------------------------------------------------------
+local function LanguagePicker()
+	local f = CreateFrame("Frame", "MagraoLanguagePicker", UIParent, "BasicFrameTemplateWithInset")
+	f:SetSize(360, 230)
+	f:SetPoint("CENTER", 0, 60)
+	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	f:SetToplevel(true)
+	Solid(f)
+	f:EnableMouse(true)
+	local title = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	if not f.TitleText then title:SetPoint("TOP", 0, -5) end
+	title:SetText("|cffff8000Magrão|r Community Addon")
+	local q = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	q:SetPoint("TOP", 0, -36)
+	q:SetText("Idioma  ·  Language  ·  Idioma")
+	local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sub:SetPoint("TOP", q, "BOTTOM", 0, -6)
+	sub:SetText("Escolha o idioma do addon  ·  Choose the addon language  ·  Elige el idioma")
+	local y = -86
+	for _, l in ipairs(M.LANGS) do
+		local code, name = l[1], l[2]
+		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		b:SetSize(220, 28)
+		b:SetPoint("TOP", 0, y)
+		b:SetText(name)
+		y = y - 34
+		b:SetScript("OnClick", function()
+			MagraoDB.idiomaEscolhido = true
+			f:Hide()
+			if code ~= (MagraoDB.idioma or "pt") then
+				MagraoDB.idioma = code
+				ReloadUI() -- os textos do addon são montados ao carregar
+			else
+				M.ShowWelcome()
+			end
+		end)
+	end
+	-- fechar sem escolher: fica o idioma atual e não pergunta de novo
+	if type(f.CloseButton) == "table" then f.CloseButton:HookScript("OnClick", function() MagraoDB.idiomaEscolhido = true end) end
+	f:Show()
+end
+
+function Mod:OnLogin()
+	C_Timer.After(1.5, function()
+		if not MagraoDB.idiomaEscolhido then
+			LanguagePicker()
+		elseif Mod.db.mostrarAoEntrar then
+			M.ShowWelcome()
+		end
+	end)
+end

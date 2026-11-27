@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="MAGRAO_CONFIG" header="MAGRAO" category="ADDONS">MagraoBinding("config")</Binding>
+	<Binding name="MAGRAO_GUIDE" category="ADDONS">MagraoBinding("guide")</Binding>
+	<Binding name="MAGRAO_GUIDE_SKIP" category="ADDONS">MagraoBinding("skip")</Binding>
+	<Binding name="MAGRAO_DESTROY" category="ADDONS">MagraoBinding("destroy")</Binding>
+	<Binding name="MAGRAO_TRAINING" category="ADDONS">MagraoBinding("training")</Binding>
+	<Binding name="MAGRAO_SELLJUNK" category="ADDONS">MagraoBinding("sell")</Binding>
+</Bindings>

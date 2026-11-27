@@ -1,0 +1,70 @@
+## Interface: 16001
+## Title: |cffff8000Magrão|r Community Addon
+## Notes: Tudo em um: mapa, vendas, destruir itens, bolsas, treino, missões automáticas e guias da Horda 1-38. PT-BR / EN / ES.
+## Notes-enUS: All in one: map, selling, item deletion, bags, trainer, quest automation and Horde guides 1-38.
+## Notes-esES: Todo en uno: mapa, ventas, destruir objetos, bolsas, entrenador, misiones automáticas y guías de la Horda 1-38.
+## Author: Magrão Community (Discord: magrao_.)
+## Version: @project-version@
+## Category: Interface
+## SavedVariables: MagraoDB
+## SavedVariablesPerCharacter: MagraoCharDB
+## IconTexture: 134269
+## AddonCompartmentFunc: MagraoCommunity_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: MagraoCommunity_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: MagraoCommunity_OnCompartmentLeave
+
+core\Core.lua
+locales\en.lua
+locales\es.lua
+core\Config.lua
+
+dados\niveis.lua
+dados\revelar.lua
+dados\pontos.lua
+dados\nomes.lua
+dados\vilas.lua
+dados\servicos.lua
+dados\servicos_nomes.lua
+dados\zonemasks.lua
+dados\terreno.lua
+dados\missoes.lua
+dados\missoes_xp.lua
+dados\treino\Druid.lua
+dados\treino\Hunter.lua
+dados\treino\Mage.lua
+dados\treino\Paladin.lua
+dados\treino\Priest.lua
+dados\treino\Rogue.lua
+dados\treino\Shaman.lua
+dados\treino\Warlock.lua
+dados\treino\Warrior.lua
+
+modules\Mapa.lua
+modules\Navegacao.lua
+modules\MapaMissoes.lua
+modules\DetalhesMissao.lua
+modules\Vendas.lua
+modules\Destruir.lua
+modules\Saque.lua
+modules\Bolsas.lua
+modules\Treino.lua
+modules\Missoes.lua
+modules\Experiencia.lua
+modules\Guias.lua
+modules\Sobre.lua
+
+guias\pt\Horda-01-12_Durotar.lua
+guias\pt\Horda-01-14_Tirisfal.lua
+guias\pt\Horda-01-12_Mulgore.lua
+guias\pt\Horda-12-22_Sertoes.lua
+guias\pt\Horda-20-38_SendasDoRio.lua
+guias\en\Horda-01-12_Durotar.lua
+guias\en\Horda-01-14_Tirisfal.lua
+guias\en\Horda-01-12_Mulgore.lua
+guias\en\Horda-12-22_Sertoes.lua
+guias\en\Horda-20-38_SendasDoRio.lua
+guias\es\Horda-01-12_Durotar.lua
+guias\es\Horda-01-14_Tirisfal.lua
+guias\es\Horda-01-12_Mulgore.lua
+guias\es\Horda-12-22_Sertoes.lua
+guias\es\Horda-20-38_SendasDoRio.lua

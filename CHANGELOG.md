@@ -1,0 +1,101 @@
+# Magrão Community Addon — Changelog
+
+Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
+Comunidade: https://discord.gg/BwWEpDnJC7
+
+## v1.2.2
+
+### Missões
+- **Janela própria de detalhes da missão**: clicar numa missão (lista do mapa, ícone ou rastreador) abre uma janela com objetivos, texto e recompensas, e o mapa não se mexe nem pisca.
+- Tudo com **ícones fáceis de identificar**: tipo de cada objetivo (monstro, item, objeto), progresso em destaque, nível na cor da dificuldade, recompensas só com ícone e borda da qualidade.
+- **Seguir esta missão**: rastreia, deixa em destaque e põe a seta amarela no próximo objetivo; a seta pula sozinha para o próximo e, com a missão pronta, para o NPC de entrega.
+- **Clicar numa missão já põe a seta nela** (pode desligar nas opções do Mapa).
+- **Compartilhar todas as missões** com o grupo num clique, da de nível mais alto para a mais baixa (botão no mapa e na janela).
+
+### Mapa e seta
+- **Ícones no minimapa**: leiloeiro, banco, estalagem, mercadores, treinadores, voos e mais, em volta de você, seguindo zoom e rotação.
+- **Marcar no mapa ficou confiável**: no mapa único qualquer clique no continente marca, um tremido da mão não cancela o clique e os ícones de voo, área e masmorra também marcam.
+- **Marcar outro lugar troca a seta** e **desmarcar com o botão direito apaga de verdade**; uma missão seguida não passa mais por cima da sua marcação depois de /reload.
+
+### Correções
+- O mapa não troca de zona durante o combate (evita "Ação falhou devido a um AddOn").
+- Proteção contra valores ocultos do WoW Forever na distância da guia, na seta do grupo, na bússola e nos serviços.
+- Reparo automático e página de missão do jogo mais seguros; traduções que faltavam em inglês e espanhol.
+
+## v1.2.1
+
+### Mapa
+- **Nomes de vilas e cidades sempre visíveis**: Encruzilhada, Vila Catraca, Orgrimmar, Cidade Baixa etc. aparecem ao abrir o mapa, sem precisar aproximar ou carregar nada.
+- Os nomes agora vêm dos pontos de voo e dos pontos de área do próprio jogo; funcionam no mapa da zona e no continente.
+- A opção "Nomes das vilas e cidades" continua podendo desligar os rótulos.
+- **Busca de locais corrigida**: agora encontra vilas e cidades (Vila Catraca, Encruzilhada, Angra do Butim...) sem precisar explorar ou visitar antes.
+- A busca aceita o nome em **português ou inglês** ("encruzilhada" ou "crossroads"), com ou sem artigo.
+- Ao escolher um resultado, o mapa **desliza e aproxima suavemente** até o lugar certo, sem dar saltos bruscos.
+- **Clique nos ícones do mapa também marca destino**: loja, banco, mestre de voo, masmorra, zepelim etc. colocam a seta amarela no ponto exato. Botão direito no ícone apaga.
+
+### Bolsas
+- **Correção**: o clique na bolsa de herbalismo, mineração ou reagentes (ID 5 no WoW Forever) agora abre a janela unificada.
+- Bolsas de profissão e reagentes passam a aparecer junto com as outras; somente os baús do banco (ID 6 em diante) abrem a janela do banco.
+- A chaveira continua abrindo a janela de bolsas, como antes.
+
+### Guias
+- Grupos das guias renomeados para **Magrão Community**; links antigos de vídeo trocados pelo Discord da comunidade.
+- Marcadores de cor das guias passaram a usar o formato interno do addon (`|cMC_`), sem identificadores de outros projetos.
+
+### Geral
+- **Créditos e licenças de terceiros removidos**: agora apenas a Magrão Community aparece nos arquivos, nas traduções e na janela de configurações.
+- Removida a seção "Addons substituídos" (e suas traduções), que listava projetos externos.
+- Cabeçalhos e textos com acentuação corrompida corrigidos.
+
+## v1.2.0
+
+### Mapa
+- **Mapa único**: tudo fica no continente, sem trocar de mapa. Ao abrir uma zona, o mapa mostra o continente já com zoom nela.
+- **Terreno realista** visto de cima em todas as zonas, com o mar em azul.
+- Zoom suave que acompanha o mouse; a rodinha não pula mais para outro mapa.
+- Arrastar o mapa passa para as regiões vizinhas.
+- O mapa **abre onde você parou** (mesma região, zoom e posição).
+- Nomes e faixas de nível das zonas no continente.
+- Mestres de voo, zepelins, navios e masmorras no continente.
+- Botão **"Onde estou"**: o mapa vai até você e acompanha enquanto anda.
+- Clique esquerdo não troca de mapa sem querer.
+- Coordenadas repetidas removidas (ficam as do jogo).
+- **Bússola** no minimapa (N, S, L, O).
+
+### Missões no mapa
+- Ícones dos **objetivos** que faltam (monstros, itens e objetos).
+- **"?"** onde entregar as missões prontas e **"!"** nas missões que você já pode pegar.
+- Clique num ícone para marcar o caminho até ele.
+- Opção para esconder a área azul de objetivos do jogo.
+
+### Navegação
+- **Seta amarela pessoal**: lugar marcado no mapa, missão marcada ou membro do grupo.
+- A seta verde da guia fica sempre na guia.
+- Ctrl + clique em qualquer lugar do mapa marca; botão direito na seta ou no marcador apaga.
+- Distâncias em **metros e quilômetros**.
+
+### Experiência
+- Barra de XP com um **pedaço verde** mostrando o XP das missões prontas para entregar.
+- Clique na barra (ou `/xp`) para ver a lista de missões, o XP de cada uma e quanto falta para upar.
+
+### Itens e personagem
+- **Destruir com um clique**, sem confirmação dupla, e pegar logo em seguida o item que estava esperando.
+- Quando um **item de missão** não cabe nas bolsas, a janela de destruir abre sozinha.
+- **Valor do equipamento** no topo da janela do personagem.
+
+### Geral
+- **Janela de boas-vindas** com criador, Discord, novidades e "Tudo que o addon tem".
+- **Escolha de idioma** na primeira vez que o addon é aberto.
+- Janela de escolher guia com fundo sólido.
+- Correções de erros do mapa e do aviso "A ação falhou devido a um AddOn".
+
+## v1.1.0
+- Módulo **Missões**: aceitar e entregar sozinho (com guia ativa, só as missões da guia), voo automático para o destino da guia e avisos ao grupo.
+- **Navegação**: seta com distância, linha pontilhada no mapa e "Ir até..." alguém do grupo.
+- Aba de **treino no grimório**: magias que você já pode aprender e as próximas.
+- Valor de venda das bolsas e do equipamento (também no Inspecionar).
+- Ícone no menu de addons do minimapa.
+- Idiomas: **português, inglês e espanhol**.
+
+## v1.0.0
+- Primeira versão: busca de locais no mapa, ícones de serviços, vendas automáticas de lixo e reparo, destruir itens baratos, bolsas e banco unificados, saque rápido e guias de up da Horda do 1 ao 38.

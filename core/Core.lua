@@ -1,0 +1,422 @@
+-- ============================================================================
+-- Magrão Community Addon
+-- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
+-- Todos os direitos reservados. © Magrão Community
+-- ============================================================================
+-- Magrão Community Addon - núcleo
+local ADDON, M = ...
+_G.MagraoCommunity = M
+
+M.NAME = "Magrão Community Addon"
+M.COLOR = "|cffff8000"
+M.modules = {}
+M.byKey = {}
+
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+M.VERSION = GetMeta and GetMeta(ADDON, "Version") or "1.0"
+-- cópia de desenvolvimento (sem passar pelo empacotador): mostra "dev"
+if type(M.VERSION) ~= "string" or M.VERSION:find("@", 1, true) then M.VERSION = "dev" end
+
+---------------------------------------------------------------------------
+-- Idiomas: os textos são escritos em pt-BR e traduzidos pelos dicionários
+-- de locales/en.lua e locales/es.lua.
+---------------------------------------------------------------------------
+M.LANGS = { { "pt", "Português (Brasil)" }, { "en", "English" }, { "es", "Español" } }
+M.Locales = { en = {}, es = {} }
+M.lang = "pt"
+function M.T(s)
+	if M.lang == "pt" or type(s) ~= "string" then return s end
+	local dict = M.Locales[M.lang]
+	return dict and dict[s] or s
+end
+local T = M.T
+
+---------------------------------------------------------------------------
+-- Utilidades
+---------------------------------------------------------------------------
+function M.Print(msg, ...)
+	msg = T(msg)
+	if select("#", ...) > 0 then msg = msg:format(...) end
+	DEFAULT_CHAT_FRAME:AddMessage(M.COLOR .. "Magrão|r: " .. tostring(msg))
+end
+
+local coinString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+function M.Money(copper)
+	copper = math.floor(tonumber(copper) or 0)
+	if coinString then return coinString(copper) end
+	return GetMoneyString(copper)
+end
+
+M.GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+M.GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+M.GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+function M.GetItemLevel(link)
+	if not link then return nil end
+	if C_Item and C_Item.GetDetailedItemLevelInfo then return C_Item.GetDetailedItemLevelInfo(link) end
+	if GetDetailedItemLevelInfo then return GetDetailedItemLevelInfo(link) end
+	return select(4, M.GetItemInfo(link))
+end
+
+function M.SpellInfo(id)
+	if C_Spell and C_Spell.GetSpellInfo then
+		local t = C_Spell.GetSpellInfo(id)
+		if t then return t.name, t.iconID end
+		return nil
+	end
+	local name, _, icon = GetSpellInfo(id)
+	return name, icon
+end
+
+function M.SpellRank(id)
+	if C_Spell and C_Spell.GetSpellSubtext then return C_Spell.GetSpellSubtext(id) end
+	if GetSpellSubtext then return GetSpellSubtext(id) end
+end
+
+function M.IsSpellKnown(id)
+	if IsPlayerSpell and IsPlayerSpell(id) then return true end
+	if IsSpellKnown and IsSpellKnown(id) then return true end
+	if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
+	return false
+end
+
+-- Bolsas (inclui a bolsa de reagentes/profissão do WoW Forever)
+M.BAGS = {}
+local ultimaBolsa = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+for b = 0, ultimaBolsa do M.BAGS[#M.BAGS + 1] = b end
+M.Container = C_Container or {}
+
+function M.ContainerInfo(bag, slot)
+	local C = M.Container
+	if C.GetContainerItemInfo then return C.GetContainerItemInfo(bag, slot) end
+	local icon, count, locked, quality, readable, lootable, link, filtered, noValue, itemID = GetContainerItemInfo(bag, slot)
+	if not icon then return nil end
+	return { iconFileID = icon, stackCount = count, isLocked = locked, quality = quality, hyperlink = link, hasNoValue = noValue, itemID = itemID }
+end
+
+function M.NumSlots(bag)
+	local C = M.Container
+	return (C.GetContainerNumSlots or GetContainerNumSlots)(bag) or 0
+end
+
+function M.FreeSlots()
+	local free, total = 0, 0
+	local C = M.Container
+	for _, bag in ipairs(M.BAGS) do
+		local n, family = (C.GetContainerNumFreeSlots or GetContainerNumFreeSlots)(bag)
+		total = total + M.NumSlots(bag)
+		if (family or 0) == 0 then free = free + (n or 0) end
+	end
+	return free, total
+end
+
+function M.IsQuestItem(bag, slot)
+	local C = M.Container
+	if C.GetContainerItemQuestInfo then
+		local q = C.GetContainerItemQuestInfo(bag, slot)
+		if q and (q.isQuestItem or q.questID) then return true end
+	end
+	return false
+end
+
+-- Normaliza texto (sem acentos/maiúsculas) para buscas
+local ACCENTS = {}
+do
+	local groups = { a = "áàâãäÁÀÂÃÄ", e = "éèêëÉÈÊË", i = "íìîïÍÌÎÏ", o = "óòôõöÓÒÔÕÖ", u = "úùûüÚÙÛÜ", c = "çÇ", n = "ñÑ" }
+	for base, chars in pairs(groups) do
+		for ch in chars:gmatch("[\192-\255][\128-\191]*") do ACCENTS[ch] = base end
+	end
+end
+function M.Norm(s)
+	if not s then return "" end
+	s = s:gsub("[\192-\255][\128-\191]*", function(ch) return ACCENTS[ch] end)
+	s = s:lower():gsub("['`]", ""):gsub("[%-%.,:;!%?%(%)/]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	return s
+end
+
+-- Tabela usada pelos dados de treino
+M.ClassData = {}
+function M.forClass(token)
+	M.ClassData[token] = M.ClassData[token] or {}
+	return M.ClassData[token]
+end
+
+---------------------------------------------------------------------------
+-- Módulos e banco de dados
+---------------------------------------------------------------------------
+-- defaults: tabela de valores padrão. charDefaults: por personagem.
+function M:NewModule(key, title, defaults, charDefaults)
+	local mod = { key = key, title = title, defaults = defaults or {}, charDefaults = charDefaults }
+	self.modules[#self.modules + 1] = mod
+	self.byKey[key] = mod
+	return mod
+end
+
+local function ApplyDefaults(db, defaults)
+	for k, v in pairs(defaults) do
+		if type(v) == "table" then
+			if type(db[k]) ~= "table" then db[k] = {} end
+			ApplyDefaults(db[k], v)
+		elseif db[k] == nil then
+			db[k] = v
+		end
+	end
+end
+M.ApplyDefaults = ApplyDefaults
+
+local errorsShown = {}
+function M:Call(mod, fname, ...)
+	local fn = mod[fname]
+	if not fn then return end
+	local ok, err = pcall(fn, mod, ...)
+	if not ok and not errorsShown[mod.key .. fname] then
+		errorsShown[mod.key .. fname] = true
+		M.Print("|cffff4040erro no módulo %s (%s):|r %s", T(mod.title), fname, tostring(err))
+	end
+end
+
+function M:IsEnabled(key)
+	local mod = self.byKey[key]
+	return mod and mod.db and mod.db.enabled ~= false and mod.active
+end
+
+---------------------------------------------------------------------------
+-- Eventos compartilhados
+---------------------------------------------------------------------------
+local eventFrame = CreateFrame("Frame")
+local handlers = {}
+-- valores "secretos" do cliente novo (posição, direção, GUID): não dá para fazer conta com eles
+function M.IsSecret(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
+-- posição de mundo segura de uma unidade: y, x, instância (como UnitPosition) ou nil
+function M.SafeUnitPosition(unit)
+	local ok, py, px, pz, inst = pcall(UnitPosition, unit)
+	if not ok or not px or not py then return nil end
+	if M.IsSecret(px) or M.IsSecret(py) or M.IsSecret(inst) then return nil end
+	return py, px, pz, inst
+end
+-- direção do jogador (radianos) ou nil
+function M.SafeFacing()
+	if not GetPlayerFacing then return nil end
+	local ok, f = pcall(GetPlayerFacing)
+	if ok and f and not M.IsSecret(f) then return f end
+end
+
+function M:On(event, fn)
+	if not handlers[event] then
+		handlers[event] = {}
+		pcall(eventFrame.RegisterEvent, eventFrame, event)
+	end
+	table.insert(handlers[event], fn)
+end
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+	local list = handlers[event]
+	if not list then return end
+	for i = 1, #list do
+		local ok, err = pcall(list[i], event, ...)
+		if not ok and not errorsShown[event .. i] then
+			errorsShown[event .. i] = true
+			M.Print("|cffff4040erro em %s:|r %s", event, tostring(err))
+		end
+	end
+end)
+
+-- Tooltip de itens: callbacks fn(tooltip, itemID, link)
+M.tooltipHooks = {}
+function M:OnItemTooltip(fn) table.insert(self.tooltipHooks, fn) end
+local function RunTooltip(tt, itemID, link)
+	if not itemID then return end
+	for _, fn in ipairs(M.tooltipHooks) do pcall(fn, tt, itemID, link) end
+end
+local function InstallTooltipHook()
+	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+			if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+			local link = tt.GetItem and select(2, tt:GetItem())
+			RunTooltip(tt, data and data.id, link)
+		end)
+	else
+		for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+			tt:HookScript("OnTooltipSetItem", function(self)
+				local _, link = self:GetItem()
+				local id = link and tonumber(link:match("item:(%d+)"))
+				RunTooltip(self, id, link)
+			end)
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Inicialização
+---------------------------------------------------------------------------
+M:On("ADDON_LOADED", function(_, name)
+	if name ~= ADDON then return end
+	MagraoDB = MagraoDB or {}
+	MagraoCharDB = MagraoCharDB or {}
+	MagraoDB.profile = MagraoDB.profile or {}
+	ApplyDefaults(MagraoDB, { minimap = { hide = false, angle = 200 }, chars = {}, idioma = "pt" })
+	M.db = MagraoDB
+	M.char = MagraoCharDB
+	M.lang = M.Locales[MagraoDB.idioma] and MagraoDB.idioma or "pt"
+	M:SetBindingNames()
+	for _, mod in ipairs(M.modules) do
+		MagraoDB.profile[mod.key] = MagraoDB.profile[mod.key] or {}
+		mod.db = MagraoDB.profile[mod.key]
+		ApplyDefaults(mod.db, mod.defaults)
+		if mod.charDefaults then
+			MagraoCharDB[mod.key] = MagraoCharDB[mod.key] or {}
+			mod.cdb = MagraoCharDB[mod.key]
+			ApplyDefaults(mod.cdb, mod.charDefaults)
+		end
+		mod.active = mod.db.enabled ~= false
+		if mod.active then M:Call(mod, "OnLoad") end
+	end
+	InstallTooltipHook()
+end)
+
+M:On("PLAYER_LOGIN", function()
+	for _, mod in ipairs(M.modules) do
+		if mod.active then M:Call(mod, "OnLogin") end
+	end
+	if M.CreateMinimapButton then M:CreateMinimapButton() end
+	M.Print("v%s carregado. Digite |cffffd100/magrao|r para configurar.", M.VERSION)
+end)
+
+---------------------------------------------------------------------------
+-- Botão do minimapa
+---------------------------------------------------------------------------
+function M:UpdateMinimapButton()
+	local b = self.minimapButton
+	if not b then return end
+	local angle = math.rad(self.db.minimap.angle or 200)
+	local r = (Minimap:GetWidth() / 2) + 5
+	b:ClearAllPoints()
+	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+	b:SetShown(not self.db.minimap.hide)
+end
+
+function M:CreateMinimapButton()
+	if self.minimapButton then return end
+	local b = CreateFrame("Button", "MagraoMinimapButton", Minimap)
+	b:SetSize(31, 31)
+	b:SetFrameStrata("MEDIUM")
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	local icon = b:CreateTexture(nil, "BACKGROUND")
+	icon:SetTexture(134269)
+	icon:SetSize(20, 20)
+	icon:SetPoint("CENTER", 0, 1)
+	local border = b:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(53, 53)
+	border:SetPoint("TOPLEFT")
+	b:SetScript("OnClick", function(_, button)
+		if button == "RightButton" then
+			if M.ToggleGuideWindow then M.ToggleGuideWindow() end
+		else
+			M:ToggleConfig()
+		end
+	end)
+	b:SetScript("OnDragStart", function(self)
+		self:SetScript("OnUpdate", function()
+			local mx, my = Minimap:GetCenter()
+			local cx, cy = GetCursorPosition()
+			local s = Minimap:GetEffectiveScale()
+			M.db.minimap.angle = math.deg(math.atan2(cy / s - my, cx / s - mx))
+			M:UpdateMinimapButton()
+		end)
+	end)
+	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine(M.NAME)
+		GameTooltip:AddLine(T("Clique: configurações"), 1, 1, 1)
+		GameTooltip:AddLine(T("Botão direito: guias"), 1, 1, 1)
+		GameTooltip:AddLine(T("Arraste para mover"), 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	self.minimapButton = b
+	self:UpdateMinimapButton()
+end
+
+---------------------------------------------------------------------------
+-- Menu "AddOns" do minimapa (Addon Compartment)
+---------------------------------------------------------------------------
+function MagraoCommunity_OnCompartmentClick(_, button)
+	if button == "RightButton" then
+		if M.ToggleGuideWindow then M.ToggleGuideWindow() end
+	elseif IsShiftKeyDown() then
+		if M.ToggleTraining then M.ToggleTraining() end
+	else
+		M:ToggleConfig()
+	end
+end
+
+function MagraoCommunity_OnCompartmentEnter(_, frame)
+	local owner = type(frame) == "table" and frame or (MinimapCluster or UIParent)
+	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+	GameTooltip:AddLine(M.COLOR .. "Magrão|r Community Addon  |cff888888v" .. M.VERSION .. "|r")
+	GameTooltip:AddLine(" ")
+	for _, mod in ipairs(M.modules) do
+		local on = mod.db and mod.db.enabled ~= false
+		GameTooltip:AddDoubleLine(T(mod.title), on and ("|cff40ff40" .. T("ligado") .. "|r") or ("|cffff4040" .. T("desligado") .. "|r"), 1, 1, 1)
+	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(T("Clique: configurações"), 0.8, 0.8, 0.8)
+	GameTooltip:AddLine(T("Botão direito: guias"), 0.8, 0.8, 0.8)
+	GameTooltip:AddLine(T("Shift + clique: o que treinar"), 0.8, 0.8, 0.8)
+	GameTooltip:Show()
+end
+
+function MagraoCommunity_OnCompartmentLeave()
+	GameTooltip:Hide()
+end
+
+---------------------------------------------------------------------------
+-- Comandos e atalhos
+---------------------------------------------------------------------------
+BINDING_HEADER_MAGRAO = "Magrão Community Addon"
+function M:SetBindingNames()
+	BINDING_NAME_MAGRAO_CONFIG = T("Abrir configurações")
+	BINDING_NAME_MAGRAO_GUIDE = T("Mostrar/esconder guia")
+	BINDING_NAME_MAGRAO_GUIDE_SKIP = T("Guia: pular passo")
+	BINDING_NAME_MAGRAO_DESTROY = T("Destruir item mais barato")
+	BINDING_NAME_MAGRAO_TRAINING = T("O que treinar?")
+	BINDING_NAME_MAGRAO_SELLJUNK = T("Vender lixo (com vendedor aberto)")
+end
+M:SetBindingNames()
+
+function MagraoBinding(what)
+	if what == "config" then M:ToggleConfig()
+	elseif what == "guide" then if M.ToggleGuideWindow then M.ToggleGuideWindow() end
+	elseif what == "skip" then if M.GuideSkip then M.GuideSkip() end
+	elseif what == "destroy" then if M.DestroyCheapest then M.DestroyCheapest() end
+	elseif what == "training" then if M.ToggleTraining then M.ToggleTraining() end
+	elseif what == "sell" then if M.SellJunk then M.SellJunk() end
+	end
+end
+
+SLASH_MAGRAO1 = "/magrao"
+SLASH_MAGRAO2 = "/mca"
+SlashCmdList.MAGRAO = function(msg)
+	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+	cmd = (cmd or ""):lower()
+	if cmd == "guia" or cmd == "guias" then
+		if M.ToggleGuideWindow then M.ToggleGuideWindow() end
+	elseif cmd == "treino" then
+		if M.ToggleTraining then M.ToggleTraining() end
+	elseif cmd == "destruir" then
+		if M.ShowDestroyWindow then M.ShowDestroyWindow() end
+	elseif cmd == "vender" then
+		if M.SellJunk then M.SellJunk() end
+	elseif cmd == "valor" then
+		if M.PrintValues then M.PrintValues() else M.Print("ative o módulo Bolsas para ver os valores.") end
+	elseif cmd == "bolsas" then
+		if M.ToggleBags then M.ToggleBags() end
+	elseif cmd == "mapa" then
+		if M.MapSearchCommand then M.MapSearchCommand(rest) end
+	else
+		M:ToggleConfig()
+	end
+end

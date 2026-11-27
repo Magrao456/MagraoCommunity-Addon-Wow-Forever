@@ -1,0 +1,681 @@
+-- ============================================================================
+-- Magrão Community Addon
+-- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
+-- Todos os direitos reservados. © Magrão Community
+-- ============================================================================
+-- Magrão Community Addon - Missões no mapa
+-- Ícones pequenos no mapa: objetivos que faltam, onde entregar as missões
+-- prontas e quem tem missão nova para você.
+local _, M = ...
+local T = M.T
+
+local Mod = M:NewModule("mapaMissoes", T("Missões no mapa"), {
+	enabled = true,
+	objetivos = true, entregas = true, disponiveis = true, baixas = false, soPossiveis = true,
+	placas = true, dicaUnidade = true,
+	tamanho = 1,
+})
+Mod.description = T("Ícones das suas missões no mapa: objetivos, onde entregar e quem tem missão nova. Clique num ícone para marcar o caminho até ele.")
+
+Mod.options = {
+	{ type = "header", text = "O que mostrar" },
+	{ type = "check", key = "objetivos", label = "Objetivos das missões (monstros, itens, objetos)", tip = "Cada objetivo que falta aparece onde ele fica e some quando você completa aquela parte." },
+	{ type = "check", key = "entregas", label = "Onde entregar as missões prontas (?)" },
+	{ type = "check", key = "disponiveis", label = "Missões disponíveis para você (!)", tip = "Só as da sua facção, classe e nível, que você já pode pegar." },
+	{ type = "check", key = "soPossiveis", label = "Só as missões que você pode pegar agora", indent = 20, tip = "Esconde missões de NPC inimigo, de evento, de profissão ou reputação que você não tem, de nível máximo passado e as que já não dá para pegar por ter feito outra.", requires = function() return Mod.db.disponiveis end },
+	{ type = "check", key = "baixas", label = "Incluir missões de nível bem baixo (cinzas)", indent = 20, requires = function() return Mod.db.disponiveis end },
+	{ type = "header", text = "No mundo" },
+	{ type = "check", key = "placas", label = "Ícone pequeno em cima dos monstros da missão", tip = "Aparece acima da placa de nome (as placas de nome precisam estar ligadas, tecla V). Some quando você completa aquela parte da missão." },
+	{ type = "check", key = "dicaUnidade", label = "Mostrar a missão no tooltip do monstro", tip = "Passando o mouse no monstro aparece de qual missão ele é e o progresso." },
+	{ type = "slider", key = "tamanho", label = "Tamanho dos ícones", min = 0.6, max = 1.8, step = 0.1, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "text", text = "Clique num ícone para marcar o caminho até ele (seta e linha laranja)." },
+}
+
+---------------------------------------------------------------------------
+-- Dados
+---------------------------------------------------------------------------
+local function band(a, b)
+	local r, bit = 0, 1
+	while a > 0 and b > 0 do
+		if a % 2 == 1 and b % 2 == 1 then r = r + bit end
+		a, b, bit = math.floor(a / 2), math.floor(b / 2), bit * 2
+	end
+	return r
+end
+
+-- "mapa:x.y,x.y;mapa:..." -> { [mapa] = { {x, y}, ... } } (0-1)
+local spawnCache = { n = {}, o = {} }
+local function Spawns(kind, id)
+	local cache = spawnCache[kind]
+	if cache[id] ~= nil then return cache[id] or nil end
+	local src = (kind == "n" and M.QuestSpawnN or M.QuestSpawnO)
+	local e = src and src[id]
+	if not e then cache[id] = false; return nil end
+	local out = {}
+	for map, list in e[2]:gmatch("(%d+):([^;]+)") do
+		local pts = {}
+		for x, y in list:gmatch("(%d+)%.(%d+)") do pts[#pts + 1] = { tonumber(x) / 1000, tonumber(y) / 1000 } end
+		out[tonumber(map)] = pts
+	end
+	out.name = e[1]
+	out.fac = e[3] -- "A", "H", "AH" ou "" (hostil a todos)
+	cache[id] = out
+	return out
+end
+
+local function SplitRefs(str)
+	local out = {}
+	for kind, id in (str or ""):gmatch("([no])(%d+)") do out[#out + 1] = { kind, tonumber(id) } end
+	return out
+end
+
+-- objetivos: { {type = "monster"|"object"|"item", refs = { {kind, id}, ... } } }
+local goalCache = {}
+local function Goals(qid)
+	if goalCache[qid] then return goalCache[qid] end
+	local q = M.QuestDB and M.QuestDB[qid]
+	local out = {}
+	if q then
+		for part in (q[6] or ""):gmatch("[^;]+") do
+			local item, srcs = part:match("^i(%d+)=(.+)$")
+			if item then
+				out[#out + 1] = { type = "item", item = tonumber(item), refs = SplitRefs(srcs) }
+			else
+				local kind, id = part:match("^([no])(%d+)$")
+				if kind then out[#out + 1] = { type = kind == "n" and "monster" or "object", refs = { { kind, tonumber(id) } } } end
+			end
+		end
+	end
+	goalCache[qid] = out
+	return out
+end
+
+local function Title(qid)
+	local t = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qid)
+	if t and t ~= "" then return t end
+	local q = M.QuestDB and M.QuestDB[qid]
+	return q and q[11] or ("#" .. qid)
+end
+
+local function IsDone(qid)
+	if C_QuestLog.IsQuestFlaggedCompleted then return C_QuestLog.IsQuestFlaggedCompleted(qid) end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- Registro de missões
+---------------------------------------------------------------------------
+local function QuestLog()
+	local list = {}
+	local n = C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries() or 0
+	for i = 1, n do
+		local info = C_QuestLog.GetInfo and C_QuestLog.GetInfo(i)
+		if info and not info.isHeader and info.questID and info.questID > 0 then
+			local complete = (C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID)) or info.isComplete == 1 or info.isComplete == true
+			list[info.questID] = { complete = complete and true or false }
+		end
+	end
+	return list
+end
+Mod.QuestLog = QuestLog
+
+-- quais objetivos ainda faltam: liga os do banco com os do jogo pela ordem de cada tipo
+local function MissingGoals(qid)
+	local goals = Goals(qid)
+	local objs = C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(qid) or {}
+	local byType = {}
+	for _, o in ipairs(objs) do
+		local t = o.type == "item" and "item" or (o.type == "object" and "object" or "monster")
+		byType[t] = byType[t] or {}
+		table.insert(byType[t], o)
+	end
+	local used, out = {}, {}
+	for _, g in ipairs(goals) do
+		used[g.type] = (used[g.type] or 0) + 1
+		local o = byType[g.type] and byType[g.type][used[g.type]]
+		-- objetos do banco às vezes aparecem no jogo como "monster"
+		if not o and g.type == "object" and byType.monster then o = byType.monster[used[g.type]] end
+		if not (o and o.finished) then out[#out + 1] = { goal = g, obj = o } end
+	end
+	return out
+end
+Mod.MissingGoals = MissingGoals
+
+---------------------------------------------------------------------------
+-- Missões disponíveis
+---------------------------------------------------------------------------
+local RACE_BITS = { Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Undead = 16, Tauren = 32, Gnome = 64, Troll = 128 }
+local CLASS_BITS = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+local startersByMap -- [mapID] = { {qid, x, y, kind, id}, ... }
+
+local function BuildStarters()
+	startersByMap = {}
+	for qid, q in pairs(M.QuestDB or {}) do
+		for _, ref in ipairs(SplitRefs(q[4])) do
+			local sp = Spawns(ref[1], ref[2])
+			for map, pts in pairs(sp or {}) do
+				if type(map) == "number" then
+					local list = startersByMap[map]
+					if not list then list = {}; startersByMap[map] = list end
+					for i = 1, math.min(#pts, 3) do list[#list + 1] = { qid, pts[i][1], pts[i][2], ref[1], ref[2], sp.fac } end
+				end
+			end
+		end
+	end
+end
+
+-- profissões: id da habilidade -> nomes (o jogo mostra o nome no idioma do cliente)
+local SKILLS = {
+	[129] = { "First Aid", "Primeiros Socorros", "Primeros auxilios" }, [164] = { "Blacksmithing", "Ferraria", "Herrería" },
+	[165] = { "Leatherworking", "Couraria", "Peletería" }, [171] = { "Alchemy", "Alquimia", "Alquimia" },
+	[182] = { "Herbalism", "Herborismo", "Herboristería" }, [185] = { "Cooking", "Culinária", "Cocina" },
+	[186] = { "Mining", "Mineração", "Minería" }, [197] = { "Tailoring", "Alfaiataria", "Sastrería" },
+	[202] = { "Engineering", "Engenharia", "Ingeniería" }, [333] = { "Enchanting", "Encantamento", "Encantamiento" },
+	[356] = { "Fishing", "Pesca", "Pesca" }, [393] = { "Skinning", "Esfolamento", "Desuello" },
+}
+local function SkillRank(id)
+	local names = SKILLS[id]
+	if not names or not (GetNumSkillLines and GetSkillLineInfo) then return nil end
+	for i = 1, GetNumSkillLines() do
+		local name, header, _, rank = GetSkillLineInfo(i)
+		if name and not header then
+			for _, n in ipairs(names) do if n == name then return rank or 0 end end
+		end
+	end
+	return 0
+end
+
+local function RepValue(id)
+	if not GetFactionInfoByID then return nil end
+	local ok, name, _, _, _, _, value = pcall(GetFactionInfoByID, id)
+	if ok and name then return value end
+end
+
+local function InLogOrDone(list, inLog)
+	for p in (list or ""):gmatch("%d+") do
+		local id = tonumber(p)
+		if inLog[id] or IsDone(id) then return true end
+	end
+	return false
+end
+
+local function Available(qid, inLog, level)
+	local q = M.QuestDB[qid]
+	if not q or inLog[qid] or IsDone(qid) then return false end
+	local fac = q[3]
+	local my = UnitFactionGroup("player")
+	if fac == "H" and my ~= "Horde" then return false end
+	if fac == "A" and my ~= "Alliance" then return false end
+	-- nível mínimo; algumas missões do Forever vêm sem ele: estima pelo nível
+	-- da missão (no jogo, dá para pegar até uns 5 níveis abaixo dela)
+	local minL = q[2] or 0
+	if minL <= 0 and (q[1] or 0) > 0 then minL = q[1] - 5 end
+	if minL > level then return false end
+	-- missão muito acima do seu nível (vermelha): ainda não dá para fazer
+	if Mod.db.soPossiveis and (q[1] or 0) > level + 5 then return false end
+	if not Mod.db.baixas and (q[1] or 0) > 0 and q[1] < level - 6 then return false end
+	local race = q[9] or 0
+	local _, raceFile = UnitRace("player")
+	local rb = RACE_BITS[raceFile or ""]
+	if race > 0 and rb and band(race % 4294967296, rb) == 0 then return false end
+	local cls = q[10] or 0
+	local cb = CLASS_BITS[select(2, UnitClass("player")) or ""]
+	if cls > 0 and cb and band(cls, cb) == 0 then return false end
+	for p in (q[7] or ""):gmatch("%d+") do
+		if not IsDone(tonumber(p)) then return false end
+	end
+	local any = q[8] or ""
+	if any ~= "" then
+		local ok = false
+		for p in any:gmatch("%d+") do if IsDone(tonumber(p)) then ok = true; break end end
+		if not ok then return false end
+	end
+	if Mod.db.soPossiveis then
+		-- nível máximo para pegar
+		if (q[13] or 0) > 0 and level > q[13] then return false end
+		-- missões de evento (feiras, festas) só aparecem na época
+		if band(q[12] or 0, 2) ~= 0 then return false end
+		-- já fez (ou está fazendo) uma das que excluem esta
+		if InLogOrDone(q[14], inLog) then return false end
+		-- profissão exigida
+		local sk, sl = (q[15] or ""):match("^(%d+):(%d+)$")
+		if sk then
+			local rank = SkillRank(tonumber(sk))
+			if not rank or rank < tonumber(sl) or rank == 0 then return false end
+		end
+		-- reputação mínima
+		local rf, rv = (q[16] or ""):match("^(%d+):(%-?%d+)$")
+		if rf then
+			local v = RepValue(tonumber(rf))
+			if not v or v < tonumber(rv) then return false end
+		end
+	end
+	return true
+end
+Mod.Available = Available
+
+---------------------------------------------------------------------------
+-- Local de entrega (usado também pela navegação "ir até a missão")
+---------------------------------------------------------------------------
+-- primeiro objetivo que falta (o mais perto: na sua zona, se tiver)
+function M.QuestGoalPoint(qid)
+	local here = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local first
+	for _, m in ipairs(MissingGoals(qid)) do
+		for _, ref in ipairs(m.goal.refs or {}) do
+			local sp = Spawns(ref[1], ref[2])
+			for map, pts in pairs(sp or {}) do
+				if type(map) == "number" and pts[1] then
+					local p = { mapID = map, x = pts[1][1], y = pts[1][2], label = (sp.name or "") .. " · " .. Title(qid) }
+					if map == here then return p end
+					first = first or p
+				end
+			end
+		end
+	end
+	return first
+end
+
+function M.QuestTurnInPoint(qid)
+	local q = M.QuestDB and M.QuestDB[qid]
+	if not q then return nil end
+	local here = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local first
+	for _, ref in ipairs(SplitRefs(q[5])) do
+		local sp = Spawns(ref[1], ref[2])
+		for map, pts in pairs(sp or {}) do
+			if type(map) == "number" and pts[1] then
+				local p = { mapID = map, x = pts[1][1], y = pts[1][2], label = (sp.name or "") .. " · " .. Title(qid) }
+				if map == here then return p end
+				first = first or p
+			end
+		end
+	end
+	return first
+end
+
+---------------------------------------------------------------------------
+-- Ícones
+---------------------------------------------------------------------------
+local Map
+local function Child() return Map and Map.ScrollContainer and Map.ScrollContainer.Child end
+
+local ICON = {
+	monster = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull",
+	item = "Interface\\Icons\\INV_Misc_Bag_10",
+	object = "Interface\\Icons\\INV_Misc_Gear_01",
+	turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
+	available = "Interface\\GossipFrame\\AvailableQuestIcon",
+}
+local SIZE = { monster = 17, item = 17, object = 17, turnin = 20, available = 20 }
+
+local pins, used = {}, 0
+
+local function Acquire()
+	used = used + 1
+	local p = pins[used]
+	if p then return p end
+	local c = Child()
+	p = CreateFrame("Frame", nil, c)
+	p:SetFrameLevel(c:GetFrameLevel() + 720)
+	p:EnableMouse(true)
+	-- só a dica: clique e arraste passam para o mapa (assim o mapa arrasta por cima dos ícones)
+	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
+	-- borda escura + anel colorido + símbolo no meio (bem visível sobre o terreno)
+	p.edge = p:CreateTexture(nil, "BACKGROUND", nil, -1)
+	p.edge:SetPoint("TOPLEFT", -1.5, 1.5)
+	p.edge:SetPoint("BOTTOMRIGHT", 1.5, -1.5)
+	p.edge:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+	p.edge:SetVertexColor(0, 0, 0, 0.9)
+	p.ring = p:CreateTexture(nil, "BORDER")
+	p.ring:SetAllPoints()
+	p.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+	p.icon = p:CreateTexture(nil, "ARTWORK")
+	p.icon:SetAllPoints()
+	p:SetScript("OnEnter", function(self)
+		local d = self.data
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(d.title, 1, 0.82, 0)
+		if d.line then GameTooltip:AddLine(d.line, 1, 1, 1, true) end
+		if d.sub then GameTooltip:AddLine(d.sub, 0.75, 0.75, 0.75, true) end
+		if d.qid then
+			GameTooltip:AddLine(T("Clique: ver os detalhes e marcar o caminho"), 0.5, 0.8, 1)
+		else
+			GameTooltip:AddLine(T("Clique: marcar o caminho até aqui"), 0.5, 0.8, 1)
+		end
+		GameTooltip:Show()
+	end)
+	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	pins[used] = p
+	return p
+end
+
+local RING = { monster = { 0.95, 0.25, 0.15 }, item = { 1, 0.82, 0.1 }, object = { 0.3, 0.65, 1 } }
+local function Style(p, kind)
+	local c = RING[kind]
+	p.icon:SetTexture(ICON[kind])
+	p.icon:SetDesaturated(false)
+	p.icon:SetVertexColor(1, 1, 1)
+	p.icon:ClearAllPoints()
+	if c then
+		-- só o ícone, sem anel nem borda
+		p.ring:Hide(); p.edge:Hide()
+		p.icon:SetAllPoints()
+		if kind == "monster" then p.icon:SetTexCoord(0, 1, 0, 1) else p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+	else
+		p.ring:Hide(); p.edge:Hide()
+		p.icon:SetAllPoints()
+		p.icon:SetTexCoord(0, 1, 0, 1)
+	end
+end
+
+-- ponto de um mapa no mapa aberto (zona dentro do continente etc.)
+local function Project(srcMap, x, y, shown)
+	if srcMap == shown then return x, y end
+	local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, srcMap, shown)
+	if ok and l and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
+end
+
+local MAX = 700
+
+local function AddPoints(sp, shown, isZoneShown, make)
+	for map, pts in pairs(sp or {}) do
+		if type(map) == "number" and (map == shown or not isZoneShown) then
+			for _, pt in ipairs(pts) do
+				if used >= MAX then return end
+				local x, y = Project(map, pt[1], pt[2], shown)
+				if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+					local d = make()
+					d.x, d.y, d.mapID, d.srcX, d.srcY = x, y, map, pt[1], pt[2]
+					local p = Acquire()
+					p.data = d
+					Style(p, d.kind)
+					local sz = (SIZE[d.kind] or 16) * (Mod.db.tamanho or 1)
+					p:SetSize(sz, sz)
+					p:Show()
+				end
+			end
+		end
+	end
+end
+
+local function Refresh()
+	for i = 1, #pins do pins[i]:Hide() end
+	used = 0
+	if not (Mod.active and Map and Map:IsShown() and M.QuestDB) then return end
+	local shown = Map:GetMapID()
+	local info = shown and C_Map.GetMapInfo(shown)
+	if not info or (info.mapType or 0) < 2 then return end
+	local isZoneShown = info.mapType >= 3
+	-- continente com zoom (mapa único): mostra tudo das zonas, projetado
+	local c = Map.ScrollContainer
+	local zoomed = false
+	if info.mapType == 2 and c.GetScaleForMinZoom then
+		local okm, minS = pcall(c.GetScaleForMinZoom, c)
+		local cur = (c.GetCanvasScale and c:GetCanvasScale()) or c.Child:GetScale()
+		zoomed = okm and minS and cur and cur > minS * 2.5 or false
+	end
+	local detailed = isZoneShown or zoomed
+	local log = QuestLog()
+	-- objetivos e entregas
+	for qid, st in pairs(log) do
+		local q = M.QuestDB[qid]
+		if q then
+			local title = Title(qid)
+			if st.complete then
+				if Mod.db.entregas then
+					for _, ref in ipairs(SplitRefs(q[5])) do
+						local sp = Spawns(ref[1], ref[2])
+						AddPoints(sp, shown, isZoneShown, function()
+							return { kind = "turnin", qid = qid, title = title, line = T("Pronta para entregar"), sub = sp.name }
+						end)
+					end
+				end
+			elseif Mod.db.objetivos and detailed then
+				for _, m in ipairs(MissingGoals(qid)) do
+					local g = m.goal
+					local line = m.obj and m.obj.text or nil
+					for _, ref in ipairs(g.refs) do
+						local sp = Spawns(ref[1], ref[2])
+						AddPoints(sp, shown, isZoneShown, function()
+							return { kind = g.type, qid = qid, title = title, line = line, sub = sp.name }
+						end)
+					end
+				end
+			end
+		end
+	end
+	-- missões disponíveis (só no mapa da zona)
+	if Mod.db.disponiveis and detailed then
+		if not startersByMap then BuildStarters() end
+		local level = UnitLevel("player") or 1
+		local seen = {}
+		local maps = { shown }
+		if not isZoneShown and C_Map.GetMapChildrenInfo then
+			for _, z in ipairs(C_Map.GetMapChildrenInfo(shown, 3) or {}) do maps[#maps + 1] = z.mapID end
+		end
+		for _, src in ipairs(maps) do
+		for _, s in ipairs(startersByMap[src] or {}) do
+			if used >= MAX then break end
+			local qid = s[1]
+			local key = qid .. ":" .. s[2] .. ":" .. s[3]
+			local px, py = Project(src, s[2], s[3], shown)
+			local friendly = true
+			if Mod.db.soPossiveis and s[4] == "n" then
+				local letter = UnitFactionGroup("player") == "Horde" and "H" or "A"
+				friendly = (s[6] or ""):find(letter, 1, true) ~= nil
+			end
+			if friendly and px and px >= 0 and px <= 1 and py >= 0 and py <= 1 and not seen[key] and Available(qid, log, level) then
+				seen[key] = true
+				local q = M.QuestDB[qid]
+				local sp = Spawns(s[4], s[5])
+				local p = Acquire()
+				p.data = { kind = "available", x = px, y = py, mapID = src, srcX = s[2], srcY = s[3],
+					title = Title(qid), line = (T("Nível %d")):format(q[1] or 0), sub = sp and sp.name }
+				Style(p, "available")
+				if (q[1] or 0) > 0 and q[1] < level - 6 then p.icon:SetDesaturated(true) end
+				local sz = SIZE.available * (Mod.db.tamanho or 1)
+				p:SetSize(sz, sz)
+				p:Show()
+			end
+		end
+		end
+	end
+end
+Mod.Refresh = Refresh
+function Mod.Count() return used end
+
+-- abre a página da missão no painel do mapa, sem trocar o mapa
+-- (o jogo só faz isso nos ícones dele; os nossos ficam por cima ou onde o jogo não põe ícone)
+local function OpenDetails(qid)
+	if not qid then return end
+	local mapMod = M.byKey and M.byKey.mapa
+	if mapMod and mapMod.db and mapMod.db.janelaDetalhes and M.ShowQuestWindow and M.ShowQuestWindow(qid) then return end
+	local idx = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid)
+	if not idx or idx == 0 then return end
+	local qf = QuestMapFrame
+	if qf and not qf:IsVisible() and Map then
+		if Map.HandleUserActionOpenQuestLog then pcall(Map.HandleUserActionOpenQuestLog, Map)
+		elseif Map.SetQuestLogPanelShown then pcall(Map.SetQuestLogPanelShown, Map, true) end
+	end
+	if type(QuestMapFrame_ShowQuestDetails) == "function" then
+		pcall(QuestMapFrame_ShowQuestDetails, qid)
+	elseif type(QuestMapFrame_OpenToQuestDetails) == "function" then
+		pcall(QuestMapFrame_OpenToQuestDetails, qid)
+	end
+end
+M.OpenQuestDetails = OpenDetails
+
+-- clique (sem arrastar) no mapa: se o cursor está num ícone, marca o caminho até ele
+-- e, se a missão está no seu diário, abre os detalhes dela
+function M.QuestPinClick()
+	for i = 1, used do
+		local p = pins[i]
+		if p:IsShown() and p:IsMouseOver() then
+			local d = p.data
+			if M.NavSet then M.NavSet("quest", { mapID = d.mapID, x = d.srcX, y = d.srcY, label = d.title }) end
+			if d.qid then OpenDetails(d.qid) end
+			return true
+		end
+	end
+	return false
+end
+
+local function Position()
+	local c = Child()
+	if not c or used == 0 then return end
+	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+	if not s or s <= 0 then s = 1 end
+	for i = 1, used do
+		local p = pins[i]
+		p:SetScale(1 / s)
+		p:ClearAllPoints()
+		p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s, -p.data.y * h * s)
+	end
+end
+Mod.Position = Position
+
+---------------------------------------------------------------------------
+-- Inicialização
+---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Monstros da missão: ícone em cima da placa de nome e linha no tooltip
+---------------------------------------------------------------------------
+local wanted = {} -- [npcID] = { {title, text}, ... } (só objetivos que faltam)
+
+local function BuildWanted()
+	wipe(wanted)
+	if not M.QuestDB then return end
+	for qid, st in pairs(QuestLog()) do
+		if not st.complete then
+			local title = Title(qid)
+			for _, m in ipairs(MissingGoals(qid)) do
+				for _, ref in ipairs(m.goal.refs) do
+					if ref[1] == "n" then
+						wanted[ref[2]] = wanted[ref[2]] or {}
+						table.insert(wanted[ref[2]], { title, m.obj and m.obj.text })
+					end
+				end
+			end
+		end
+	end
+end
+Mod.wanted = wanted
+
+-- o Forever esconde alguns dados ("valores secretos"): o addon não pode lê-los
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+local function SafeDead(unit)
+	local ok, dead = pcall(UnitIsDead, unit)
+	if not ok or Secret(dead) then return false end
+	return dead and true or false
+end
+
+local function NpcID(unit)
+	local ok, guid = pcall(UnitGUID, unit)
+	if not ok or not guid or Secret(guid) or type(guid) ~= "string" then return nil end
+	local kind, id = guid:match("^(%a+)%-[^%-]*%-[^%-]*%-[^%-]*%-[^%-]*%-(%d+)")
+	if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
+end
+Mod.NpcID = NpcID
+
+local function PlateMark(plate, unit)
+	if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+	local id = Mod.db.placas and NpcID(unit)
+	local need = id and wanted[id] and not SafeDead(unit)
+	if not need then
+		if plate.magraoQuest then plate.magraoQuest:Hide() end
+		return
+	end
+	local f = plate.magraoQuest
+	if not f then
+		f = CreateFrame("Frame", nil, plate)
+		f:SetSize(14, 14)
+		f.icon = f:CreateTexture(nil, "OVERLAY")
+		f.icon:SetAllPoints()
+		f.icon:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+		plate.magraoQuest = f
+	end
+	f:SetFrameLevel(((plate.UnitFrame or plate):GetFrameLevel() or 0) + 10)
+	f:ClearAllPoints()
+	local uf = plate.UnitFrame
+	local anchor = (uf and (uf.name or uf.healthBar)) or uf or plate
+	f:SetPoint("BOTTOM", anchor, "TOP", 0, 2)
+	f:Show()
+end
+
+local function RefreshPlates()
+	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
+	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if unit then PlateMark(plate, unit) end
+	end
+end
+
+local function UnitTooltip(tip)
+	if not (Mod.active and Mod.db.dicaUnidade) then return end
+	local ok, _, unit = pcall(tip.GetUnit, tip)
+	if not ok or Secret(unit) then return end
+	local id = unit and NpcID(unit)
+	local list = id and wanted[id]
+	if not list then return end
+	for _, q in ipairs(list) do
+		tip:AddLine("|cffffd100" .. q[1] .. "|r" .. (q[2] and ("  |cffffffff" .. q[2] .. "|r") or ""))
+	end
+	tip:Show()
+end
+
+local pending = false
+local function Soon()
+	if pending then return end
+	pending = true
+	C_Timer.After(0.3, function() pending = false; Refresh(); BuildWanted(); RefreshPlates() end)
+end
+
+local initialized = false
+local function Init()
+	if initialized then return true end
+	Map = WorldMapFrame
+	if not (Map and Map.ScrollContainer and Map.ScrollContainer.Child) then return false end
+	initialized = true
+	if Map.OnMapChanged then hooksecurefunc(Map, "OnMapChanged", Refresh) end
+	Map:HookScript("OnShow", Refresh)
+	local updater = CreateFrame("Frame", nil, Map.ScrollContainer)
+	updater:SetScript("OnUpdate", Position)
+	return true
+end
+
+function Mod:OnOptionChanged() Refresh(); BuildWanted(); RefreshPlates() end
+
+function Mod:OnLoad()
+	if not Init() then
+		M:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then Init() end end)
+	end
+	M:On("QUEST_LOG_UPDATE", Soon)
+	M:On("QUEST_TURNED_IN", Soon)
+	M:On("PLAYER_LEVEL_UP", Soon)
+	M:On("NAME_PLATE_UNIT_ADDED", function(_, unit)
+		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+		if plate then PlateMark(plate, unit) end
+	end)
+	M:On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
+		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+		if plate and plate.magraoQuest then plate.magraoQuest:Hide() end
+	end)
+	M:On("UNIT_HEALTH", function(_, unit)
+		if type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") and SafeDead(unit) then
+			local plate = C_NamePlate.GetNamePlateForUnit(unit)
+			if plate and plate.magraoQuest then plate.magraoQuest:Hide() end
+		end
+	end)
+	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) if tip == GameTooltip then UnitTooltip(tip) end end)
+	elseif GameTooltip:HasScript("OnTooltipSetUnit") then
+		GameTooltip:HookScript("OnTooltipSetUnit", UnitTooltip)
+	end
+end
+
+function Mod:OnLogin()
+	Init()
+	Soon()
+end

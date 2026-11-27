@@ -1,0 +1,14 @@
+# Empacotamento para o CurseForge (BigWigs packager)
+package-as: MagraoCommunityAddon
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .gitignore
+  - .gitattributes
+  - .pkgmeta
+  - "*.zip"
+  - README.md

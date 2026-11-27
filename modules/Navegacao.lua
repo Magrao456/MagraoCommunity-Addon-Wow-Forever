@@ -1,0 +1,1016 @@
+-- ============================================================================
+-- Magrão Community Addon
+-- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
+-- Todos os direitos reservados. © Magrão Community
+-- ============================================================================
+-- Magrão Community Addon - Navegação
+-- Um só sistema de destino para o addon inteiro: seta na tela, marcação no
+-- mapa-múndi (Ctrl + clique), linha pontilhada até o destino, seguir um
+-- membro do grupo e destinos de missões/guias.
+--
+-- API:
+--   M.NavSet(source, wp)   source = "manual" | "quest" | "grupo" | "guia"
+--                          wp = { mapID, x, y (0-1), label, radius?, unit? }
+--   M.NavClear(source)
+--   M.NavGetTarget()       destino da seta principal (quest/grupo > guia)
+--   M.NavGetPersonal()     marcação pessoal (seta amarela própria) ou nil
+--   M.NavDistance(wp)      distância em jardas (ou nil)
+--   M.FormatDistance(jd)   texto em metros / quilômetros
+--   M.NavToQuestTurnIn(questID)
+--   M.NavGetEntry(source)  destino guardado de uma fonte (ou nil)
+--   M.NavOnChange(fn)      fn() roda sempre que um destino muda
+local _, M = ...
+local T = M.T
+
+local Mod = M:NewModule("navegacao", T("Navegação"), {
+	enabled = true,
+	seta = true, escalaSeta = 1, setaPessoal = true,
+	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, corpo = true,
+}, { manual = nil })
+Mod.description = T("Seta e linha no mapa até o destino. Ctrl + clique no mapa-múndi coloca a sua marcação pessoal (seta amarela); o botão \"Ir até...\" segue alguém do grupo.")
+
+Mod.options = {
+	{ type = "header", text = "Seta" },
+	{ type = "check", key = "seta", label = "Seta na tela apontando para o próximo destino" },
+	{ type = "check", key = "setaPessoal", label = "Seta amarela separada para a sua marcação pessoal", tip = "A sua marcação (Ctrl + clique no mapa) tem seta própria, amarela, e não mexe na seta da guia. Botão direito na seta ou no marcador apaga." },
+	{ type = "slider", key = "escalaSeta", label = "Tamanho da seta", min = 0.5, max = 2, step = 0.1, indent = 20, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "button", label = "Resetar posição da seta", func = function() Mod.db.posSeta = nil; Mod.db.posSetaPessoal = nil; if Mod.ApplyArrowPos then Mod.ApplyArrowPos() end end },
+	{ type = "header", text = "Mapa-múndi" },
+	{ type = "check", key = "linha", label = "Linha pontilhada até o destino", tip = "Amarela: sua marcação. Verde: guia. Laranja: missão. Azul: membro do grupo." },
+	{ type = "check", key = "cliqueMapa", label = "Ctrl + clique em qualquer lugar do mapa: marcação pessoal", tip = "Funciona no mapa da zona, do continente e do mundo. Botão direito no marcador (ou na seta amarela) apaga. Também: /caminho 45 60 e /caminho limpar." },
+	{ type = "check", key = "cliqueSimples", label = "Clique simples no mapa também marca", tip = "Com o mapa aproximado (ou numa zona), um clique em qualquer lugar marca a sua seta amarela. Clicar num \"?\" ou \"!\" marca aquela missão. Botão direito no marcador apaga." },
+	{ type = "check", key = "botaoGrupo", label = "Botão \"Ir até...\" para seguir alguém do grupo" },
+	{ type = "check", key = "corpo", label = "Ao morrer, a seta amarela aponta para o seu corpo", tip = "Quando você reviver, a seta volta para o destino que estava marcado antes." },
+}
+
+local ARRIVE = 8 -- jardas para "chegou" em destinos manuais/de missão
+local PRIORITY = { manual = true, quest = true, grupo = true, corpo = true } -- destinos que o botão direito apaga
+local MAIN = { quest = true, grupo = true }                     -- passam na frente da guia na seta principal
+local COLORS = {
+	manual = { 1, 0.85, 0.1 }, quest = { 1, 0.55, 0.1 }, corpo = { 0.85, 0.85, 1 },
+	grupo = { 0.3, 0.6, 1 }, guia = { 0.3, 1, 0.4 },
+}
+
+---------------------------------------------------------------------------
+-- Coordenadas
+---------------------------------------------------------------------------
+local function MapToWorld(mapID, x, y)
+	if not (mapID and x and y and C_Map.GetWorldPosFromMapPos) then return nil end
+	local ok, cont, v = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(x, y))
+	if ok and v then return v.y, v.x, cont end
+end
+
+-- posição de mundo de uma unidade: wx, wy, instância
+local function UnitWorld(unit)
+	local py, px, _, inst = M.SafeUnitPosition(unit)
+	if px then return px, py, inst end
+	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
+	local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, unit)
+	local x, y
+	if pos then x, y = pos:GetXY() end
+	if x and (x ~= 0 or y ~= 0) then return MapToWorld(mapID, x, y) end
+end
+
+-- Distância (jardas) e ângulo da seta até o waypoint.
+-- Retorna d, rotação; ou nil, nil, motivo ("nopos" / "far")
+-- posição do jogador no mundo. O Forever às vezes não informa (ou esconde)
+-- a posição exata: aí usa a posição no mapa da zona, que dá o mesmo resultado
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+local function PlayerWorld()
+	local ok, py, px, _, inst = pcall(UnitPosition, "player")
+	if ok and px and py and not Secret(px) and not Secret(py) and not Secret(inst) then return px, py, inst end
+	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
+	local x, y
+	if pos then x, y = pos:GetXY() end
+	if x and (x ~= 0 or y ~= 0) and not Secret(x) then return MapToWorld(mapID, x, y) end
+end
+
+local function Compute(wp)
+	local px, py, inst = PlayerWorld()
+	if not px then return nil, nil, "nopos" end
+	local wx, wy, winst = wp.wx, wp.wy, wp.inst
+	if wp.unit then wx, wy, winst = UnitWorld(wp.unit) end
+	if not wx then return nil, nil, "nopos" end
+	if winst and inst and winst ~= inst then return nil, nil, "far" end
+	local dx, dy = wx - px, wy - py
+	local d = math.sqrt(dx * dx + dy * dy)
+	local facing = M.SafeFacing()
+	if Secret(facing) then facing = nil end
+	local rot = facing and (math.atan2(dx, dy) - facing) or nil
+	return d, rot
+end
+Mod.Compute = Compute
+
+-- jardas -> "350 m" / "1,2 km"
+function M.FormatDistance(yards)
+	if not yards then return "" end
+	local m = yards * 0.9144
+	if m < 1000 then return ("%d m"):format(math.floor(m + 0.5)) end
+	local s = ("%.1f km"):format(m / 1000)
+	if M.lang ~= "en" then s = s:gsub("%.", ",") end
+	return s
+end
+
+function M.NavDistance(wp)
+	if not wp then return nil end
+	return (Compute(wp))
+end
+
+---------------------------------------------------------------------------
+-- Destinos
+---------------------------------------------------------------------------
+local entries = {} -- source -> wp normalizado
+local seq = 0
+local current -- destino efetivo
+local Refresh -- definido mais abaixo
+local listeners = {}
+
+function M.NavOnChange(fn)
+	if type(fn) == "function" then listeners[#listeners + 1] = fn end
+end
+
+function M.NavGetEntry(source)
+	return entries[source]
+end
+
+local function Notify()
+	for i = 1, #listeners do pcall(listeners[i]) end
+end
+
+local function Normalize(source, wp)
+	local e = {
+		source = source, mapID = wp.mapID, x = wp.x, y = wp.y,
+		label = wp.label or wp.text, radius = wp.radius, unit = wp.unit,
+		wx = wp.wx, wy = wp.wy, inst = wp.inst, original = wp,
+	}
+	if e.unit then
+		e.name = UnitName(e.unit)
+		e.label = e.label or e.name
+	elseif not e.wx then
+		e.wx, e.wy, e.inst = MapToWorld(e.mapID, e.x, e.y)
+	end
+	return e
+end
+
+-- seta principal: com a seta pessoal ligada ela fica SEMPRE na guia;
+-- marcação no mapa, missão marcada e "ir até o grupo" vão para a seta pessoal
+local function Pick()
+	if Mod.db.setaPessoal then return entries.guia end
+	local best
+	for src, e in pairs(entries) do
+		if PRIORITY[src] and (not best or e.seq > best.seq) then best = e end
+	end
+	return best or entries.guia
+end
+
+-- seta pessoal: o destino seu (só um por vez)
+local function Personal()
+	if not Mod.db.setaPessoal then return nil end
+	return entries.corpo or entries.manual or entries.quest or entries.grupo
+end
+Mod.Personal = Personal
+
+function M.NavGetPersonal()
+	return Personal()
+end
+
+-- marcador nativo do jogo (o losango do "Compartilhamento de marcador de mapa")
+local syncing = false
+local function NativeSet(e)
+	if syncing or not (C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return end
+	if not (e.mapID and e.x and e.y) then return end
+	if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(e.mapID) then return end
+	local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+	if cur and cur.uiMapID == e.mapID and cur.position and math.abs(cur.position.x - e.x) < 1e-4 and math.abs(cur.position.y - e.y) < 1e-4 then return end
+	syncing = true
+	pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(e.mapID, e.x, e.y))
+	syncing = false
+end
+local function NativeClear()
+	if syncing or not (C_Map.ClearUserWaypoint and C_Map.HasUserWaypoint) then return end
+	if not C_Map.HasUserWaypoint() then return end
+	syncing = true
+	pcall(C_Map.ClearUserWaypoint)
+	syncing = false
+end
+
+function M.NavSet(source, wp)
+	if not Mod.active then return end
+	if not wp then return M.NavClear(source) end
+	if not (wp.unit or wp.wx or (wp.mapID and wp.x and wp.y)) then return end
+	seq = seq + 1
+	local e = Normalize(source, wp)
+	e.seq = seq
+	entries[source] = e
+	-- um destino seu de cada vez: marcar um lugar, uma missão ou seguir alguém
+	-- troca o destino anterior (a guia não muda)
+	if PRIORITY[source] then
+		for other in pairs(PRIORITY) do
+			if other ~= source and entries[other] then
+				entries[other] = nil
+				if other == "manual" then
+					if Mod.cdb then Mod.cdb.manual = nil end
+					NativeClear()
+				end
+			end
+		end
+	end
+	if source == "manual" then NativeSet(e) end
+	if source == "manual" and Mod.cdb then
+		Mod.cdb.manual = { mapID = e.mapID, x = e.x, y = e.y, label = e.label }
+	end
+	current = Pick()
+	if Refresh then Refresh() end
+	return e
+end
+
+function M.NavClear(source)
+	if not Mod.active then return end
+	if source then
+		entries[source] = nil
+		if source == "manual" then
+			if Mod.cdb then Mod.cdb.manual = nil end
+			NativeClear()
+		end
+	end
+	current = Pick()
+	if Refresh then Refresh() end
+end
+
+function M.NavGetTarget()
+	return current
+end
+
+---------------------------------------------------------------------------
+-- Seta
+---------------------------------------------------------------------------
+local arrow, personal
+
+local function PlaceArrow(a, pos, y)
+	if not a then return end
+	a:ClearAllPoints()
+	if pos then a:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else a:SetPoint("TOP", UIParent, "TOP", 0, y) end
+end
+
+function Mod.ApplyArrowPos()
+	PlaceArrow(arrow, Mod.db.posSeta, -120)
+	PlaceArrow(personal, Mod.db.posSetaPessoal, -210)
+end
+
+-- self = uma das setas; wp = destino que ela mostra
+local function UpdateArrow(self, wp)
+	if wp == nil then
+		if self == personal then wp = Personal() else wp = current end
+	end
+	local now = GetTime()
+	if wp then
+		self.lastWp, self.lastSeen = wp, now
+	elseif self.lastWp and self.lastWp.source == "guia" and now - (self.lastSeen or 0) < 0.8 then
+		-- a guia troca de passo (tira o destino e põe o próximo): não pisca
+		wp = self.lastWp
+	end
+	if not wp then
+		self.lastWp = nil
+		if self:IsShown() then self:Hide() end
+		return
+	end
+	local d, rot, why = Compute(wp)
+	-- posição que falha por um instante: mantém o último valor por 1 s
+	if d then
+		self.lastD, self.lastRot, self.lastAt = d, rot, now
+	elseif why == "nopos" and self.lastAt and now - self.lastAt < 1 and self.lastWp == wp then
+		d, rot = self.lastD, self.lastRot
+	end
+	-- "chegou": destinos manuais e de missão se apagam sozinhos
+	if d and d <= ARRIVE and (wp.source == "manual" or wp.source == "quest") and not (wp.original and wp.original.keep) then
+		M.NavClear(wp.source)
+		M.Print("Você chegou ao destino.")
+		return
+	end
+	local enabled
+	if self == personal then enabled = Mod.db.setaPessoal else enabled = Mod.db.seta end
+	if not enabled then
+		if self:IsShown() then self:Hide() end
+		return
+	end
+	if not self:IsShown() then self:Show() end
+	local col = COLORS[wp.source] or COLORS.guia
+	self.tex:SetVertexColor(col[1], col[2], col[3])
+	local label = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
+	if self == personal then label = T("|cffffd100Minha marcação|r") .. (label ~= "" and ("\n" .. label) or "") end
+	self.label:SetText(label)
+	if not d then
+		self.tex:Hide()
+		self.dist:SetText(why == "far" and T("|cffff9020outro continente|r") or T("|cff999999sem posição aqui|r"))
+		return
+	end
+	if rot then
+		self.tex:SetRotation(rot)
+		self.tex:Show()
+	else
+		self.tex:Hide()
+	end
+	local arriveR = wp.radius or (PRIORITY[wp.source] and ARRIVE) or 5
+	local c = d <= arriveR and "|cff40ff40" or "|cffffffff"
+	self.dist:SetText(c .. M.FormatDistance(d) .. "|r")
+end
+Mod.UpdateArrow = UpdateArrow
+
+local function BuildArrow(name, posKey, isPersonal)
+	local a = CreateFrame("Button", name, UIParent)
+	a:SetSize(56, 56)
+	a:SetMovable(true)
+	a:SetClampedToScreen(true)
+	a:RegisterForDrag("LeftButton")
+	a:RegisterForClicks("RightButtonUp")
+	a:SetScript("OnDragStart", a.StartMoving)
+	a:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local p, _, rp, x, y = self:GetPoint()
+		Mod.db[posKey] = { p, rp, x, y }
+	end)
+	a:SetScript("OnClick", function()
+		if isPersonal then
+			local own = Personal()
+			if own then M.NavClear(own.source) end
+			return
+		end
+		local wp = current
+		if wp and PRIORITY[wp.source] then
+			M.NavClear(wp.source)
+		elseif M.ToggleGuideWindow then
+			M.ToggleGuideWindow()
+		end
+	end)
+	a:SetScript("OnEnter", function(self)
+		local wp
+		if isPersonal then wp = Personal() else wp = current end
+		if not wp then return end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		if isPersonal then GameTooltip:AddLine(T("Minha marcação"), 1, 0.85, 0.1) end
+		GameTooltip:AddLine(wp.label or T("Destino"))
+		GameTooltip:AddLine((isPersonal or PRIORITY[wp.source]) and T("Botão direito: apagar o destino") or T("Botão direito: mostrar/esconder a guia"), 1, 1, 1)
+		GameTooltip:AddLine(T("Arraste para mover"), 0.7, 0.7, 0.7)
+		GameTooltip:Show()
+	end)
+	a:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	a:SetScale(Mod.db.escalaSeta or 1)
+	a.tex = a:CreateTexture(nil, "ARTWORK")
+	a.tex:SetTexture("Interface\\Minimap\\MinimapArrow")
+	a.tex:SetAllPoints()
+	-- a textura original já é colorida: tira a cor para a cor de cada destino aparecer
+	if a.tex.SetDesaturated then a.tex:SetDesaturated(true) end
+	a.tex:SetVertexColor(0.3, 1, 0.4)
+	a.dist = a:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	a.dist:SetPoint("TOP", a, "BOTTOM", 0, -2)
+	a.label = a:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	a.label:SetPoint("TOP", a.dist, "BOTTOM", 0, -2)
+	a.label:SetWidth(220)
+	a:Hide()
+	return a
+end
+
+local function CreateArrow()
+	arrow = BuildArrow("MagraoNavArrow", "posSeta", false)
+	personal = BuildArrow("MagraoNavArrowPessoal", "posSetaPessoal", true)
+	Mod.ApplyArrowPos()
+	-- a seta escondida não roda OnUpdate: um quadro à parte decide quando mostrá-las
+	local driver = CreateFrame("Frame")
+	driver:SetScript("OnUpdate", function() UpdateArrow(arrow); UpdateArrow(personal) end)
+	Mod.arrow, Mod.personal, Mod.driver = arrow, personal, driver
+end
+
+---------------------------------------------------------------------------
+-- Mapa-múndi: projeção, marcador e linha pontilhada
+---------------------------------------------------------------------------
+local Map
+local function Child() return Map and Map.ScrollContainer and Map.ScrollContainer.Child end
+
+local function ProjectPoint(mapID, x, y, shownID)
+	if mapID == shownID then return x, y end
+	local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, mapID, shownID)
+	if ok and l and r and r > l and b > t then
+		return l + x * (r - l), t + y * (b - t)
+	end
+end
+
+local rectCache = {}
+local function WorldRect(mapID)
+	if rectCache[mapID] ~= nil then return rectCache[mapID] end
+	local ok, cont, tl = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0, 0))
+	local ok2, _, br = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 1))
+	local r = false
+	if ok and ok2 and tl and br and tl.y ~= br.y and tl.x ~= br.x then
+		r = { left = tl.y, top = tl.x, right = br.y, bottom = br.x, cont = cont }
+	end
+	rectCache[mapID] = r
+	return r
+end
+
+local function WorldToShown(wx, wy, inst, shownID)
+	local r = wx and shownID and WorldRect(shownID)
+	if not r then return nil end
+	if inst and r.cont and inst ~= r.cont then return nil end
+	return (r.left - wx) / (r.left - r.right), (r.top - wy) / (r.top - r.bottom)
+end
+
+-- ponto do destino no mapa aberto (pode cair fora de 0-1)
+local function TargetOnShown(e, shownID)
+	if e.unit then
+		local wx, wy, inst = UnitWorld(e.unit)
+		local pos = C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(shownID, e.unit)
+		local x, y
+		if pos then x, y = pos:GetXY() end
+		if x and (x ~= 0 or y ~= 0) then return x, y end
+		return WorldToShown(wx, wy, inst, shownID)
+	end
+	if e.mapID and e.x then
+		local x, y = ProjectPoint(e.mapID, e.x, e.y, shownID)
+		if x then return x, y end
+	end
+	return WorldToShown(e.wx, e.wy, e.inst, shownID)
+end
+
+local function PlayerOnShown(shownID)
+	local pos = C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(shownID, "player")
+	local x, y
+	if pos then x, y = pos:GetXY() end
+	if x and (x ~= 0 or y ~= 0) then return x, y end
+	local py, px, _, inst = M.SafeUnitPosition("player")
+	if px then return WorldToShown(px, py, inst, shownID) end
+end
+
+-- extremos da linha no mapa aberto: px, py, tx, ty (ou nil)
+local LIMIT = 3
+local function LinePoints(shownID, e)
+	e = e or current
+	if not e or not shownID then return nil end
+	local px, py = PlayerOnShown(shownID)
+	local tx, ty = TargetOnShown(e, shownID)
+	if not (px and tx) then return nil end
+	for _, v in ipairs({ px, py, tx, ty }) do
+		if v < -LIMIT or v > 1 + LIMIT or v ~= v then return nil end
+	end
+	return px, py, tx, ty
+end
+Mod.LinePoints = LinePoints
+Mod.TargetOnShown = TargetOnShown
+
+local SPACING, MAXDOTS = 12, 800
+local lineHolder
+local lines = { main = { dots = {}, used = 0 }, pessoal = { dots = {}, used = 0 } }
+
+local function HideLine(L)
+	for i = 1, #L.dots do L.dots[i]:Hide() end
+	L.used = 0
+end
+local function HideDots() HideLine(lines.main); HideLine(lines.pessoal) end
+
+local function DrawOne(L, e)
+	local c = Child()
+	local px, py, tx, ty
+	if Mod.db.linha and e then px, py, tx, ty = LinePoints(Map:GetMapID(), e) end
+	if not px then HideLine(L); return 0 end
+	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+	if not s or s <= 0 then s = 1 end
+	lineHolder:SetScale(1 / s)
+	local ax, ay, bx, by = px * w * s, py * h * s, tx * w * s, ty * h * s
+	local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+	local n = math.min(math.floor(len / SPACING), MAXDOTS)
+	local col = COLORS[e.source] or COLORS.guia
+	local used = 0
+	for i = 1, n - 1 do
+		local f = i / n
+		local x, y = px + (tx - px) * f, py + (ty - py) * f
+		if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+			used = used + 1
+			local d = L.dots[used]
+			if not d then
+				d = lineHolder:CreateTexture(nil, "OVERLAY")
+				d:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+				d:SetSize(6, 6)
+				L.dots[used] = d
+			end
+			d:ClearAllPoints()
+			d:SetPoint("CENTER", lineHolder, "TOPLEFT", ax + (bx - ax) * f, -(ay + (by - ay) * f))
+			d:SetVertexColor(col[1], col[2], col[3], 0.9)
+			d:Show()
+		end
+	end
+	for i = used + 1, #L.dots do L.dots[i]:Hide() end
+	L.used = used
+	return used
+end
+
+local function DrawLine()
+	if not (lineHolder and Child()) then return 0 end
+	local mainE = current
+	local own = Personal()
+	if own and mainE == own then mainE = nil end
+	return DrawOne(lines.main, mainE) + DrawOne(lines.pessoal, own)
+end
+Mod.DrawLine = DrawLine
+function Mod.DotCount() return lines.main.used + lines.pessoal.used end
+
+-- marcadores no mapa: marcação pessoal (setinha amarela) e destino de missão
+local markers = {}
+local function CreateMarker(source)
+	local c = Child()
+	local big = source == "manual"
+	local m = CreateFrame("Button", nil, c)
+	m:SetSize(big and 30 or 24, big and 30 or 24)
+	m:SetFrameLevel(c:GetFrameLevel() + 910)
+	m:EnableMouse(true)
+	-- só a dica no mouse: cliques passam para o mapa (o botão direito é lido lá)
+	if m.SetMouseClickEnabled then m:SetMouseClickEnabled(false) end
+	m.source = source
+	m.icon = m:CreateTexture(nil, "OVERLAY")
+	m.icon:SetAllPoints()
+	if big then
+		-- setinha amarela apontando para baixo, com a ponta no lugar marcado
+		m.icon:SetTexture("Interface\\Minimap\\MinimapArrow")
+		if m.icon.SetDesaturated then m.icon:SetDesaturated(true) end
+		m.icon:SetVertexColor(1, 0.85, 0.1)
+		m.icon:SetRotation(math.pi)
+	else
+		m.icon:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
+	end
+	m:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then M.NavClear(self.source) end
+	end)
+	m:SetScript("OnEnter", function(self)
+		local e = entries[self.source]
+		if not e then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if self.source == "manual" then GameTooltip:AddLine(T("Minha marcação"), 1, 0.85, 0.1) end
+		GameTooltip:AddLine(e.label or T("Destino"))
+		local d = Compute(e)
+		if d then GameTooltip:AddLine(M.FormatDistance(d), 0.8, 0.8, 0.8) end
+		GameTooltip:AddLine(T("Botão direito: apagar o destino"), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	m:Hide()
+	markers[source] = m
+	return m
+end
+
+local function PlaceMarker(m)
+	local e = entries[m.source]
+	if not e then m:Hide(); return end
+	if m.source == "manual" and C_Map.GetUserWaypoint then
+		local w = C_Map.GetUserWaypoint()
+		if w and w.uiMapID == e.mapID and w.position and math.abs(w.position.x - e.x) < 1e-3 and math.abs(w.position.y - e.y) < 1e-3 then m:Hide(); return end
+	end
+	local x, y = TargetOnShown(e, Map:GetMapID())
+	if not x or x < 0 or x > 1 or y < 0 or y > 1 then m:Hide(); return end
+	local c = Child()
+	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+	if not s or s <= 0 then s = 1 end
+	m:SetScale(1 / s)
+	m:ClearAllPoints()
+	if m.source == "manual" then
+		m:SetPoint("BOTTOM", c, "TOPLEFT", x * w * s, -y * h * s)
+	else
+		m:SetPoint("CENTER", c, "TOPLEFT", x * w * s, -y * h * s)
+	end
+	m:Show()
+end
+
+local function UpdateMarker()
+	for _, m in pairs(markers) do PlaceMarker(m) end
+end
+Mod.UpdateMarker = UpdateMarker
+Mod.markers = markers
+
+-- algum marcador nosso embaixo do mouse? (o mapa não deve subir no botão direito)
+function M.NavMarkerUnderMouse()
+	for _, m in pairs(markers) do
+		if m:IsShown() and m:IsMouseOver() then return true end
+	end
+	return false
+end
+
+local function UpdateMap()
+	if not Map or not Map:IsShown() then return end
+	DrawLine()
+	UpdateMarker()
+end
+
+Refresh = function()
+	if not current then HideDots() end
+	UpdateMap()
+	Notify()
+end
+
+-- Ctrl + clique: marca o ponto sob o cursor (na zona mais específica)
+local function MarkAtCursor(sc)
+	-- ponto real sob o cursor (inclusive numa região vizinha, fora da zona aberta)
+	local place = M.MapCursorPlace and M.MapCursorPlace()
+	if place and place.outside then
+		local info = C_Map.GetMapInfo(place.mapID)
+		M.NavSet("manual", { mapID = place.mapID, x = place.x, y = place.y,
+			label = ("%s %.1f, %.1f"):format(info and info.name or "", place.x * 100, place.y * 100) })
+		Mod.lastMarkAt = GetTime()
+		return true
+	end
+	local x, y = sc:GetNormalizedCursorPosition()
+	local mapID = Map:GetMapID()
+	if not (mapID and x and y) or x < 0 or x > 1 or y < 0 or y > 1 then return end
+	local sub = C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(mapID, x, y)
+	if sub and sub.mapID and sub.mapID ~= mapID then
+		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, sub.mapID, mapID)
+		if ok and l and r > l and b > t then
+			mapID, x, y = sub.mapID, (x - l) / (r - l), (y - t) / (b - t)
+		end
+	end
+	if not MapToWorld(mapID, x, y) then
+		M.Print("não dá para marcar um destino neste mapa.")
+		return
+	end
+	local info = C_Map.GetMapInfo(mapID)
+	local label = ("%s %.1f, %.1f"):format(info and info.name or "", x * 100, y * 100)
+	M.NavSet("manual", { mapID = mapID, x = x, y = y, label = label })
+	Mod.lastMarkAt = GetTime()
+	return true
+end
+Mod.MarkAtCursor = MarkAtCursor
+
+-- ícones nativos do mapa (pontos de área, voo, masmorra, etc.): um clique
+-- normal neles também coloca a marcação pessoal
+local NATIVE_PINS = {
+	"QuestPinTemplate", "QuestOfferPinTemplate", "QuestHubPinTemplate", "AreaPOIPinTemplate",
+	"FlightPointPinTemplate", "DungeonEntrancePinTemplate", "WaypointLocationPinTemplate",
+	"DigSitePinTemplate", "MapLinkPinTemplate",
+}
+local function NativeIconUnderCursor()
+	if not Map or not Map.pinPools then return false end
+	for _, template in ipairs(NATIVE_PINS) do
+		local pool = Map.pinPools[template]
+		if pool then
+			for pin in pool:EnumerateActive() do
+				if pin:IsShown() and pin:IsMouseOver() then return true end
+			end
+		end
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- "Ir até...": seguir alguém do grupo
+---------------------------------------------------------------------------
+local groupButton, menu
+local menuButtons = {}
+
+local function GroupMembers()
+	local out = {}
+	if IsInRaid and IsInRaid() then
+		for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do
+			local u = "raid" .. i
+			if UnitExists(u) and not UnitIsUnit(u, "player") then out[#out + 1] = u end
+		end
+	else
+		for i = 1, 4 do
+			local u = "party" .. i
+			if UnitExists(u) then out[#out + 1] = u end
+		end
+	end
+	return out
+end
+Mod.GroupMembers = GroupMembers
+
+local function FollowUnit(unit)
+	local name = UnitName(unit)
+	if not name then return end
+	M.NavSet("grupo", { unit = unit, label = name })
+	M.Print("seguindo %s.", name)
+end
+Mod.FollowUnit = FollowUnit
+
+local function MenuButton(i)
+	local b = menuButtons[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, menu)
+	b:SetHeight(18)
+	b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 18)
+	b:SetPoint("RIGHT", -6, 0)
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	b.text:SetPoint("LEFT", 4, 0)
+	b.text:SetJustifyH("LEFT")
+	b:SetScript("OnClick", function(self)
+		menu:Hide()
+		if self.action then self.action() end
+	end)
+	menuButtons[i] = b
+	return b
+end
+
+local function ShowMenu()
+	if not menu then
+		menu = CreateFrame("Frame", "MagraoNavMenu", groupButton, "BackdropTemplate")
+		menu:SetPoint("TOPLEFT", groupButton, "BOTTOMLEFT", 0, -2)
+		menu:SetWidth(180)
+		menu:SetFrameLevel(groupButton:GetFrameLevel() + 10)
+		if menu.SetBackdrop then
+			menu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			menu:SetBackdropColor(0, 0, 0, 0.92)
+		end
+		menu:Hide()
+	end
+	if menu:IsShown() then menu:Hide(); return end
+	local items = {}
+	for _, u in ipairs(GroupMembers()) do
+		local unit = u
+		local _, class = UnitClass(unit)
+		local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+		local name = UnitName(unit) or unit
+		items[#items + 1] = { text = cc and ("|c" .. (cc.colorStr or "ffffffff") .. name .. "|r") or name, action = function() FollowUnit(unit) end }
+	end
+	if #items == 0 then items[1] = { text = T("|cff9a9a9aVocê não está em grupo|r") } end
+	items[#items + 1] = { text = T("|cffff6060Limpar destino|r"), action = function()
+		M.NavClear("grupo"); M.NavClear("manual"); M.NavClear("quest")
+	end }
+	for i, it in ipairs(items) do
+		local b = MenuButton(i)
+		b.text:SetText(it.text)
+		b.action = it.action
+		b:Show()
+	end
+	for i = #items + 1, #menuButtons do menuButtons[i]:Hide() end
+	menu:SetHeight(12 + #items * 18)
+	menu:Show()
+end
+Mod.ShowMenu = ShowMenu
+Mod.MenuItems = function() return menuButtons end
+
+local function CreateGroupButton()
+	local sc = Map.ScrollContainer
+	groupButton = CreateFrame("Button", "MagraoNavGroupButton", Map, "UIPanelButtonTemplate")
+	groupButton:SetSize(90, 22)
+	groupButton:SetFrameStrata("HIGH")
+	groupButton:SetFrameLevel(sc:GetFrameLevel() + 1000)
+	groupButton:SetPoint("TOPLEFT", sc, "TOPLEFT", 248, -8)
+	groupButton:SetText(T("Ir até..."))
+	groupButton:SetScript("OnClick", ShowMenu)
+	groupButton:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:AddLine(T("Seguir alguém do grupo"))
+		GameTooltip:AddLine(T("Ctrl + clique no mapa: sua marcação pessoal"), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	groupButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	groupButton:SetShown(Mod.db.botaoGrupo)
+	Map:HookScript("OnHide", function() if menu then menu:Hide() end end)
+end
+
+-- o membro seguido saiu do grupo (ou mudou de "partyN"): reencontra pelo nome
+local function OnRoster()
+	local e = entries.grupo
+	if not e then return end
+	if e.unit and UnitExists(e.unit) and UnitName(e.unit) == e.name then return end
+	for _, u in ipairs(GroupMembers()) do
+		if UnitName(u) == e.name then e.unit = u; return end
+	end
+	M.NavClear("grupo")
+	M.Print("%s não está mais no grupo.", e.name or "?")
+end
+Mod.OnRoster = OnRoster
+
+---------------------------------------------------------------------------
+-- Missões
+---------------------------------------------------------------------------
+function M.NavToQuestTurnIn(questID)
+	questID = tonumber(questID)
+	if not questID then return false end
+	local a, b, c, d
+	if M.QuestTurnInPoint then a, b, c, d = M.QuestTurnInPoint(questID) end
+	local wp
+	if type(a) == "table" then
+		wp = { mapID = a.mapID or a[1], x = a.x or a[2], y = a.y or a[3], label = a.label or a.name or a[4] }
+	elseif a then
+		wp = { mapID = a, x = b, y = c, label = d }
+	end
+	if wp and wp.mapID and wp.x and wp.y then
+		if wp.x > 1 or wp.y > 1 then wp.x, wp.y = wp.x / 100, wp.y / 100 end
+		local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
+		wp.label = wp.label or title or (T("missão #") .. questID)
+		if M.NavSet("quest", wp) then return true end
+	end
+	M.Print("local de entrega desconhecido para esta missão.")
+	return false
+end
+
+local function SelectedQuest()
+	if C_QuestLog.GetSelectedQuest then
+		local id = C_QuestLog.GetSelectedQuest()
+		if id and id > 0 then return id end
+	end
+	local idx = GetQuestLogSelection and GetQuestLogSelection()
+	if idx and idx > 0 and GetQuestLogTitle then return select(8, GetQuestLogTitle(idx)) end
+end
+
+---------------------------------------------------------------------------
+-- /caminho
+---------------------------------------------------------------------------
+local function Slash(msg)
+	msg = (msg or ""):match("^%s*(.-)%s*$")
+	local cmd, rest = msg:match("^(%S*)%s*(.-)$")
+	cmd = (cmd or ""):lower()
+	if cmd == "limpar" or cmd == "clear" then
+		M.NavClear("manual"); M.NavClear("quest"); M.NavClear("grupo")
+		M.Print("destino apagado.")
+		return
+	end
+	if cmd == "missao" or cmd == "missão" or cmd == "quest" then
+		local id = tonumber(rest) or SelectedQuest()
+		if not id then M.Print("selecione uma missão no registro ou use |cffffd100/caminho missao <id>|r.") return end
+		M.NavToQuestTurnIn(id)
+		return
+	end
+	-- aceita "45 60", "45.5 60.2", "45,5 60,2" e "45, 60"
+	local norm = msg:gsub(",%s+", " ")
+	if norm:find("%s") then norm = norm:gsub(",", ".") else norm = norm:gsub(",", " ") end
+	local x, y = norm:match("^([%d%.]+)%s+([%d%.]+)$")
+	x, y = tonumber(x), tonumber(y)
+	if x and y then
+		if x > 1 or y > 1 then x, y = x / 100, y / 100 end
+		local mapID = C_Map.GetBestMapForUnit("player")
+		if not mapID or not MapToWorld(mapID, x, y) then M.Print("não foi possível achar sua zona atual.") return end
+		local info = C_Map.GetMapInfo(mapID)
+		M.NavSet("manual", { mapID = mapID, x = x, y = y, label = ("%s %.1f, %.1f"):format(info and info.name or "", x * 100, y * 100) })
+		return
+	end
+	M.Print("uso: |cffffd100/caminho 45 60|r (zona atual), |cffffd100/caminho missao [id]|r, |cffffd100/caminho limpar|r. Ctrl + clique no mapa também marca.")
+end
+Mod.Slash = Slash
+
+---------------------------------------------------------------------------
+-- Inicialização
+---------------------------------------------------------------------------
+local initialized = false
+local function InitMap()
+	if initialized then return true end
+	Map = WorldMapFrame
+	if not Map or not Map.ScrollContainer or not Map.ScrollContainer.Child then return false end
+	initialized = true
+	local c = Child()
+	lineHolder = CreateFrame("Frame", nil, c)
+	lineHolder:SetSize(1, 1)
+	lineHolder:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+	lineHolder:SetFrameLevel(c:GetFrameLevel() + 850)
+	CreateMarker("manual")
+	CreateMarker("quest")
+	CreateGroupButton()
+	-- clique = apertar e soltar sem arrastar
+	local downX, downY
+	Map.ScrollContainer:HookScript("OnMouseDown", function(_, button)
+		if button == "LeftButton" then downX, downY = GetCursorPosition() end
+	end)
+	Map.ScrollContainer:HookScript("OnMouseUp", function(sc, button)
+		if button == "RightButton" then
+			-- botão direito em cima do marcador: apaga o destino
+			for src, m in pairs(markers) do
+				if m:IsShown() and m:IsMouseOver() then M.NavClear(src); return end
+			end
+			return
+		end
+		if button ~= "LeftButton" then return end
+		local x, y = GetCursorPosition()
+		-- tolerância em pixels da interface (em telas grandes a mão treme mais pixels)
+		local es = UIParent:GetEffectiveScale() or 1
+		local moved = downX and (math.abs(x - downX) + math.abs(y - downY)) / es > 10
+		downX, downY = nil, nil
+		if moved then return end
+		if Mod.db.cliqueMapa and IsControlKeyDown and IsControlKeyDown() then MarkAtCursor(sc); return end
+		if M.QuestPinClick and M.QuestPinClick() then return end
+		local mapMod = M.byKey and M.byKey.mapa
+		if mapMod and mapMod.db.cliqueIcones and NativeIconUnderCursor() then MarkAtCursor(sc); return end
+		-- clique simples: marca onde clicou (com o mapa aproximado ou numa zona;
+		-- no continente inteiro o clique continua abrindo a região)
+		if Mod.db.cliqueSimples and not IsShiftKeyDown() and not IsAltKeyDown() then
+			local info = C_Map.GetMapInfo(Map:GetMapID())
+			local okm, minS = pcall(sc.GetScaleForMinZoom, sc)
+			local cur = (sc.GetCanvasScale and sc:GetCanvasScale()) or sc.Child:GetScale()
+			local zoomed = okm and minS and cur and cur > minS * 1.15
+			-- mapa único: no continente qualquer clique marca (sem zoom também)
+			local single = mapMod and mapMod.db.mapaContinuo and info and info.mapType == 2
+			if (info and (info.mapType or 0) >= 3) or zoomed or single then MarkAtCursor(sc) end
+		end
+	end)
+	-- ícones do jogo que "engolem" o clique (voo, pontos de área, masmorra): marca também
+	local hooked = setmetatable({}, { __mode = "k" })
+	local pinDown
+	local MARK_PINS = { "FlightPointPinTemplate", "AreaPOIPinTemplate", "DungeonEntrancePinTemplate", "DigSitePinTemplate", "MapLinkPinTemplate" }
+	local function HookPins()
+		if not Map.pinPools then return end
+		for _, template in ipairs(MARK_PINS) do
+			local pool = Map.pinPools[template]
+			if pool then
+				for pin in pool:EnumerateActive() do
+					if not hooked[pin] and pin.HookScript then
+						hooked[pin] = true
+						pcall(pin.HookScript, pin, "OnMouseDown", function(_, b) if b == "LeftButton" then pinDown = { GetCursorPosition() } end end)
+						pcall(pin.HookScript, pin, "OnMouseUp", function(_, b)
+							local mapMod = M.byKey and M.byKey.mapa
+							if b ~= "LeftButton" or not (mapMod and mapMod.db.cliqueIcones) then return end
+							local x, y = GetCursorPosition()
+							local es = UIParent:GetEffectiveScale() or 1
+							local d = pinDown
+							pinDown = nil
+							if d and (math.abs(x - d[1]) + math.abs(y - d[2])) / es > 10 then return end
+							-- o mesmo clique pode chegar também no mapa: marca uma vez só
+							if GetTime() - (Mod.lastMarkAt or 0) < 0.2 then return end
+							MarkAtCursor(Map.ScrollContainer)
+						end)
+					end
+				end
+			end
+		end
+	end
+	local updater = CreateFrame("Frame", nil, Map.ScrollContainer)
+	local acc, hookAcc = 0, 0
+	updater:SetScript("OnUpdate", function(_, e)
+		acc, hookAcc = acc + (e or 0), hookAcc + (e or 0)
+		if hookAcc > 0.5 then hookAcc = 0; pcall(HookPins) end
+		if acc < 0.05 then return end
+		acc = 0
+		UpdateMap()
+	end)
+	Mod.mapUpdater = updater
+	if Map.OnMapChanged then hooksecurefunc(Map, "OnMapChanged", UpdateMap) end
+	return true
+end
+Mod.InitMap = InitMap
+
+function Mod:OnLoad()
+	-- leva as opções antigas da seta (módulo Guias) uma única vez
+	if not self.db.migrado then
+		self.db.migrado = true
+		local g = MagraoDB and MagraoDB.profile and MagraoDB.profile.guias
+		if g then
+			if g.seta == false then self.db.seta = false end
+			if g.escalaSeta then self.db.escalaSeta = g.escalaSeta end
+			if g.posSeta and not self.db.posSeta then self.db.posSeta = g.posSeta end
+		end
+	end
+	CreateArrow()
+	SLASH_MAGRAOCAMINHO1 = "/caminho"
+	SlashCmdList.MAGRAOCAMINHO = Slash
+	M:On("GROUP_ROSTER_UPDATE", OnRoster)
+	-- morreu: a seta amarela vai para o corpo; ao reviver volta o destino de antes
+	M:On("PLAYER_DEAD", function()
+		if not Mod.db.corpo then return end
+		local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+		local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
+		local x, y
+		if pos then x, y = pos:GetXY() end
+		if not (x and (x ~= 0 or y ~= 0)) then return end
+		local before = Personal()
+		if before and before.source ~= "corpo" then Mod.beforeDeath = { source = before.source, wp = before.original } end
+		M.NavSet("corpo", { mapID = mapID, x = x, y = y, label = T("Meu corpo") })
+	end)
+	local function Revived()
+		if not entries.corpo or UnitIsDeadOrGhost("player") then return end
+		M.NavClear("corpo")
+		local b = Mod.beforeDeath
+		Mod.beforeDeath = nil
+		if b and b.wp then M.NavSet(b.source, b.wp) end
+	end
+	M:On("PLAYER_ALIVE", Revived)
+	M:On("PLAYER_UNGHOST", Revived)
+	M:On("USER_WAYPOINT_UPDATED", function()
+		if syncing then return end
+		local w = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+		syncing = true
+		if w and w.uiMapID and w.position then
+			local info = C_Map.GetMapInfo(w.uiMapID)
+			M.NavSet("manual", { mapID = w.uiMapID, x = w.position.x, y = w.position.y,
+				label = ("%s %.1f, %.1f"):format(info and info.name or "", w.position.x * 100, w.position.y * 100) })
+		elseif entries.manual then
+			M.NavClear("manual")
+		end
+		syncing = false
+	end)
+	if not InitMap() then
+		M:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then InitMap() end end)
+		M:On("PLAYER_LOGIN", InitMap)
+	end
+end
+
+function Mod:OnLogin()
+	InitMap()
+	local m = self.cdb and self.cdb.manual
+	if m and m.mapID and m.x and m.y and not entries.manual then
+		M.NavSet("manual", { mapID = m.mapID, x = m.x, y = m.y, label = m.label })
+	end
+end
+
+function Mod:OnOptionChanged(key)
+	if key == "escalaSeta" and arrow then arrow:SetScale(self.db.escalaSeta or 1) end
+	if key == "botaoGrupo" and groupButton then groupButton:SetShown(self.db.botaoGrupo) end
+	if key == "linha" then Refresh() end
+	if key == "setaPessoal" then current = Pick(); Refresh() end
+	if key == "escalaSeta" and personal then personal:SetScale(self.db.escalaSeta or 1) end
+end
