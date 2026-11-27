@@ -5,6 +5,7 @@
 ## Notes-esES: Todo en uno: mapa, ventas, destruir objetos, bolsas, entrenador, misiones automáticas y guías de la Horda 1-38.
 ## Author: Magrão Community (Discord: magrao_.)
 ## Version: @project-version@
+## X-Curse-Project-ID: 1834409
 ## Category: Interface
 ## SavedVariables: MagraoDB
 ## SavedVariablesPerCharacter: MagraoCharDB
