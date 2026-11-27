@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/banner.jpg" alt="Mama Nocry, personagem da Magrão Community" width="100%">
+</p>
+
 # Magrão Community Addon
 
 **Tudo em um para o WoW Forever**: mapa único com terreno realista, missões no mapa, seta de navegação, guias de up da Horda, bolsas unificadas, vendas, experiência e muito mais. Em **português**, **inglês** e **espanhol**.
