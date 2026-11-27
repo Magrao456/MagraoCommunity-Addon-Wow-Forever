@@ -24,3 +24,9 @@ jobs:
         uses: BigWigsMods/packager@v2
         with:
           args: -g 1.60.1
+
+      - name: Anunciar no Discord
+        continue-on-error: true # se o Discord falhar, a versão continua publicada
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: bash .github/scripts/discord.sh "${GITHUB_REF_NAME}"
