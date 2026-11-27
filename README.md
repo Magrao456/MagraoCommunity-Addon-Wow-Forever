@@ -93,17 +93,6 @@ Abra uma [issue](https://github.com/Magrao456/MagraoCommunity-Addon-Wow-Forever/
 - a mensagem de erro (se houver) e o resultado de `/magraodiag`;
 - os outros addons ligados.
 
-## Para quem desenvolve
-
-- Cada versão é publicada sozinha: ao enviar uma tag `vX.Y.Z`, o GitHub Actions empacota com o [BigWigs packager](https://github.com/BigWigsMods/packager), envia ao CurseForge e cria a Release aqui.
-- O que entra em cada versão fica no [CHANGELOG.md](CHANGELOG.md) (a versão nova no topo).
-- A versão no `.toc` (`@project-version@`) é trocada pelo número da tag no empacotamento.
-
-```
-git tag v1.2.3
-git push origin v1.2.3
-```
-
 ## Licença e créditos
 
 © Magrão Community. Distribuído sob a **[GNU GPL v3.0](LICENSE)**: você pode usar, estudar, modificar e redistribuir, desde que mantenha os créditos e a mesma licença.
