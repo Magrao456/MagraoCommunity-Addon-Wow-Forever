@@ -1,0 +1,340 @@
+-- ============================================================================
+-- Magrão Community Addon
+-- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
+-- Todos os direitos reservados. © Magrão Community
+-- ============================================================================
+-- Magrão Community Addon - Tutoriais passo a passo
+-- Um tour de tudo que o addon tem (abre sozinho na primeira vez) e um tutorial
+-- para cada aba das configurações (abre sozinho na primeira vez que a aba é
+-- aberta). Dá para desligar a abertura automática e rever quando quiser:
+-- botão "Tutorial" de cada aba ou /magrao tutorial.
+local _, M = ...
+local T = M.T
+
+---------------------------------------------------------------------------
+-- Ações dos passos ("Fazer agora")
+---------------------------------------------------------------------------
+local function OpenMap()
+	if InCombatLockdown() then M.Print("saia do combate para abrir o mapa.") return end
+	if WorldMapFrame and not WorldMapFrame:IsShown() then
+		if ToggleWorldMap then ToggleWorldMap() else ShowUIPanel(WorldMapFrame) end
+	end
+end
+local function OpenConfig(key) return function() M:ToggleConfig(key) end end
+local function Call(name) return function() if M[name] then M[name]() end end end
+
+local A = {
+	config = { label = "Abrir configurações", func = OpenConfig("geral") },
+	map = { label = "Abrir o mapa", func = OpenMap },
+	guides = { label = "Escolher guia", func = Call("ShowGuideList") },
+	xp = { label = "Abrir a lista de XP", func = Call("ToggleXPWindow") },
+	bags = { label = "Abrir as bolsas", func = Call("ToggleBags") },
+	training = { label = "Abrir lista agora", func = Call("ToggleTraining") },
+	destroy = { label = "Abrir janela agora", func = Call("ShowDestroyWindow") },
+	welcome = { label = "Abrir boas-vindas", func = Call("ShowWelcome") },
+}
+
+---------------------------------------------------------------------------
+-- Passos
+---------------------------------------------------------------------------
+local TUTORIALS = {
+	inicio = { title = "Tutorial do addon", steps = {
+		{ title = "Bem-vindo!", text = "Este tutorial mostra, passo a passo, tudo que o Magrão Community Addon faz. Use |cffffd100Próximo|r para avançar. Para rever depois: |cffffd100/magrao tutorial|r." },
+		{ title = "Configurações", text = "Digite |cffffd100/magrao|r ou clique no ícone do minimapa. Cada aba tem um botão |cffffd100Tutorial|r que explica tudo que ela tem.", action = A.config },
+		{ title = "Mapa", text = "Aperte |cffffd100M|r. O mapa é um só: arraste para andar e use a rodinha para dar zoom. A caixa de busca, no canto de baixo, acha cidades, vilas e masmorras.", action = A.map },
+		{ title = "Marcar um destino", text = "No mapa, clique duplo num lugar vazio põe a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique." },
+		{ title = "Missões no mapa", text = "Os ícones mostram os objetivos que faltam, onde entregar (|cffffd100?|r) e quem tem missão nova (|cffffd100!|r). Passe o mouse para ver o nome e o nível." },
+		{ title = "Seguir uma missão", text = "Clique numa missão na lista do mapa (ou na bolinha ao lado dela): a seta vai de objetivo em objetivo e depois para a entrega." },
+		{ title = "Guias de up", text = "Guias da Horda do 1 ao 38, passo a passo. Escolha uma guia em |cffffd100Escolher guia|r ou clique com o botão direito no ícone do minimapa.", action = A.guides },
+		{ title = "Experiência", text = "O pedaço verde na barra de XP é o XP das missões prontas. Clique na barra (ou digite |cffffd100/xp|r) para ver cada missão.", action = A.xp },
+		{ title = "Bolsas e vendas", text = "Aperte |cffffd100B|r: todas as bolsas numa janela só, com busca. No vendedor, o lixo é vendido e o equipamento consertado sozinho.", action = A.bags },
+		{ title = "Treino e saque", text = "No grimório (|cffffd100P|r) tem a aba |cffffd100O que treinar?|r. A tecla |cffffd100G|r saqueia o corpo mais perto." },
+		{ title = "Pronto!", text = "Esse é o principal. Dúvidas e sugestões no Discord da comunidade (link na janela de boas-vindas). Bom jogo!", action = A.welcome },
+	} },
+	geral = { title = "Tutorial: Geral", steps = {
+		{ title = "Aba Geral", text = "Aqui ficam o idioma do addon, o botão do minimapa, os tutoriais e a lista de módulos." },
+		{ title = "Idioma", text = "Clique no botão de idioma para trocar entre português, inglês e espanhol. Depois clique em |cffffd100Recarregar agora|r." },
+		{ title = "Módulos", text = "Cada parte do addon pode ser ligada ou desligada. Desligou algo que usava? Volte aqui e ligue de novo." },
+		{ title = "Buscar opção", text = "Não achou uma opção? Digite na caixa |cffffd100Buscar opção...|r, no alto à esquerda: o addon leva você até ela." },
+		{ title = "Tutoriais", text = "Cada aba tem o seu tutorial, que abre sozinho na primeira vez. Não quer que abram sozinhos? Desmarque |cffffd100Abrir os tutoriais sozinhos na primeira vez|r." },
+	} },
+	mapa = { title = "Tutorial: Mapa", steps = {
+		{ title = "Um mapa só", text = "O mapa do addon mostra o continente inteiro, sem trocar de mapa, com o terreno visto de cima.", action = A.map },
+		{ title = "Andar e dar zoom", text = "Arraste com o botão esquerdo para andar. A rodinha aproxima e afasta seguindo o mouse. O botão direito volta para o continente." },
+		{ title = "Busca de locais", text = "Use a caixa |cffffd100Buscar local ou masmorra...|r no canto de baixo do mapa. Escolha o resultado e o mapa vai até lá, com zoom. Alt + arrastar move a caixa." },
+		{ title = "Onde estou", text = "O botão do bonequinho leva o mapa até você e acompanha enquanto você anda. Arrastar o mapa para de seguir." },
+		{ title = "Ícones", text = "Voos, zepelins, navios, masmorras e serviços (banco, leiloeiro, estalagem...) aparecem no mapa e no minimapa. Escolha quais nesta aba, em |cffffd100Ícones no mapa|r." },
+		{ title = "Detalhes da missão", text = "Clicar numa missão abre uma janela própria com objetivos e recompensas, e o mapa não se mexe. O botão |cffffd100Compartilhar missões|r manda todas para o grupo." },
+	} },
+	navegacao = { title = "Tutorial: Navegação", steps = {
+		{ title = "Duas setas", text = "A seta verde é da guia. A seta amarela é só sua: lugar marcado, missão seguida ou alguém do grupo. As duas mostram a distância." },
+		{ title = "Marcar no mapa", text = "Clique duplo num lugar vazio marca; clique duplo em cima da marcação apaga. Ctrl + clique marca em qualquer lugar de uma vez.", action = A.map },
+		{ title = "Marcar num ícone", text = "Num ícone do mapa basta um clique para marcar; outro clique no mesmo ícone desmarca. O botão direito na marcação também apaga." },
+		{ title = "Ir até...", text = "O botão |cffffd100Ir até...|r, no alto do mapa, segue alguém do grupo. A linha pontilhada mostra o caminho." },
+		{ title = "Comandos", text = "|cffffd100/caminho 45 60|r marca coordenadas da zona atual. |cffffd100/caminho missao|r vai até a entrega da missão selecionada. |cffffd100/caminho limpar|r apaga." },
+		{ title = "Ao morrer", text = "A seta amarela aponta para o seu corpo. Ao reviver, ela volta para o destino de antes." },
+		{ title = "Mortes do grupo", text = "Se alguém do seu grupo morrer, uma caveira com o nome dele fica no lugar, no mapa e no minimapa (longe, ela fica na borda do minimapa apontando a direção). Clique na caveira do mapa para pôr a seta até o corpo." },
+	} },
+	masmorra = { title = "Tutorial: Masmorras", steps = {
+		{ title = "Cronômetro", text = "Ao entrar numa masmorra, uma janelinha conta o tempo e quantos chefes você já derrotou. Morreu ou deu /reload? O tempo continua. Arraste a janelinha para mover." },
+		{ title = "Mapa da masmorra", text = "Aperte |cffffd100M|r dentro da masmorra: o mapa abre nela. No canto aparece a lista de chefes, com um |cffff4040X|r nos que você já derrotou.", action = A.map },
+		{ title = "Chefes no mapa", text = "O nome de cada chefe fica sempre visível no mapa, e o ícone ganha um |cffff4040X|r quando ele é derrotado." },
+		{ title = "Onde você está", text = "Se o jogo não desenhar o seu ponto no mapa da masmorra, o addon põe uma setinha onde você está." },
+		{ title = "Fim da masmorra", text = "Ao derrotar o último chefe, o cronômetro para e o chat mostra o tempo final. Saiu no meio? Volte em até 30 minutos e o tempo continua." },
+	} },
+	raros = { title = "Tutorial: Raros", steps = {
+		{ title = "Aviso de raro", text = "Quando aparece um monstro raro ou um tesouro perto de você, o addon toca um som, mostra uma mensagem no meio da tela e escreve no chat onde ele está." },
+		{ title = "Botão do raro", text = "Aparece um botão no alto da tela. Clique nele para mirar o raro e pôr a seta amarela até ele. Botão direito fecha; Shift + botão direito nunca mais avisa daquele raro." },
+		{ title = "Raros no mapa", text = "Os raros que você já viu ficam marcados no mapa com uma caveira laranja. Passe o mouse para ver o nome e quando foi visto.", action = A.map },
+		{ title = "Ajustes", text = "Nesta aba você escolhe avisar de raros, de tesouros, dentro de masmorras, o som, a mensagem e se a seta vai sozinha." },
+	} },
+	grupo = { title = "Tutorial: Procurar grupo", steps = {
+		{ title = "Pedidos do chat", text = "O addon lê os pedidos de grupo do chat (LFG, LFM, \"procurando\", \"precisa de tank\"...) e junta tudo numa janela. Digite |cffffd100/grupo|r para abrir.", action = { label = "Abrir a janela", func = function() if M.byKey.grupo and M.byKey.grupo.Toggle then M.byKey.grupo.Toggle(true) end end } },
+		{ title = "Cada linha", text = "Cada linha mostra há quanto tempo foi o pedido, se é um |cffffd100Grupo|r procurando gente ou um |cff80c0ffJogador|r procurando grupo, a masmorra (verde = do seu nível), a função que falta e quem pediu." },
+		{ title = "Botões", text = "|cffffd100Sussurrar|r e |cffffd100Pedir convite|r abrem o chat com o texto pronto: você confere e aperta Enter. |cffffd100Convidar|r chama o jogador para o seu grupo." },
+		{ title = "Filtros", text = "Busque por palavra, mostre só as masmorras do seu nível e escolha a sua função: aparecem só os grupos que precisam de você." },
+		{ title = "Seu pedido", text = "Escreva o seu pedido embaixo e clique em |cffffd100Publicar no canal|r para mandar no canal de procurar grupo (você precisa estar nele)." },
+	} },
+	mapaMissoes = { title = "Tutorial: Missões no mapa", steps = {
+		{ title = "Os ícones", text = "Caveira, bolsa ou engrenagem: objetivos que faltam (monstros, itens, objetos). |cffffd100?|r: onde entregar. |cffffd100!|r: quem tem missão nova para você.", action = A.map },
+		{ title = "Ver os detalhes", text = "Passe o mouse num ícone para ver o nome da missão, o nível e o que falta." },
+		{ title = "Marcar", text = "Um clique no ícone põe a seta amarela até ele e abre os detalhes da missão. Outro clique no mesmo ícone desmarca." },
+		{ title = "No mundo", text = "Os monstros da missão ganham um ícone pequeno em cima da cabeça, e o tooltip deles mostra o seu progresso." },
+		{ title = "Ajustes", text = "Nesta aba você escolhe o que aparece (objetivos, entregas, missões novas, missões cinzas) e o tamanho dos ícones." },
+	} },
+	vendas = { title = "Tutorial: Vendas", steps = {
+		{ title = "Vendas automáticas", text = "Ao abrir um vendedor, o addon vende o lixo e conserta o equipamento sozinho." },
+		{ title = "O que é lixo", text = "Por padrão, só os itens cinza. Você pode incluir brancos e verdes baratos, escolhendo o valor máximo." },
+		{ title = "Proteções", text = "Equipamento não vinculado (BoE) e de nível alto nunca é vendido. Nas listas, arraste um item para protegê-lo ou para vender sempre." },
+		{ title = "Botão e chat", text = "A janela do vendedor ganha o botão |cffffd100Vender lixo|r, e o chat mostra o que foi vendido e quanto rendeu." },
+	} },
+	destruir = { title = "Tutorial: Destruir itens", steps = {
+		{ title = "Bolsa cheia", text = "Quando a bolsa enche, abre uma janela com os itens mais baratos." },
+		{ title = "Na janela", text = "Cada item tem botões para |cffffd100destruir|r, |cffffd100vender|r (no vendedor) ou |cffffd100ignorar|r. O addon pede confirmação antes de destruir.", action = A.destroy },
+		{ title = "Item de missão", text = "Se um item de missão não couber, a janela abre para você liberar espaço e pegar o item." },
+		{ title = "Ajustes", text = "Escolha quando a janela abre, quantos espaços livres contam como bolsa cheia e quais qualidades entram na lista." },
+	} },
+	saque = { title = "Tutorial: Saque", steps = {
+		{ title = "Saque rápido", text = "Pega todos os itens do corpo na hora, sem esperar a janela de saque." },
+		{ title = "Tecla de saque", text = "Aperte a tecla escolhida (padrão |cffffd100G|r) perto de um corpo para saquear sem clicar nele. Troque a tecla nesta aba." },
+	} },
+	bolsas = { title = "Tutorial: Bolsas", steps = {
+		{ title = "Bolsas unificadas", text = "Aperte |cffffd100B|r: todas as bolsas, inclusive as de profissão, numa janela só.", action = A.bags },
+		{ title = "Buscar e organizar", text = "Digite na busca para achar um item. Os botões do topo organizam as bolsas." },
+		{ title = "Banco", text = "No banco, os baús também aparecem numa janela única." },
+		{ title = "Valores", text = "O rodapé mostra quanto o inventário vale no vendedor, e a moedinha marca o que será vendido como lixo. A janela do personagem mostra o valor do equipamento." },
+		{ title = "Ajustes", text = "Colunas, escala, borda pela qualidade e nível dos equipamentos: tudo nesta aba." },
+	} },
+	treino = { title = "Tutorial: Treino", steps = {
+		{ title = "O que treinar?", text = "No grimório (tecla |cffffd100P|r) aparece a aba |cffffd100O que treinar?|r, com as magias que você já pode aprender e o preço.", action = A.training },
+		{ title = "Próximos níveis", text = "A lista também mostra as magias dos próximos níveis, para você juntar o dinheiro antes." },
+		{ title = "Aviso", text = "Ao subir de nível, o chat avisa se há magias novas no treinador." },
+	} },
+	missoes = { title = "Tutorial: Missões", steps = {
+		{ title = "Missões automáticas", text = "O addon aceita e entrega missões sozinho. Com uma guia ativa, só mexe nas missões da guia." },
+		{ title = "Recompensa", text = "Quando a missão dá escolha, o addon pode pegar a recompensa de maior valor de venda." },
+		{ title = "Voo", text = "Com uma guia ativa, o addon voa sozinho para o destino ao falar com o mestre de voo." },
+		{ title = "Avisos ao grupo", text = "Escolha o canal e o que avisar: missão aceita, progresso, objetivo concluído, missão pronta e missão entregue." },
+	} },
+	experiencia = { title = "Tutorial: Experiência", steps = {
+		{ title = "Barra de XP", text = "O pedaço verde na barra de experiência é o XP das missões prontas para entregar." },
+		{ title = "Lista de XP", text = "Clique na barra (ou digite |cffffd100/xp|r) para ver cada missão, quanto XP ela dá e quanto falta para upar. Clique numa missão para marcar a entrega.", action = A.xp },
+	} },
+	guias = { title = "Tutorial: Guias", steps = {
+		{ title = "Guias de up", text = "Guias da Horda do 1 ao 38: Durotar, Mulgore, Tirisfal, Sertões e Sendas do Rio." },
+		{ title = "Escolher uma guia", text = "Clique em |cffffd100Escolher guia|r e escolha pela sua raça e nível. |cffffd100/magrao guia|r mostra ou esconde a janela da guia.", action = A.guides },
+		{ title = "Seguir os passos", text = "A janela da guia mostra o passo atual. Clique no passo para marcar no mapa: a seta verde aponta para lá." },
+		{ title = "Lista de passos", text = "O botão de passos mostra todos eles: clique para marcar no mapa, Shift + clique para ir até o passo." },
+		{ title = "Modo hardcore", text = "Liga uma rota mais segura, para quem joga com uma vida só." },
+	} },
+	sobre = { title = "Tutorial: Sobre", steps = {
+		{ title = "Boas-vindas", text = "A janela de boas-vindas mostra quem criou o addon, o Discord da comunidade, as novidades de cada versão e tudo que o addon tem.", action = A.welcome },
+		{ title = "Rever os tutoriais", text = "Para rever um tutorial, use o botão |cffffd100Tutorial|r de cada aba ou digite |cffffd100/magrao tutorial|r." },
+	} },
+}
+M.Tutorials = TUTORIALS
+
+---------------------------------------------------------------------------
+-- Estado salvo: tutoriais já vistos e a opção de não abrir sozinho
+---------------------------------------------------------------------------
+local function State()
+	MagraoDB = MagraoDB or {}
+	local s = MagraoDB.tutorial
+	if type(s) ~= "table" then s = { vistos = {} }; MagraoDB.tutorial = s end
+	if type(s.vistos) ~= "table" then s.vistos = {} end
+	return s
+end
+
+function M.TutorialAuto()
+	return not State().desligado
+end
+function M.SetTutorialAuto(on)
+	State().desligado = not on
+end
+function M.TutorialPending(key)
+	local s = State()
+	return TUTORIALS[key] ~= nil and not s.desligado and not s.vistos[key]
+end
+function M.ResetTutorials()
+	State().vistos = {}
+	M.Print("os tutoriais vão abrir de novo na primeira vez de cada aba.")
+end
+
+---------------------------------------------------------------------------
+-- Janela
+---------------------------------------------------------------------------
+local win
+local cur = { key = nil, index = 1 }
+
+local function MarkSeen()
+	if cur.key then State().vistos[cur.key] = true end
+end
+
+local function Fill()
+	local tut = TUTORIALS[cur.key]
+	if not tut then return end
+	local n = #tut.steps
+	local step = tut.steps[cur.index]
+	win.title:SetText(M.COLOR .. "Magrão|r  ·  " .. T(tut.title))
+	win.count:SetText((T("Passo %d de %d")):format(cur.index, n))
+	win.head:SetText(T(step.title))
+	win.body:SetText(T(step.text))
+	-- bolinhas do progresso
+	for i, d in ipairs(win.dots) do
+		if i <= n then
+			d:Show()
+			if i == cur.index then d:SetVertexColor(1, 0.5, 0) else d:SetVertexColor(0.45, 0.45, 0.45) end
+		else
+			d:Hide()
+		end
+	end
+	local dw = math.min(n, #win.dots) * 14
+	for i, d in ipairs(win.dots) do d:ClearAllPoints(); d:SetPoint("TOP", win, "TOP", -dw / 2 + (i - 1) * 14 + 7, -54) end
+	if step.action then
+		win.action:SetText(T(step.action.label))
+		win.action:SetWidth(math.max(140, (win.action:GetTextWidth() or 100) + 30))
+		win.action:Show()
+	else
+		win.action:Hide()
+	end
+	win.prev:SetEnabled(cur.index > 1)
+	win.next:SetText(cur.index < n and T("Próximo >") or T("Concluir"))
+	win.skip:SetShown(cur.index < n)
+	-- altura do texto: a janela cresce para caber
+	local h = (win.body:GetStringHeight() or 40)
+	win:SetHeight(math.max(230, 160 + h + (step.action and 38 or 0)))
+end
+
+local function CreateWindow()
+	win = CreateFrame("Frame", "MagraoTutorial", UIParent, "BasicFrameTemplateWithInset")
+	win:SetSize(470, 250)
+	-- no alto da tela: o mapa e as janelas de que o passo fala continuam à vista
+	win:SetPoint("TOP", UIParent, "TOP", 0, -90)
+	win:SetFrameStrata("FULLSCREEN_DIALOG")
+	win:SetToplevel(true)
+	win:SetClampedToScreen(true)
+	win:SetMovable(true)
+	win:EnableMouse(true)
+	win:RegisterForDrag("LeftButton")
+	win:SetScript("OnDragStart", win.StartMoving)
+	win:SetScript("OnDragStop", win.StopMovingOrSizing)
+	local bg = win:CreateTexture(nil, "BACKGROUND", nil, -8)
+	bg:SetPoint("TOPLEFT", 3, -3)
+	bg:SetPoint("BOTTOMRIGHT", -3, 3)
+	bg:SetColorTexture(0.06, 0.06, 0.07, 0.97)
+	win.title = win.TitleText or win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	if not win.TitleText then win.title:SetPoint("TOP", 0, -5) end
+
+	win.count = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	win.count:SetPoint("TOPRIGHT", -16, -32)
+	win.dots = {}
+	for i = 1, 14 do
+		local d = win:CreateTexture(nil, "ARTWORK")
+		d:SetSize(9, 9)
+		d:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+		win.dots[i] = d
+	end
+	win.head = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	win.head:SetPoint("TOPLEFT", 20, -70)
+	win.head:SetPoint("RIGHT", -20, 0)
+	win.head:SetJustifyH("LEFT")
+	win.body = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	win.body:SetPoint("TOPLEFT", win.head, "BOTTOMLEFT", 0, -10)
+	win.body:SetWidth(430)
+	win.body:SetJustifyH("LEFT")
+	win.body:SetJustifyV("TOP")
+	if win.body.SetSpacing then win.body:SetSpacing(3) end
+
+	win.action = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.action:SetSize(160, 24)
+	win.action:SetPoint("TOPLEFT", win.body, "BOTTOMLEFT", 0, -12)
+	win.action:SetScript("OnClick", function()
+		local step = TUTORIALS[cur.key] and TUTORIALS[cur.key].steps[cur.index]
+		if step and step.action then pcall(step.action.func) end
+	end)
+
+	win.next = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.next:SetSize(110, 24)
+	win.next:SetPoint("BOTTOMRIGHT", -16, 14)
+	win.next:SetScript("OnClick", function()
+		PlaySound(856)
+		local n = #TUTORIALS[cur.key].steps
+		if cur.index < n then cur.index = cur.index + 1; Fill()
+		else MarkSeen(); win:Hide() end
+	end)
+	win.prev = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.prev:SetSize(100, 24)
+	win.prev:SetPoint("RIGHT", win.next, "LEFT", -6, 0)
+	win.prev:SetText(T("< Anterior"))
+	win.prev:SetScript("OnClick", function()
+		PlaySound(856)
+		if cur.index > 1 then cur.index = cur.index - 1; Fill() end
+	end)
+	win.skip = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.skip:SetSize(80, 24)
+	win.skip:SetPoint("RIGHT", win.prev, "LEFT", -6, 0)
+	win.skip:SetText(T("Pular"))
+	win.skip:SetScript("OnClick", function() MarkSeen(); win:Hide() end)
+
+	-- não abrir sozinho (vale para todos os tutoriais)
+	local never = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
+	never:SetSize(22, 22)
+	never:SetPoint("BOTTOMLEFT", 14, 14)
+	never.text = never:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	never.text:SetPoint("LEFT", never, "RIGHT", 2, 0)
+	never.text:SetText(T("Não abrir tutoriais sozinho"))
+	never:SetScript("OnShow", function(self) self:SetChecked(not M.TutorialAuto()) end)
+	never:SetScript("OnClick", function(self) M.SetTutorialAuto(not self:GetChecked()) end)
+	never:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(T("Os tutoriais continuam no botão Tutorial de cada aba e em /magrao tutorial."), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	never:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	win.never = never
+
+	-- fechar no X ou com Esc também conta como visto
+	win:SetScript("OnHide", MarkSeen)
+	tinsert(UISpecialFrames, "MagraoTutorial")
+	win:Hide()
+end
+
+-- abre o tutorial (key = "inicio" ou a chave da aba)
+function M.ShowTutorial(key, index)
+	key = key or "inicio"
+	if not TUTORIALS[key] then return false end
+	if not win then CreateWindow() end
+	if win:IsShown() and cur.key ~= key then MarkSeen() end
+	cur.key, cur.index = key, index or 1
+	win:Show()
+	win.never:SetChecked(not M.TutorialAuto())
+	Fill()
+	return true
+end
+
+-- abre sozinho só na primeira vez (e se não foi desligado)
+function M.ShowTutorialIfNew(key)
+	if not M.TutorialPending(key) then return false end
+	if win and win:IsShown() then return false end
+	return M.ShowTutorial(key)
+end

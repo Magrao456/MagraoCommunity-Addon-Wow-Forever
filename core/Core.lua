@@ -416,6 +416,11 @@ SlashCmdList.MAGRAO = function(msg)
 		if M.ToggleBags then M.ToggleBags() end
 	elseif cmd == "mapa" then
 		if M.MapSearchCommand then M.MapSearchCommand(rest) end
+	elseif cmd == "grupo" or cmd == "lfg" then
+		if M.byKey.grupo and M.byKey.grupo.Toggle then M.byKey.grupo.Toggle() end
+	elseif cmd == "tutorial" or cmd == "ajuda" or cmd == "help" then
+		-- /magrao tutorial [aba]: o tutorial do addon ou o de uma aba (ex.: mapa)
+		if M.ShowTutorial and not M.ShowTutorial(rest ~= "" and rest or "inicio") then M.ShowTutorial("inicio") end
 	else
 		M:ToggleConfig()
 	end

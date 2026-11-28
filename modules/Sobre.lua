@@ -45,6 +45,15 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.0" },
+	{ "t", "· Tutoriais passo a passo: o do addon abre depois das boas-vindas e cada aba das configurações tem o seu." },
+	{ "t", "· Masmorras: cronômetro, chefes com X quando derrotados, mapa da masmorra lá dentro e \"você está perto de...\"." },
+	{ "t", "· Raros: aviso com som e botão para mirar o raro e pôr a seta até ele." },
+	{ "t", "· Procurar grupo (/grupo): os pedidos de grupo do chat numa janela, com filtros e botões." },
+	{ "t", "· Mapa: clique duplo marca e desmarca, um clique num ícone; busca acha masmorras e centraliza com zoom." },
+	{ "t", "· Mapa de voo com o nome de cada voo e das zonas; caveira onde alguém do grupo morreu." },
+	{ "t", "· Compartilhar missões por região." },
+	{ "t", " " },
 	{ "h", "Versão 1.2.2" },
 	{ "t", "· Janela própria de detalhes da missão, com ícones; o mapa não se mexe." },
 	{ "t", "· \"Seguir esta missão\": a seta vai sozinha de objetivo em objetivo e depois para a entrega." },
@@ -116,8 +125,16 @@ local TUDO = {
 	{ "t", "· Valor do equipamento na janela do personagem e no Inspecionar." },
 	{ "h", "Treino" },
 	{ "t", "· Aba no grimório com as magias que você já pode aprender e as próximas." },
+	{ "h", "Masmorras" },
+	{ "t", "· Cronômetro, lista de chefes com X nos derrotados, mapa da masmorra e de qual chefe você está perto." },
+	{ "h", "Raros e grupo" },
+	{ "t", "· Aviso de raros e tesouros perto de você, com botão para mirar." },
+	{ "t", "· |cffffd100/grupo|r: pedidos de grupo do chat numa janela, com filtros." },
+	{ "t", "· Caveira no mapa e no minimapa onde alguém do grupo morreu." },
+	{ "h", "Tutoriais" },
+	{ "t", "· |cffffd100/magrao tutorial|r e o botão Tutorial de cada aba das configurações." },
 	{ "h", "Comandos" },
-	{ "s", "/magrao  ·  /magrao guia  ·  /mapa <lugar>  ·  /caminho 45 60  ·  /xp  ·  /terreno" },
+	{ "s", "/magrao  ·  /magrao guia  ·  /magrao tutorial  ·  /grupo  ·  /mapa <lugar>  ·  /caminho 45 60  ·  /xp" },
 }
 
 ---------------------------------------------------------------------------
@@ -259,6 +276,12 @@ local function CreateWelcome()
 	close:SetText(T("Fechar"))
 	close:SetScript("OnClick", function() win:Hide() end)
 
+	local tut = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	tut:SetSize(110, 22)
+	tut:SetPoint("RIGHT", close, "LEFT", -6, 0)
+	tut:SetText(T("Tutorial"))
+	tut:SetScript("OnClick", function() if M.ShowTutorial then win:Hide(); M.ShowTutorial("inicio") end end)
+
 	local never = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
 	never:SetSize(22, 22)
 	never:SetPoint("BOTTOMLEFT", 14, 10)
@@ -269,11 +292,21 @@ local function CreateWelcome()
 	never:SetScript("OnClick", function(self) Mod.db.mostrarAoEntrar = self:GetChecked() and true or false end)
 
 	tinsert(UISpecialFrames, "MagraoWelcome")
+	-- primeira vez: ao fechar as boas-vindas (botão, X ou Esc), abre o tutorial
+	win:SetScript("OnHide", function()
+		if not win.thenTutorial then return end
+		win.thenTutorial = nil
+		C_Timer.After(0.3, function()
+			if M.ShowTutorialIfNew and not win:IsShown() then M.ShowTutorialIfNew("inicio") end
+		end)
+	end)
 	win:Hide()
 end
 
-function M.ShowWelcome(tab)
+-- thenTutorial: depois de fechar, abre o tutorial do addon (se ainda não foi visto)
+function M.ShowWelcome(tab, thenTutorial)
 	if not win then CreateWelcome() end
+	if thenTutorial then win.thenTutorial = true end
 	win:Show()
 	SelectTab(tab or 1)
 end
@@ -313,7 +346,7 @@ local function LanguagePicker()
 				MagraoDB.idioma = code
 				ReloadUI() -- os textos do addon são montados ao carregar
 			else
-				M.ShowWelcome()
+				M.ShowWelcome(1, true)
 			end
 		end)
 	end
@@ -326,8 +359,9 @@ function Mod:OnLogin()
 	C_Timer.After(1.5, function()
 		if not MagraoDB.idiomaEscolhido then
 			LanguagePicker()
-		elseif Mod.db.mostrarAoEntrar then
-			M.ShowWelcome()
+		-- primeiro as boas-vindas; ao fechar, o tutorial (na primeira vez)
+		elseif Mod.db.mostrarAoEntrar or (M.TutorialPending and M.TutorialPending("inicio")) then
+			M.ShowWelcome(1, true)
 		end
 	end)
 end

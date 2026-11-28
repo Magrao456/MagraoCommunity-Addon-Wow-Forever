@@ -15,7 +15,7 @@ local Mod = M:NewModule("mapa", T("Mapa"), {
 	busca = true, zoomBusca = true,
 	coords = true, niveis = true, nomesZonas = true, nomesVilas = true, botaoEu = true, bussola = true, esconderAreaAzul = true,
 	revelar = true, corRevelar = "AZUL",
-	voo = true, masmorras = true, portos = true, curandeiros = false, pedras = true,
+	voo = true, voosNomes = true, voosZonas = true, masmorras = true, portos = true, curandeiros = false, pedras = true,
 	servicos = true, learned = {}, tamanhoIcones = 1,
 	servicosTipo = { leilao = true, banco = true, estalagem = true, correio = true, reparo = true,
 		treinadorClasse = true, treinadorProf = false, estabulo = false },
@@ -63,6 +63,8 @@ Mod.options = {
 	{ type = "check", key = "mapaUnico", label = "Mapa único: ver as zonas detalhadas direto no continente", tip = "Aproxime no continente e as zonas e cidades aparecem com todo o detalhe, sem precisar abrir cada uma." },
 	{ type = "header", text = "Ícones no mapa" },
 	{ type = "check", key = "voo", label = "Mestres de voo no mapa", tip = "Mostra os mestres de voo da sua facção e neutros." },
+	{ type = "check", key = "voosNomes", label = "Mapa de voo: nome de cada voo sempre visível", tip = "No mapa do mestre de voo, o nome aparece embaixo de cada ponto sem precisar passar o mouse. Verde: você está aqui. Branco: dá para voar. Cinza: ainda não dá." },
+	{ type = "check", key = "voosZonas", label = "Mapa de voo: nomes e níveis das zonas", tip = "Mostra no mapa do mestre de voo o nome e a faixa de nível de cada zona, como no nosso mapa." },
 	{ type = "check", key = "masmorras", label = "Entradas de masmorras (com faixa de nível)" },
 	{ type = "check", key = "portos", label = "Zepelins e navios (com destino)" },
 	{ type = "check", key = "pedras", label = "Pedras de encontro" },
@@ -914,6 +916,220 @@ local function PositionLabels()
 		lab:SetPoint("CENTER", labelHolder, "TOPLEFT", lab.x * w * s, -lab.y * h * s)
 		lab:SetAlpha(0.95)
 	end
+end
+
+---------------------------------------------------------------------------
+-- Mapa de voo: nome de cada voo sempre visível e nomes/níveis das zonas
+-- (igual ao nosso mapa). Funciona no mapa de voo novo (FlightMapFrame, um
+-- mapa com zoom) e no antigo (TaxiFrame, botões sobre a imagem do continente).
+---------------------------------------------------------------------------
+local Flight = { nodeLabels = {}, zoneLabels = {} }
+Mod.Flight = Flight
+
+local function FlightName(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	local shown = M.PlaceName(name) or name
+	return shown:match("^([^,]+)") or shown
+end
+
+-- cor pelo estado: verde = você está aqui, branco = dá para voar, cinza = não dá
+local FLIGHT_COLOR = { current = "|cff40ff40", reachable = "|cffffffff", none = "|cff8a8a8a" }
+
+local function NodeLabel(i, parent)
+	local lab = Flight.nodeLabels[i]
+	if not lab then
+		lab = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local font = lab:GetFont()
+		if font then lab:SetFont(font, 9, "OUTLINE") end
+		lab:SetJustifyH("CENTER")
+		Flight.nodeLabels[i] = lab
+	end
+	if lab:GetParent() ~= parent then lab:SetParent(parent) end
+	return lab
+end
+
+local function ZoneLabel(i, parent)
+	local lab = Flight.zoneLabels[i]
+	if not lab then
+		lab = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		lab:SetJustifyH("CENTER")
+		lab:SetShadowOffset(1, -1)
+		lab:SetShadowColor(0, 0, 0, 1)
+		Flight.zoneLabels[i] = lab
+	end
+	if lab:GetParent() ~= parent then lab:SetParent(parent) end
+	return lab
+end
+
+local function HideFlightLabels()
+	for _, l in ipairs(Flight.nodeLabels) do l:Hide() end
+	for _, l in ipairs(Flight.zoneLabels) do l:Hide() end
+end
+
+-- zonas do continente (centro de cada uma, como no nosso mapa)
+local function ZonePoints(contID)
+	local out = {}
+	if not (contID and C_Map.GetMapChildrenInfo) then return out end
+	for _, z in ipairs(C_Map.GetMapChildrenInfo(contID, 3) or {}) do
+		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, z.mapID, contID)
+		if ok and l and r > l and b > t and (r - l) < 0.9 then
+			local lv = Mod.db.niveis and LevelText(z.mapID)
+			out[#out + 1] = { x = (l + r) / 2, y = (t + b) / 2,
+				text = "|cffffe8a0" .. (M.PlaceName(z.name) or z.name or "") .. "|r" .. (lv and ("\n" .. LevelColor(lv) .. lv .. "|r") or "") }
+		end
+	end
+	return out
+end
+
+-- mapa de voo novo: é um mapa com zoom, os pontos já estão no mapa do continente
+function Flight.UpdateCanvas(f)
+	local sc = f.ScrollContainer
+	local c = sc and sc.Child
+	if not c then return end
+	if not Flight.canvasHolder then
+		-- dentro da área do mapa (que corta o que sai da borda), sem escala
+		Flight.canvasHolder = CreateFrame("Frame", nil, sc)
+		Flight.canvasHolder:SetAllPoints(sc)
+		Flight.zoneHolder = CreateFrame("Frame", nil, c)
+		Flight.zoneHolder:SetSize(1, 1)
+	end
+	local holder, zh = Flight.canvasHolder, Flight.zoneHolder
+	holder:SetFrameLevel(sc:GetFrameLevel() + 900)
+	zh:SetFrameLevel(c:GetFrameLevel() + 600)
+	zh:ClearAllPoints()
+	zh:SetPoint("TOPLEFT", c, "TOPLEFT")
+	HideFlightLabels()
+	local n = 0
+	if Mod.db.voosNomes and f.EnumeratePinsByTemplate then
+		for _, template in ipairs({ "FlightMap_FlightPointPinTemplate", "FlightPointPinTemplate" }) do
+			local ok, iter = pcall(f.EnumeratePinsByTemplate, f, template)
+			if ok and iter then
+				for pin in iter do
+					local d = pin.taxiNodeData
+					local name = d and FlightName(d.name)
+					if name and pin:IsShown() then
+						n = n + 1
+						local st = Enum and Enum.FlightPathState
+						local col = FLIGHT_COLOR.reachable
+						if st and d.state == st.Current then col = FLIGHT_COLOR.current
+						elseif st and d.state == st.Unreachable then col = FLIGHT_COLOR.none end
+						local lab = NodeLabel(n, holder)
+						lab:SetText(col .. name .. "|r")
+						lab:ClearAllPoints()
+						lab:SetPoint("TOP", pin, "BOTTOM", 0, 1)
+						lab:Show()
+					end
+				end
+			end
+		end
+	end
+	if Mod.db.voosZonas then
+		local mapID = f.GetMapID and f:GetMapID()
+		local info = mapID and C_Map.GetMapInfo(mapID)
+		if info and info.mapType == 2 then
+			local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+			if not s or s <= 0 then s = 1 end
+			zh:SetScale(1 / s)
+			for i, z in ipairs(ZonePoints(mapID)) do
+				local lab = ZoneLabel(i, zh)
+				lab:SetText(z.text)
+				lab:ClearAllPoints()
+				lab:SetPoint("CENTER", zh, "TOPLEFT", z.x * w * s, -z.y * h * s)
+				lab:SetAlpha(0.8)
+				lab:Show()
+			end
+		end
+	end
+	return n
+end
+
+-- mapa de voo antigo: um botão por voo (TaxiButtonN) sobre a imagem do continente
+function Flight.UpdateTaxi(f)
+	if not Flight.taxiHolder then
+		Flight.taxiHolder = CreateFrame("Frame", nil, f)
+		Flight.taxiHolder:SetAllPoints(f)
+	end
+	local holder = Flight.taxiHolder
+	holder:SetFrameLevel(f:GetFrameLevel() + 20)
+	HideFlightLabels()
+	local num = NumTaxiNodes and NumTaxiNodes() or 0
+	local n = 0
+	-- posição dos voos no mapa de voo x no mapa do continente: se baterem, os
+	-- nomes das zonas podem ir na mesma imagem
+	local mapID = GetTaxiMapID and GetTaxiMapID()
+	local byName = {}
+	if mapID and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap then
+		local ok, nodes = pcall(C_TaxiMap.GetTaxiNodesForMap, mapID)
+		for _, node in ipairs(ok and nodes or {}) do
+			if node.name and node.position then byName[node.name] = { node.position:GetXY() } end
+		end
+	end
+	local match, tried = 0, 0
+	for i = 1, num do
+		local b = _G["TaxiButton" .. i]
+		local name = TaxiNodeName and TaxiNodeName(i)
+		if b and b:IsShown() and name then
+			local kind = TaxiNodeGetType and TaxiNodeGetType(i)
+			if Mod.db.voosNomes then
+				n = n + 1
+				local col = (kind == "CURRENT" and FLIGHT_COLOR.current) or (kind == "REACHABLE" and FLIGHT_COLOR.reachable) or FLIGHT_COLOR.none
+				local lab = NodeLabel(n, holder)
+				lab:SetText(col .. (FlightName(name) or name) .. "|r")
+				lab:ClearAllPoints()
+				lab:SetPoint("TOP", b, "BOTTOM", 0, 1)
+				lab:Show()
+			end
+			local p = byName[name]
+			if p and TaxiNodePosition then
+				local tx, ty = TaxiNodePosition(i)
+				if tx and ty then
+					tried = tried + 1
+					if math.abs(tx - p[1]) < 0.02 and math.abs(ty - p[2]) < 0.02 then match = match + 1 end
+				end
+			end
+		end
+	end
+	-- nomes e níveis das zonas, só se as posições conferem (senão ficariam no lugar errado)
+	local art = _G.TaxiMap or _G.TaxiRouteMap
+	Flight.taxiAligned = tried >= 2 and match >= tried * 0.8
+	if Mod.db.voosZonas and Flight.taxiAligned and art and art.GetWidth then
+		local w, h = art:GetWidth(), art:GetHeight()
+		for i, z in ipairs(ZonePoints(mapID)) do
+			local lab = ZoneLabel(i, holder)
+			lab:SetText(z.text)
+			lab:ClearAllPoints()
+			lab:SetPoint("CENTER", art, "TOPLEFT", z.x * w, -z.y * h)
+			lab:SetAlpha(0.8)
+			lab:Show()
+		end
+	end
+	return n
+end
+
+function Flight.Update()
+	local f = _G.FlightMapFrame
+	if f and f:IsShown() then return Flight.UpdateCanvas(f) end
+	f = _G.TaxiFrame
+	if f and f:IsShown() then return Flight.UpdateTaxi(f) end
+	HideFlightLabels()
+end
+
+-- enquanto o mapa de voo está aberto, acompanha zoom e arraste
+function Flight.Setup()
+	if Flight.ready then return end
+	Flight.ready = true
+	local acc = 0
+	local ticker = CreateFrame("Frame")
+	ticker:SetScript("OnUpdate", function(_, e)
+		acc = acc + (e or 0)
+		if acc < 0.1 then return end
+		acc = 0
+		local open = (_G.FlightMapFrame and _G.FlightMapFrame:IsShown()) or (_G.TaxiFrame and _G.TaxiFrame:IsShown())
+		if open or Flight.wasOpen then
+			Flight.wasOpen = open
+			pcall(Flight.Update)
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -2260,6 +2476,30 @@ function MiniPins.Update()
 	for i = shown + 1, #MiniPins.pins do MiniPins.pins[i]:Hide() end
 end
 
+-- onde um ponto do mundo cai no minimapa (deslocamento do centro), ou nil se
+-- está fora do minimapa. Para os outros módulos (ex.: mortes do grupo).
+function M.MinimapPoint(mapID, x, y)
+	if not (Minimap and Minimap:IsVisible() and mapID and x) then return nil end
+	local wx, wy, inst = WorldOf(mapID, x, y)
+	local px, py, pinst = PlayerWorldPos()
+	if not (wx and px) or (inst and pinst and inst ~= pinst) then return nil end
+	local zoom = Minimap:GetZoom() or 0
+	local inside = GetCV and tonumber(GetCV("minimapInsideZoom") or "") == zoom and tonumber(GetCV("minimapZoom") or "") ~= zoom
+	local diameter = (inside and MINI_IN or MINI_OUT)[zoom] or 466
+	local half = (Minimap:GetWidth() or 140) / 2
+	local scale = half / (diameter / 2)
+	local sx, sy = -(wx - px) * scale, (wy - py) * scale
+	if GetCV and GetCV("rotateMinimap") == "1" and GetPlayerFacing then
+		local f = GetPlayerFacing()
+		if f and not Secret(f) then
+			local cs, sn = math.cos(f), math.sin(f)
+			sx, sy = sx * cs - sy * sn, sx * sn + sy * cs
+		end
+	end
+	local inMap = sx * sx + sy * sy <= (half - 5) ^ 2
+	return sx, sy, inMap, half
+end
+
 local function SetupMinimapPins()
 	if not Minimap then return end
 	local f = CreateFrame("Frame", nil, Minimap)
@@ -2758,6 +2998,17 @@ function Mod:OnOptionChanged(key)
 	else RefreshPOIs() end
 end
 
+-- mapa de caverna/masmorra onde você está (tipo 4 = masmorra, 6 = mapa solto),
+-- ou nil quando o jogo não tem mapa próprio para o lugar
+function Mod.PlayerCaveMap()
+	local id = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local info = id and C_Map.GetMapInfo(id)
+	if info and (info.mapType == 4 or info.mapType == 6) then return id end
+	-- dentro da instância o jogo não diz o mapa: o módulo Masmorras acha pelo nome
+	local mm = M.byKey and M.byKey.masmorra
+	if mm and mm.active and mm.InstanceMap and mm.CurrentInstance and mm.CurrentInstance() then return mm.InstanceMap() end
+end
+
 local initialized = false
 local function InitMap()
 	if initialized then return true end
@@ -2815,11 +3066,11 @@ local function InitMap()
 		local eu = _G.MagraoMapaEuBotao
 		if eu then b:SetPoint("LEFT", eu, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", sc, "TOPLEFT", 450, -8) end
 		b:SetText(T("Compartilhar missões"))
-		b:SetScript("OnClick", function() if M.ShareAllQuests then M.ShareAllQuests() end end)
+		b:SetScript("OnClick", function(self) if M.ShowShareMenu then M.ShowShareMenu(self) elseif M.ShareAllQuests then M.ShareAllQuests() end end)
 		b:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-			GameTooltip:AddLine(T("Compartilhar todas as missões"))
-			GameTooltip:AddLine(T("Manda para o grupo todas as missões do seu diário que podem ser compartilhadas, da de nível mais alto para a mais baixa."), 1, 1, 1, true)
+			GameTooltip:AddLine(T("Compartilhar missões"))
+			GameTooltip:AddLine(T("Escolha a região (ou todas): manda para o grupo as missões que podem ser compartilhadas, da de nível mais alto para a mais baixa."), 1, 1, 1, true)
 			if not (IsInGroup and IsInGroup()) then GameTooltip:AddLine(T("Você precisa estar num grupo."), 1, 0.3, 0.3) end
 			GameTooltip:Show()
 		end)
@@ -2935,7 +3186,22 @@ local function InitMap()
 		pcall(HookReveal); Detail.Build(); RefreshPOIs(); RefreshLabels()
 		-- volta para onde o mapa estava quando foi fechado
 		local v = Mod.lastView
-		if Mod.db.lembrarVista and v and not InCombatLockdown() then
+		-- dentro de masmorra o mapa abre na masmorra (não volta para onde estava lá fora)
+		local mm = M.byKey and M.byKey.masmorra
+		local inside = mm and mm.CurrentInstance and mm.CurrentInstance()
+		-- dentro de caverna/masmorra que tem mapa próprio: abre nele
+		local cave = Mod.PlayerCaveMap()
+		if cave then
+			inside = true
+			C_Timer.After(0, function()
+				if Map:IsShown() and Map:GetMapID() ~= cave and not InCombatLockdown() then
+					Zoom.converting = true
+					pcall(Map.SetMapID, Map, cave)
+					Zoom.converting = false
+				end
+			end)
+		end
+		if Mod.db.lembrarVista and v and not inside and not InCombatLockdown() then
 			-- o jogo zera o zoom logo depois de abrir (e anima até lá): por meio
 			-- segundo, reaplica a vista guardada se ele mexer
 			Mod.restoreUntil = GetTime() + 0.6
@@ -2945,9 +3211,12 @@ local function InitMap()
 	Map:HookScript("OnHide", function()
 		local c = Map.ScrollContainer
 		local id = Map:GetMapID()
+		local info = id and C_Map.GetMapInfo(id)
 		if Mod.beforeDetails then
 			-- fechou com a página da missão aberta: reabre onde estava antes dela
 			Mod.lastView, Mod.beforeDetails = Mod.beforeDetails, nil
+		elseif info and (info.mapType == 4 or info.mapType == 6) then
+			-- mapa de masmorra: não vira a "vista guardada" de lá de fora
 		elseif id and c then
 			local x, y = GetScroll(c)
 			Mod.lastView = { mapID = id, scale = GetScale(c), x = x, y = y }
@@ -2990,6 +3259,17 @@ function Mod:OnLoad()
 			end
 		end
 		M.Print("diag mapa %s: vilas achadas %d, pontos de área %d (%s), rótulos ativos %d", tostring(mapID), #list, raw, table.concat(kinds, "; "), townsUsed)
+		M.Print("diag mapa de voo: novo %s, antigo %s, nomes %d, posições do antigo conferem %s",
+			tostring(_G.FlightMapFrame ~= nil), tostring(_G.TaxiFrame ~= nil), #Flight.nodeLabels, tostring(Flight.taxiAligned))
+		-- onde você está: o jogo tem mapa próprio para este lugar (caverna, masmorra)?
+		local best = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+		local bi = best and C_Map.GetMapInfo(best)
+		local art = best and C_Map.GetMapArtID and C_Map.GetMapArtID(best)
+		M.Print("diag lugar: %s / %s, mapa do jogo %s (%s, tipo %s, arte %s), mapa aberto %s",
+			tostring(GetZoneText and GetZoneText()), tostring(GetSubZoneText and GetSubZoneText()), tostring(best),
+			tostring(bi and bi.name), tostring(bi and bi.mapType), tostring(art), tostring(mapID))
+		local mm = M.byKey and M.byKey.masmorra
+		if mm and mm.active and mm.Diag then pcall(mm.Diag) end
 		local mm = M.byKey and M.byKey.mapaMissoes
 		if mm and mm.wanted then
 			local n = 0
@@ -3011,6 +3291,8 @@ function Mod:OnLoad()
 	SLASH_MAGRAOMAPA1 = "/mapa"
 	SlashCmdList.MAGRAOMAPA = M.MapSearchCommand
 	SetupLearning()
+	-- mapa de voo: nomes sempre visíveis e zonas com nível
+	Flight.Setup()
 	if not InitMap() then
 		-- o mapa da Blizzard ainda não carregou: tenta de novo quando carregar
 		M:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then InitMap() end end)

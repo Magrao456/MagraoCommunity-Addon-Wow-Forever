@@ -20,6 +20,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # o CurseForge, a Release e o Discord mostram só as novidades desta versão
+      # (sem a seção no CHANGELOG, as notas saem dos commits: nunca vazias)
+      - name: Preparar as notas da versão
+        run: bash .github/scripts/notas.sh "${GITHUB_REF_NAME}"
+
       - name: Empacotar e enviar
         uses: BigWigsMods/packager@v2
         with:

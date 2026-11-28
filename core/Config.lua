@@ -367,6 +367,15 @@ local function Select(index)
 	page:Show()
 	page:Layout()
 	scroll:SetVerticalScroll(0)
+	-- primeira vez nesta aba: abre o tutorial dela
+	if M.ShowTutorialIfNew and cat.key then M.ShowTutorialIfNew(cat.key) end
+end
+
+-- botão "Tutorial" no alto de cada aba
+local function TutorialButton(key)
+	if not (M.Tutorials and M.Tutorials[key]) then return nil end
+	return { type = "button", label = "Tutorial: passo a passo desta aba", func = function() M.ShowTutorial(key) end,
+		tip = "Explica, passo a passo, tudo que esta aba tem e como usar." }
 end
 
 ---------------------------------------------------------------------------
@@ -379,6 +388,18 @@ local function BuildCategories()
 		options = {
 			{ type = "header", text = M.NAME },
 			{ type = "text", font = "GameFontHighlight", text = "Tudo em um só addon: mapa, vendas, destruir itens, bolsas, treino, missões e guias da Horda. Escolha uma categoria à esquerda." },
+			{ type = "header", text = "Tutoriais" },
+			{ type = "button", label = "Ver o tutorial do addon (tudo que ele tem)", func = function() if M.ShowTutorial then M.ShowTutorial("inicio") end end,
+				tip = "Passo a passo de tudo que o addon faz. Também: /magrao tutorial." },
+			{ type = "button", label = "Tutorial: passo a passo desta aba", func = function() if M.ShowTutorial then M.ShowTutorial("geral") end end,
+				tip = "Explica, passo a passo, tudo que esta aba tem e como usar." },
+			{ type = "check", label = "Abrir os tutoriais sozinhos na primeira vez",
+				tip = "Ligado: o tutorial do addon abre na primeira vez que você entra no jogo, e o de cada aba na primeira vez que você abre a aba.",
+				get = function() return not M.TutorialAuto or M.TutorialAuto() end,
+				set = function(v) if M.SetTutorialAuto then M.SetTutorialAuto(v) end end },
+			{ type = "button", label = "Mostrar todos os tutoriais de novo", func = function() if M.ResetTutorials then M.ResetTutorials() end end,
+				tip = "Cada tutorial volta a abrir sozinho na primeira vez de cada aba." },
+			{ type = "header", text = "Idioma e botão" },
 			{ type = "cycle", label = "Idioma / Language / Idioma", reload = true, keepValues = true, values = M.LANGS,
 				tip = "Idioma de todo o addon, das configurações e das guias.",
 				get = function() return M.db.idioma or "pt" end,
@@ -401,6 +422,7 @@ local function BuildCategories()
 		if mod.options then
 			local opts = { { type = "header", text = T(mod.title) } }
 			if mod.description then opts[#opts + 1] = { type = "text", font = "GameFontHighlight", text = T(mod.description) } end
+			opts[#opts + 1] = TutorialButton(mod.key)
 			opts[#opts + 1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled" }
 			for _, o in ipairs(mod.options) do opts[#opts + 1] = o end
 			cats[#cats + 1] = { title = T(mod.title), key = mod.key, mod = mod, options = opts }

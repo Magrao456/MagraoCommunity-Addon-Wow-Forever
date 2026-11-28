@@ -361,7 +361,7 @@ local function CreateWindow()
 		Call(QuestLogPushQuest, LogIndex(qid))
 	end)
 	win.share.whyOff = "Só em grupo e com missão que dá para compartilhar."
-	win.shareAll = IconButton(ICONS.shareAll, "Compartilhar todas", "Manda para o grupo todas as missões que dá para compartilhar, da de nível mais alto para a mais baixa.", function() M.ShareAllQuests() end)
+	win.shareAll = IconButton(ICONS.shareAll, "Compartilhar missões", "Escolha a região (ou todas): manda para o grupo as missões que podem ser compartilhadas, da de nível mais alto para a mais baixa.", function(self) M.ShowShareMenu(self) end)
 	win.native = IconButton(ICONS.native, "Página do jogo", "Abre a página normal da missão no mapa do jogo (o mapa vai até a zona da missão).", function()
 		if not qid then return end
 		local id = qid
@@ -559,17 +559,32 @@ local function Pushable(id, idx)
 	return false
 end
 
-function M.ShareAllQuests()
-	if not (IsInGroup and IsInGroup()) then M.Print(T("Você precisa estar num grupo para compartilhar missões.")); return end
-	if sharing then M.Print(T("Já estou compartilhando, espere terminar.")); return end
-	local list = {}
+-- missões que dá para compartilhar, por região (os títulos do diário)
+function M.ShareableByRegion()
+	local regions, byName = {}, {}
+	local region = T("Outras")
 	local n = C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries() or 0
 	for i = 1, n do
 		local info = C_QuestLog.GetInfo and C_QuestLog.GetInfo(i)
-		if info and not info.isHeader and info.questID and info.questID > 0 then
-			if Pushable(info.questID, i) then
-				list[#list + 1] = { id = info.questID, level = info.level or 0, title = Title(info.questID, info) }
-			end
+		if info and info.isHeader then
+			region = info.title or region
+		elseif info and info.questID and info.questID > 0 and Pushable(info.questID, i) then
+			local r = byName[region]
+			if not r then r = { name = region, quests = {} }; byName[region] = r; regions[#regions + 1] = r end
+			r.quests[#r.quests + 1] = { id = info.questID, level = info.level or 0, title = Title(info.questID, info) }
+		end
+	end
+	return regions
+end
+
+-- region: nome da região (só as dela) ou nil (todas)
+function M.ShareAllQuests(region)
+	if not (IsInGroup and IsInGroup()) then M.Print(T("Você precisa estar num grupo para compartilhar missões.")); return end
+	if sharing then M.Print(T("Já estou compartilhando, espere terminar.")); return end
+	local list = {}
+	for _, r in ipairs(M.ShareableByRegion()) do
+		if not region or r.name == region then
+			for _, q in ipairs(r.quests) do list[#list + 1] = q end
 		end
 	end
 	if #list == 0 then M.Print(T("Nenhuma missão do seu diário pode ser compartilhada.")); return end
@@ -593,6 +608,65 @@ function M.ShareAllQuests()
 		C_Timer.After(1.2, Next)
 	end
 	Next()
+end
+
+-- menu: escolher a região das missões para compartilhar
+local shareMenu
+local shareRows = {}
+function M.ShowShareMenu(anchor)
+	if not (IsInGroup and IsInGroup()) then M.Print(T("Você precisa estar num grupo para compartilhar missões.")); return end
+	if not shareMenu then
+		shareMenu = CreateFrame("Frame", "MagraoShareMenu", UIParent, "BackdropTemplate")
+		shareMenu:SetFrameStrata("DIALOG")
+		shareMenu:SetClampedToScreen(true)
+		shareMenu:EnableMouse(true)
+		if shareMenu.SetBackdrop then
+			shareMenu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			shareMenu:SetBackdropColor(0, 0, 0, 0.95)
+		end
+		shareMenu.title = shareMenu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		shareMenu.title:SetPoint("TOPLEFT", 10, -8)
+		shareMenu.title:SetText(T("Compartilhar missões de qual região?"))
+		tinsert(UISpecialFrames, "MagraoShareMenu")
+		shareMenu:Hide()
+	end
+	if shareMenu:IsShown() then shareMenu:Hide(); return end
+	local regions = M.ShareableByRegion()
+	local total = 0
+	for _, r in ipairs(regions) do total = total + #r.quests end
+	if total == 0 then M.Print(T("Nenhuma missão do seu diário pode ser compartilhada.")); return end
+	local items = { { label = (T("Todas as regiões (%d)")):format(total), region = nil } }
+	for _, r in ipairs(regions) do items[#items + 1] = { label = ("%s (%d)"):format(r.name, #r.quests), region = r.name } end
+	local width = 240
+	for i, it in ipairs(items) do
+		local b = shareRows[i]
+		if not b then
+			b = CreateFrame("Button", nil, shareMenu)
+			b:SetHeight(20)
+			b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+			b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			b.text:SetPoint("LEFT", 6, 0)
+			b.text:SetJustifyH("LEFT")
+			b:SetScript("OnClick", function(self)
+				shareMenu:Hide()
+				PlaySound(856)
+				M.ShareAllQuests(self.region)
+			end)
+			shareRows[i] = b
+		end
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", 6, -26 - (i - 1) * 21)
+		b:SetPoint("RIGHT", -6, 0)
+		b.region = it.region
+		b.text:SetText(i == 1 and ("|cffffd100" .. it.label .. "|r") or it.label)
+		width = math.max(width, (b.text:GetStringWidth() or 0) + 30)
+		b:Show()
+	end
+	for i = #items + 1, #shareRows do shareRows[i]:Hide() end
+	shareMenu:SetSize(width, 34 + #items * 21)
+	shareMenu:ClearAllPoints()
+	if anchor then shareMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2) else shareMenu:SetPoint("CENTER") end
+	shareMenu:Show()
 end
 
 function M.QuestWindowShown() return win and win:IsShown() and qid end

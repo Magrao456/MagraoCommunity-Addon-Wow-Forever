@@ -3,6 +3,43 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.0
+
+### Tutoriais
+- **Tutorial passo a passo** de tudo que o addon tem: abre sozinho na primeira vez, logo depois da janela de boas-vindas, com botões para abrir cada coisa de que o passo fala.
+- **Cada aba das configurações tem o seu tutorial**, que abre na primeira vez que você entra nela; depois, o botão "Tutorial" no alto da aba mostra de novo.
+- Opção para **não abrir os tutoriais sozinho** e para mostrar todos de novo. Também: `/magrao tutorial`.
+
+### Masmorras (novo)
+- **Cronômetro da masmorra**: conta o tempo e os chefes derrotados; morreu ou deu /reload, o tempo continua. Ao derrotar o último chefe, mostra o tempo final.
+- **Chefes com X vermelho** quando derrotados, com o nome sempre visível no mapa. Lista própria dos chefes das masmorras clássicas, com o nome no seu idioma.
+- **Mapa da masmorra lá dentro**, desenhado com as imagens do próprio jogo, com andares e chefes no lugar (com o addon DungeonJournal instalado).
+- **"Você está perto de..."**: mostra de qual chefe você está perto e troca sozinho para o andar dele.
+
+### Raros (novo)
+- **Aviso de monstro raro e de tesouro** perto de você: som, mensagem no meio da tela e no chat, com o lugar.
+- **Botão para mirar o raro** e pôr a seta até ele; raros vistos ficam marcados no mapa.
+
+### Procurar grupo (novo)
+- **Janela com os pedidos de grupo do chat** (`/grupo`): masmorra, função que falta, quem pediu e há quanto tempo, com filtros por nível e função.
+- Botões para **sussurrar, pedir convite e convidar**, e para publicar o seu pedido no canal.
+
+### Mapa e seta
+- **Clique duplo** num lugar vazio marca e desmarca; **num ícone basta um clique**. Arrastar move o mapa sem marcar, e a dica dos ícones aparece como antes.
+- **Busca de locais** acha masmorras e raides pelo nome e vai até o lugar **centralizando com zoom**; a caixa fica no canto de baixo, com fundo escuro.
+- **Mapa de voo**: nome de cada voo sempre visível (verde onde você está, cinza onde ainda não dá) e nomes e níveis das zonas.
+- **Mortes do grupo**: uma caveira com o nome fica onde alguém do grupo morreu, no mapa e no minimapa; clique nela para pôr a seta até o corpo.
+- Dentro de caverna ou masmorra com mapa próprio, o mapa abre nela.
+
+### Missões
+- **Compartilhar missões por região**: escolha a região do diário (ou todas).
+- Clicar na **bolinha da missão** na lista do mapa também segue a missão.
+
+### Correções
+- Marcar outro lugar troca a marcação de verdade (o losango antigo do jogo não fica para trás).
+- Arrastar o mapa e as dicas dos ícones de missão voltaram a funcionar.
+- O mapa não volta para fora da masmorra ao abrir.
+
 ## v1.2.2
 
 ### Missões

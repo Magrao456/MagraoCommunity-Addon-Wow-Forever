@@ -18,6 +18,7 @@ core\Core.lua
 locales\en.lua
 locales\es.lua
 core\Config.lua
+core\Tutorial.lua
 
 dados\niveis.lua
 dados\revelar.lua
@@ -42,6 +43,9 @@ dados\treino\Warrior.lua
 
 modules\Mapa.lua
 modules\Navegacao.lua
+modules\Masmorras.lua
+modules\Raros.lua
+modules\Grupo.lua
 modules\MapaMissoes.lua
 modules\DetalhesMissao.lua
 modules\Vendas.lua

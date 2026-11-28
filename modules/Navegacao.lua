@@ -25,7 +25,7 @@ local T = M.T
 local Mod = M:NewModule("navegacao", T("Navegação"), {
 	enabled = true,
 	seta = true, escalaSeta = 1, setaPessoal = true,
-	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, corpo = true,
+	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, corpo = true, mortesGrupo = true, mortesChat = true,
 }, { manual = nil })
 Mod.description = T("Seta e linha no mapa até o destino. Ctrl + clique no mapa-múndi coloca a sua marcação pessoal (seta amarela); o botão \"Ir até...\" segue alguém do grupo.")
 
@@ -41,6 +41,9 @@ Mod.options = {
 	{ type = "check", key = "cliqueSimples", label = "Clique duplo no mapa marca e desmarca", tip = "Clique duplo num lugar vazio marca a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique para marcar ou desmarcar. Clique simples e arrastar só movem o mapa." },
 	{ type = "check", key = "botaoGrupo", label = "Botão \"Ir até...\" para seguir alguém do grupo" },
 	{ type = "check", key = "corpo", label = "Ao morrer, a seta amarela aponta para o seu corpo", tip = "Quando você reviver, a seta volta para o destino que estava marcado antes." },
+	{ type = "header", text = "Mortes do grupo" },
+	{ type = "check", key = "mortesGrupo", label = "Mostrar onde alguém do grupo morreu (mapa e minimapa)", tip = "Uma caveira com o nome fica no lugar onde o membro do grupo morreu, no mapa-múndi e no minimapa, até ele reviver. Clique na caveira do mapa para pôr a seta até lá." },
+	{ type = "check", key = "mortesChat", label = "Avisar no chat quando alguém do grupo morrer", indent = 20, requires = function() return Mod.db.mortesGrupo end },
 }
 
 local ARRIVE = 8 -- jardas para "chegou" em destinos manuais/de missão
@@ -849,6 +852,170 @@ end
 Mod.OnRoster = OnRoster
 
 ---------------------------------------------------------------------------
+-- Mortes do grupo: onde cada membro morreu (mapa-múndi e minimapa)
+---------------------------------------------------------------------------
+local deaths = {}    -- [nome] = { name, class, mapID, x, y, t }
+local lastPos = {}   -- [nome] = { mapID, x, y } (última posição viva)
+local wasDead = {}
+Mod.deaths = deaths
+
+local function UnitSpot(unit)
+	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
+	if not mapID then return nil end
+	local ok, pos = pcall(C_Map.GetPlayerMapPosition, mapID, unit)
+	if not (ok and pos) then return nil end
+	local x, y = pos:GetXY()
+	if not x or M.IsSecret(x) or M.IsSecret(y) or (x == 0 and y == 0) then return nil end
+	return mapID, x, y
+end
+
+local function CheckDeaths()
+	if not Mod.db.mortesGrupo then return end
+	local present = {}
+	for _, unit in ipairs(GroupMembers()) do
+		local okn, name = pcall(UnitName, unit)
+		if okn and type(name) == "string" and not M.IsSecret(name) then
+			present[name] = true
+			local okd, dead = pcall(UnitIsDeadOrGhost, unit)
+			dead = okd and dead == true
+			local okg, ghost = pcall(UnitIsGhost, unit)
+			ghost = okg and ghost == true
+			if dead and not wasDead[name] then
+				-- morreu agora: o corpo fica onde estava (fantasma já anda: usa a última posição viva)
+				local mapID, x, y
+				if not ghost then mapID, x, y = UnitSpot(unit) end
+				if not mapID and lastPos[name] then mapID, x, y = lastPos[name][1], lastPos[name][2], lastPos[name][3] end
+				local _, class = UnitClass(unit)
+				deaths[name] = { name = name, class = class, mapID = mapID, x = x, y = y, t = time() }
+				if Mod.db.mortesChat then
+					local info = mapID and C_Map.GetMapInfo(mapID)
+					if mapID and x then
+						M.Print("|cffff4040%s morreu|r em %s (%.1f, %.1f).", name, info and info.name or "?", x * 100, y * 100)
+					else
+						M.Print("|cffff4040%s morreu.|r", name)
+					end
+				end
+			elseif not dead then
+				if deaths[name] then deaths[name] = nil end -- reviveu
+				local mapID, x, y = UnitSpot(unit)
+				if mapID then lastPos[name] = { mapID, x, y } end
+			end
+			wasDead[name] = dead
+		end
+	end
+	-- saiu do grupo (ou passou meia hora): some
+	for name, d in pairs(deaths) do
+		if not present[name] or time() - d.t > 30 * 60 then deaths[name] = nil end
+	end
+	for name in pairs(wasDead) do if not present[name] then wasDead[name] = nil; lastPos[name] = nil end end
+end
+Mod.CheckDeaths = CheckDeaths
+
+local function ClassColor(class)
+	local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+	return cc and ("|c" .. (cc.colorStr or "ffffffff")) or "|cffffffff"
+end
+
+local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+local mapPins, miniPins = {}, {}
+
+local function DeathTooltip(self)
+	local d = self.d
+	if not d then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(ClassColor(d.class) .. d.name .. "|r")
+	local mins = math.floor((time() - d.t) / 60)
+	GameTooltip:AddLine(mins < 1 and T("Morreu aqui agora há pouco") or (T("Morreu aqui há %d min")):format(mins), 1, 0.4, 0.4)
+	if self.isMap then GameTooltip:AddLine(T("Clique: pôr a seta até o corpo"), 0.5, 0.8, 1) end
+	GameTooltip:Show()
+end
+
+local function DeathPin(list, i, parent, size, isMap)
+	local p = list[i]
+	if p then return p end
+	p = CreateFrame("Frame", nil, parent)
+	p:SetSize(size, size)
+	p:EnableMouse(true)
+	if isMap and p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
+	p.isMap = isMap
+	p.icon = p:CreateTexture(nil, "OVERLAY")
+	p.icon:SetAllPoints()
+	p.icon:SetTexture(SKULL)
+	if isMap then
+		p.label = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local font = p.label:GetFont()
+		if font then p.label:SetFont(font, 10, "OUTLINE") end
+		p.label:SetPoint("TOP", p, "BOTTOM", 0, -1)
+	end
+	p:SetScript("OnEnter", DeathTooltip)
+	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	list[i] = p
+	return p
+end
+
+-- caveira do mapa sob o cursor (o clique do mapa põe a seta até o corpo)
+function M.NavDeathUnderMouse()
+	for _, p in ipairs(mapPins) do
+		if p:IsShown() and p:IsMouseOver() and p.d then return p.d end
+	end
+end
+
+local function UpdateDeathPins()
+	-- mapa-múndi
+	local n = 0
+	if Mod.db.mortesGrupo and Map and Map:IsShown() then
+		local c = Child()
+		local shown = Map:GetMapID()
+		local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+		if not s or s <= 0 then s = 1 end
+		for _, d in pairs(deaths) do
+			if d.mapID and d.x then
+				local x, y = TargetOnShown(d, shown)
+				if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+					n = n + 1
+					local p = DeathPin(mapPins, n, c, 20, true)
+					p.d = d
+					p:SetParent(c)
+					p:SetFrameLevel(c:GetFrameLevel() + 905)
+					p:SetScale(1 / s)
+					p.label:SetText(ClassColor(d.class) .. d.name .. "|r")
+					p:ClearAllPoints()
+					p:SetPoint("CENTER", c, "TOPLEFT", x * w * s, -y * h * s)
+					p:Show()
+				end
+			end
+		end
+	end
+	for i = n + 1, #mapPins do mapPins[i]:Hide() end
+	-- minimapa
+	local m = 0
+	if Mod.db.mortesGrupo and Minimap and Minimap:IsVisible() and M.MinimapPoint then
+		for _, d in pairs(deaths) do
+			if d.mapID and d.x then
+				local sx, sy, inMap, half = M.MinimapPoint(d.mapID, d.x, d.y)
+				if sx then
+					-- longe: fica na borda do minimapa, apontando a direção
+					if not inMap then
+						local len = math.sqrt(sx * sx + sy * sy)
+						if len > 0 then sx, sy = sx / len * (half - 6), sy / len * (half - 6) end
+					end
+					m = m + 1
+					local p = DeathPin(miniPins, m, Minimap, 14, false)
+					p.d = d
+					p:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+					p:SetAlpha(inMap and 1 or 0.7)
+					p:ClearAllPoints()
+					p:SetPoint("CENTER", Minimap, "CENTER", sx, sy)
+					p:Show()
+				end
+			end
+		end
+	end
+	for i = m + 1, #miniPins do miniPins[i]:Hide() end
+end
+Mod.UpdateDeathPins = UpdateDeathPins
+
+---------------------------------------------------------------------------
 -- Missões
 ---------------------------------------------------------------------------
 function M.NavToQuestTurnIn(questID)
@@ -957,6 +1124,13 @@ local function InitMap()
 		-- arrastou: só move o mapa
 		if moved then lastClick = nil; return end
 		if Mod.db.cliqueMapa and IsControlKeyDown and IsControlKeyDown() then MarkAtCursor(sc); return end
+		-- caveira de alguém do grupo: seta até o corpo
+		local dd = M.NavDeathUnderMouse and M.NavDeathUnderMouse()
+		if dd then
+			lastClick = nil
+			M.NavSet("manual", { mapID = dd.mapID, x = dd.x, y = dd.y, label = (T("Corpo de %s")):format(dd.name) })
+			return
+		end
 		local mapMod = M.byKey and M.byKey.mapa
 		local icons = mapMod and mapMod.db.cliqueIcones
 		-- ícone: um clique marca (ou desmarca, se já é o marcado)
@@ -1042,6 +1216,14 @@ function Mod:OnLoad()
 	SLASH_MAGRAOCAMINHO1 = "/caminho"
 	SlashCmdList.MAGRAOCAMINHO = Slash
 	M:On("GROUP_ROSTER_UPDATE", OnRoster)
+	-- mortes do grupo: confere a cada meio segundo; as caveiras acompanham o minimapa
+	local dAcc, pAcc = 0, 0
+	local deathTicker = CreateFrame("Frame")
+	deathTicker:SetScript("OnUpdate", function(_, e)
+		dAcc, pAcc = dAcc + (e or 0), pAcc + (e or 0)
+		if dAcc >= 0.5 then dAcc = 0; pcall(CheckDeaths) end
+		if pAcc >= 0.1 then pAcc = 0; pcall(UpdateDeathPins) end
+	end)
 	-- morreu: a seta amarela vai para o corpo; ao reviver volta o destino de antes
 	M:On("PLAYER_DEAD", function()
 		if not Mod.db.corpo then return end
