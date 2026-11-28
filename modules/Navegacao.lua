@@ -38,7 +38,7 @@ Mod.options = {
 	{ type = "header", text = "Mapa-múndi" },
 	{ type = "check", key = "linha", label = "Linha pontilhada até o destino", tip = "Amarela: sua marcação. Verde: guia. Laranja: missão. Azul: membro do grupo." },
 	{ type = "check", key = "cliqueMapa", label = "Ctrl + clique em qualquer lugar do mapa: marcação pessoal", tip = "Funciona no mapa da zona, do continente e do mundo. Botão direito no marcador (ou na seta amarela) apaga. Também: /caminho 45 60 e /caminho limpar." },
-	{ type = "check", key = "cliqueSimples", label = "Clique simples no mapa também marca", tip = "Com o mapa aproximado (ou numa zona), um clique em qualquer lugar marca a sua seta amarela. Clicar num \"?\" ou \"!\" marca aquela missão. Botão direito no marcador apaga." },
+	{ type = "check", key = "cliqueSimples", label = "Clique duplo no mapa marca e desmarca", tip = "Clique duplo num lugar vazio marca a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique para marcar ou desmarcar. Clique simples e arrastar só movem o mapa." },
 	{ type = "check", key = "botaoGrupo", label = "Botão \"Ir até...\" para seguir alguém do grupo" },
 	{ type = "check", key = "corpo", label = "Ao morrer, a seta amarela aponta para o seu corpo", tip = "Quando você reviver, a seta volta para o destino que estava marcado antes." },
 }
@@ -177,15 +177,10 @@ end
 
 -- marcador nativo do jogo (o losango do "Compartilhamento de marcador de mapa")
 local syncing = false
-local function NativeSet(e)
-	if syncing or not (C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return end
-	if not (e.mapID and e.x and e.y) then return end
-	if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(e.mapID) then return end
-	local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
-	if cur and cur.uiMapID == e.mapID and cur.position and math.abs(cur.position.x - e.x) < 1e-4 and math.abs(cur.position.y - e.y) < 1e-4 then return end
-	syncing = true
-	pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(e.mapID, e.x, e.y))
-	syncing = false
+local function SameWaypoint(w, e)
+	if not (w and e and w.uiMapID == e.mapID and w.position and e.x and e.y) then return false end
+	local ok, same = pcall(function() return math.abs(w.position.x - e.x) < 1e-3 and math.abs(w.position.y - e.y) < 1e-3 end)
+	return ok and same
 end
 local function NativeClear()
 	if syncing or not (C_Map.ClearUserWaypoint and C_Map.HasUserWaypoint) then return end
@@ -193,6 +188,23 @@ local function NativeClear()
 	syncing = true
 	pcall(C_Map.ClearUserWaypoint)
 	syncing = false
+end
+-- e.native = o losango do jogo está neste mesmo lugar (se sumir, foi você que apagou)
+local function NativeSet(e)
+	if syncing then return end
+	e.native = false
+	if not (C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return end
+	local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+	if SameWaypoint(cur, e) then e.native = true; return end
+	local can = e.mapID and e.x and e.y and not (C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(e.mapID))
+	if can then
+		syncing = true
+		pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(e.mapID, e.x, e.y))
+		syncing = false
+		e.native = SameWaypoint(C_Map.GetUserWaypoint and C_Map.GetUserWaypoint(), e)
+	end
+	-- o jogo não aceitou aqui: tira o losango antigo para não ficar duas marcações
+	if not e.native then NativeClear() end
 end
 
 function M.NavSet(source, wp)
@@ -521,9 +533,9 @@ local function CreateMarker(source)
 	local m = CreateFrame("Button", nil, c)
 	m:SetSize(big and 30 or 24, big and 30 or 24)
 	m:SetFrameLevel(c:GetFrameLevel() + 910)
-	m:EnableMouse(true)
-	-- só a dica no mouse: cliques passam para o mapa (o botão direito é lido lá)
-	if m.SetMouseClickEnabled then m:SetMouseClickEnabled(false) end
+	-- não pega o mouse: a dica e o clique ficam com o ícone que estiver embaixo
+	-- (marcar/desmarcar é decidido no mapa, pela distância até a marcação)
+	m:EnableMouse(false)
 	m.source = source
 	m.icon = m:CreateTexture(nil, "OVERLAY")
 	m.icon:SetAllPoints()
@@ -584,8 +596,27 @@ end
 Mod.UpdateMarker = UpdateMarker
 Mod.markers = markers
 
+-- o cursor está em cima da sua marcação? (pela posição: vale também quando
+-- quem aparece é o losango do jogo, ou um ícone embaixo da marcação)
+local function NearMark(source)
+	local e = entries[source or "manual"]
+	if not (e and Map and Map:IsShown() and Map.ScrollContainer) then return false end
+	local x, y = TargetOnShown(e, Map:GetMapID())
+	local okc, cx, cy = pcall(Map.ScrollContainer.GetNormalizedCursorPosition, Map.ScrollContainer)
+	if not (x and okc and cx and cy) then return false end
+	local c = Child()
+	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
+	if not (w and h) or w <= 0 or h <= 0 then return false end
+	if not s or s <= 0 then s = 1 end
+	local dx = (cx - x) * w * s
+	local up = (y - cy) * h * s -- positivo: cursor acima do ponto (onde fica a setinha)
+	return math.abs(dx) <= 14 and up >= -10 and up <= 34
+end
+M.NavNearMark = NearMark
+
 -- algum marcador nosso embaixo do mouse? (o mapa não deve subir no botão direito)
 function M.NavMarkerUnderMouse()
+	if NearMark("manual") then return true end
 	for _, m in pairs(markers) do
 		if m:IsShown() and m:IsMouseOver() then return true end
 	end
@@ -636,26 +667,65 @@ local function MarkAtCursor(sc)
 	return true
 end
 Mod.MarkAtCursor = MarkAtCursor
+-- marcar/desmarcar: em cima da sua marcação apaga; em outro lugar marca (troca)
+-- wp = ponto exato do ícone (sem wp: o ponto sob o cursor)
+function M.NavToggle(wp)
+	if not (Mod.active and Map and Map.ScrollContainer) then return false end
+	-- o mesmo clique pode chegar por dois caminhos (ícone e mapa): conta uma vez
+	if GetTime() - (Mod.lastToggleAt or 0) < 0.25 then return Mod.lastToggleResult end
+	Mod.lastToggleAt = GetTime()
+	local r
+	if NearMark("manual") then
+		M.NavClear("manual")
+		r = "clear"
+	elseif wp then
+		if M.NavSet("manual", wp) then r = "mark" end
+		Mod.lastMarkAt = GetTime()
+	elseif MarkAtCursor(Map.ScrollContainer) then
+		r = "mark"
+	end
+	Mod.lastToggleResult = r
+	return r
+end
+M.NavMarkAtCursor = M.NavToggle
 
--- ícones nativos do mapa (pontos de área, voo, masmorra, etc.): um clique
--- normal neles também coloca a marcação pessoal
-local NATIVE_PINS = {
-	"QuestPinTemplate", "QuestOfferPinTemplate", "QuestHubPinTemplate", "AreaPOIPinTemplate",
-	"FlightPointPinTemplate", "DungeonEntrancePinTemplate", "WaypointLocationPinTemplate",
-	"DigSitePinTemplate", "MapLinkPinTemplate",
-}
+-- ícones do próprio jogo no mapa (missão, entrada, voo, pontos de área...).
+-- O losango da marcação não conta: ele é a marcação (clique duplo apaga).
+local SKIP_PINS = { WaypointLocationPinTemplate = true }
 local function NativeIconUnderCursor()
 	if not Map or not Map.pinPools then return false end
-	for _, template in ipairs(NATIVE_PINS) do
-		local pool = Map.pinPools[template]
-		if pool then
+	for template, pool in pairs(Map.pinPools) do
+		if not SKIP_PINS[template] and type(pool) == "table" and pool.EnumerateActive then
 			for pin in pool:EnumerateActive() do
-				if pin:IsShown() and pin:IsMouseOver() then return true end
+				if pin:IsShown() and pin:IsMouseOver() and (not pin.IsMouseEnabled or pin:IsMouseEnabled()) then
+					-- camada grande (área, destaque) não é ícone: ali vale o clique duplo
+					local ok, big = pcall(function()
+						local w, h = pin:GetSize()
+						local k = (pin:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+						return (w or 0) * k > 80 or (h or 0) * k > 80
+					end)
+					if not (ok and big) then return true end
+				end
 			end
 		end
 	end
 	return false
 end
+
+-- lugar vazio: clique duplo (dois cliques rápidos no mesmo ponto) marca ou desmarca
+local lastClick
+local function EmptyClick()
+	local x, y = GetCursorPosition()
+	local es = UIParent:GetEffectiveScale() or 1
+	local now = GetTime()
+	local l = lastClick
+	if l and now - l.t <= 0.45 and (math.abs(x - l.x) + math.abs(y - l.y)) / es <= 12 then
+		lastClick = nil
+		return M.NavToggle()
+	end
+	lastClick = { t = now, x = x, y = y }
+end
+Mod.EmptyClick = EmptyClick
 
 ---------------------------------------------------------------------------
 -- "Ir até...": seguir alguém do grupo
@@ -870,10 +940,12 @@ local function InitMap()
 	end)
 	Map.ScrollContainer:HookScript("OnMouseUp", function(sc, button)
 		if button == "RightButton" then
-			-- botão direito em cima do marcador: apaga o destino
+			-- botão direito em cima da marcação (ou de um ícone do mapa): apaga o destino
+			if NearMark("manual") then M.NavClear("manual"); return end
 			for src, m in pairs(markers) do
 				if m:IsShown() and m:IsMouseOver() then M.NavClear(src); return end
 			end
+			if M.MapPOIRightClick then M.MapPOIRightClick() end
 			return
 		end
 		if button ~= "LeftButton" then return end
@@ -882,47 +954,58 @@ local function InitMap()
 		local es = UIParent:GetEffectiveScale() or 1
 		local moved = downX and (math.abs(x - downX) + math.abs(y - downY)) / es > 10
 		downX, downY = nil, nil
-		if moved then return end
+		-- arrastou: só move o mapa
+		if moved then lastClick = nil; return end
 		if Mod.db.cliqueMapa and IsControlKeyDown and IsControlKeyDown() then MarkAtCursor(sc); return end
-		if M.QuestPinClick and M.QuestPinClick() then return end
 		local mapMod = M.byKey and M.byKey.mapa
-		if mapMod and mapMod.db.cliqueIcones and NativeIconUnderCursor() then MarkAtCursor(sc); return end
-		-- clique simples: marca onde clicou (com o mapa aproximado ou numa zona;
-		-- no continente inteiro o clique continua abrindo a região)
+		local icons = mapMod and mapMod.db.cliqueIcones
+		-- ícone: um clique marca (ou desmarca, se já é o marcado)
+		if M.QuestPinClick and M.QuestPinClick() then lastClick = nil; return end
+		if icons and M.MapPOIClick and M.MapPOIClick() then lastClick = nil; return end
+		if icons and NativeIconUnderCursor() then lastClick = nil; M.NavToggle(); return end
+		-- lugar vazio: clique duplo marca ou desmarca (com o mapa aproximado ou numa
+		-- zona; no continente inteiro, sem o mapa único, o clique abre a região)
 		if Mod.db.cliqueSimples and not IsShiftKeyDown() and not IsAltKeyDown() then
 			local info = C_Map.GetMapInfo(Map:GetMapID())
 			local okm, minS = pcall(sc.GetScaleForMinZoom, sc)
 			local cur = (sc.GetCanvasScale and sc:GetCanvasScale()) or sc.Child:GetScale()
 			local zoomed = okm and minS and cur and cur > minS * 1.15
-			-- mapa único: no continente qualquer clique marca (sem zoom também)
 			local single = mapMod and mapMod.db.mapaContinuo and info and info.mapType == 2
-			if (info and (info.mapType or 0) >= 3) or zoomed or single then MarkAtCursor(sc) end
+			if (info and (info.mapType or 0) >= 3) or zoomed or single then EmptyClick() end
 		end
 	end)
 	-- ícones do jogo que "engolem" o clique (voo, pontos de área, masmorra): marca também
 	local hooked = setmetatable({}, { __mode = "k" })
 	local pinDown
-	local MARK_PINS = { "FlightPointPinTemplate", "AreaPOIPinTemplate", "DungeonEntrancePinTemplate", "DigSitePinTemplate", "MapLinkPinTemplate" }
+	-- todos os ícones do jogo no mapa (missão, entrada, voo, pontos de área...)
 	local function HookPins()
 		if not Map.pinPools then return end
-		for _, template in ipairs(MARK_PINS) do
-			local pool = Map.pinPools[template]
-			if pool then
+		for template, pool in pairs(Map.pinPools) do
+			if type(pool) == "table" and pool.EnumerateActive then
+				local isMark = SKIP_PINS[template]
 				for pin in pool:EnumerateActive() do
-					if not hooked[pin] and pin.HookScript then
+					-- só ícones que já pegam o clique sozinhos: pôr script de mouse num
+					-- frame liga o mouse nele, e as camadas do tamanho do mapa (áreas
+					-- exploradas, destaques) passariam a segurar o arraste e as dicas
+					local okc, clicks = pcall(function()
+						if pin.IsMouseClickEnabled then return pin:IsMouseClickEnabled() end
+						return pin.IsMouseEnabled and pin:IsMouseEnabled()
+					end)
+					if not hooked[pin] and pin.HookScript and okc and clicks then
 						hooked[pin] = true
 						pcall(pin.HookScript, pin, "OnMouseDown", function(_, b) if b == "LeftButton" then pinDown = { GetCursorPosition() } end end)
 						pcall(pin.HookScript, pin, "OnMouseUp", function(_, b)
 							local mapMod = M.byKey and M.byKey.mapa
-							if b ~= "LeftButton" or not (mapMod and mapMod.db.cliqueIcones) then return end
+							if b ~= "LeftButton" then return end
 							local x, y = GetCursorPosition()
 							local es = UIParent:GetEffectiveScale() or 1
 							local d = pinDown
 							pinDown = nil
 							if d and (math.abs(x - d[1]) + math.abs(y - d[2])) / es > 10 then return end
-							-- o mesmo clique pode chegar também no mapa: marca uma vez só
-							if GetTime() - (Mod.lastMarkAt or 0) < 0.2 then return end
-							MarkAtCursor(Map.ScrollContainer)
+							if IsControlKeyDown and IsControlKeyDown() then return end
+							-- o losango da sua marcação: clique duplo apaga (como no lugar vazio)
+							if isMark then EmptyClick(); return end
+							if mapMod and mapMod.db.cliqueIcones then M.NavToggle() end
 						end)
 					end
 				end
@@ -983,12 +1066,19 @@ function Mod:OnLoad()
 	M:On("USER_WAYPOINT_UPDATED", function()
 		if syncing then return end
 		local w = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+		local e = entries.manual
+		-- aviso atrasado de uma troca feita por nós: nada a fazer
+		if w and SameWaypoint(w, e) then e.native = true; return end
+		if not w and not (e and e.native) then return end
 		syncing = true
 		if w and w.uiMapID and w.position then
+			-- marcador posto pelo próprio jogo (Ctrl + clique, link no chat)
 			local info = C_Map.GetMapInfo(w.uiMapID)
-			M.NavSet("manual", { mapID = w.uiMapID, x = w.position.x, y = w.position.y,
+			local ne = M.NavSet("manual", { mapID = w.uiMapID, x = w.position.x, y = w.position.y,
 				label = ("%s %.1f, %.1f"):format(info and info.name or "", w.position.x * 100, w.position.y * 100) })
-		elseif entries.manual then
+			if ne then ne.native = true end
+		else
+			-- você apagou o losango do jogo: apaga a marcação também
 			M.NavClear("manual")
 		end
 		syncing = false

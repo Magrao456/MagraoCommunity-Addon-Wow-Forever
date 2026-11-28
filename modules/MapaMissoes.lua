@@ -514,8 +514,9 @@ function M.QuestPinClick()
 		local p = pins[i]
 		if p:IsShown() and p:IsMouseOver() then
 			local d = p.data
-			if M.NavSet then M.NavSet("quest", { mapID = d.mapID, x = d.srcX, y = d.srcY, label = d.title }) end
-			if d.qid then OpenDetails(d.qid) end
+			-- um clique: vira a sua marcação (seta amarela); de novo no mesmo ícone: desmarca
+			local r = M.NavToggle and M.NavToggle({ mapID = d.mapID, x = d.srcX, y = d.srcY, label = d.title })
+			if r == "mark" and d.qid then OpenDetails(d.qid) end
 			return true
 		end
 	end

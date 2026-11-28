@@ -150,6 +150,8 @@ local function CreatePin(name, r, g, b)
 	p:SetSize(40, 40)
 	p:SetFrameLevel(child:GetFrameLevel() + 900)
 	p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	-- o clique passa para o mapa (arrastar funciona por cima); ver M.MapPOIClick
+	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
 	local ring = MakeCircle(p, 40, r, g, b, 0.5)
 	ring:SetPoint("CENTER")
 	local dot = MakeCircle(p, 12, 1, 0.15, 0.1, 1, "OVERLAY")
@@ -168,15 +170,18 @@ local function CreatePin(name, r, g, b)
 		if button == "RightButton" then
 			self.data = nil
 			self:Hide(); self.area:Hide()
-		elseif self.data and self.data.target and self.data.target ~= Map:GetMapID() then
-			Map:SetMapID(self.data.target)
+		else
+			if Mod.db.cliqueIcones and M.NavMarkAtCursor then M.NavMarkAtCursor() end
+			if not Mod.db.mapaContinuo and not InCombatLockdown() and self.data and self.data.target and self.data.target ~= Map:GetMapID() then
+				Map:SetMapID(self.data.target)
+			end
 		end
 	end)
 	p:SetScript("OnEnter", function(self)
 		if not self.data then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.data.label or "")
-		if self.data.target and self.data.target ~= Map:GetMapID() then GameTooltip:AddLine(T("Clique: abrir o mapa da zona"), 1, 1, 1) end
+		if not Mod.db.mapaContinuo and self.data.target and self.data.target ~= Map:GetMapID() then GameTooltip:AddLine(T("Clique: abrir o mapa da zona"), 1, 1, 1) end
 		GameTooltip:AddLine(T("Botão direito: esconder"), 1, 1, 1)
 		GameTooltip:Show()
 	end)
@@ -643,18 +648,15 @@ local function AcquirePOI(i)
 	p.icon:SetAllPoints()
 	p:EnableMouse(true)
 	p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(true) end
+	-- só a dica fica no ícone: o clique passa para o mapa (assim dá para arrastar
+	-- começando em cima dele) e o mapa decide marcar/desmarcar (M.MapPOIClick)
+	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
 	p:SetScript("OnClick", function(self, button)
-		local d = self.data
-		if not d then return end
 		if button == "RightButton" then
-			if M.NavClear then M.NavClear("manual"); M.Print("destino apagado.") end
-			return
+			if M.NavClear then M.NavClear("manual") end
+		else
+			Mod.TogglePOI(self)
 		end
-		if not Mod.db.cliqueIcones or not M.NavSet or not d.srcID or not d.sx then return end
-		local label = d.title or T("Ponto no mapa")
-		M.NavSet("manual", { mapID = d.srcID, x = d.sx, y = d.sy, label = label })
-		M.Print("destino marcado: %s", label)
 	end)
 	p:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -668,6 +670,44 @@ local function AcquirePOI(i)
 	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	poiPins[i] = p
 	return p
+end
+
+-- um clique no ícone: marca ali (ou desmarca, se a marcação já é ele)
+function Mod.TogglePOI(p)
+	local d = p and p.data
+	if not (d and Mod.db.cliqueIcones and M.NavToggle) then return false end
+	local wp
+	if d.srcID and d.sx then wp = { mapID = d.srcID, x = d.sx, y = d.sy, label = d.title or T("Ponto no mapa") } end
+	local r = M.NavToggle(wp)
+	if r == "mark" and wp then M.Print("destino marcado: %s", wp.label) end
+	return true
+end
+
+-- ícone do addon (serviço, masmorra, voo, porto ou o pino da busca) sob o cursor
+local function POIUnderMouse()
+	for _, p in ipairs(poiPins) do
+		if p:IsShown() and p.data and p:IsMouseOver() then return p, "poi" end
+	end
+	for _, p in pairs(pins) do
+		if p:IsShown() and p.data and p:IsMouseOver() then return p, "pin" end
+	end
+end
+Mod.POIUnderMouse = POIUnderMouse
+
+function M.MapPOIClick()
+	local p, kind = POIUnderMouse()
+	if not p then return false end
+	if kind == "poi" then return Mod.TogglePOI(p) end
+	if Mod.db.cliqueIcones and M.NavToggle then M.NavToggle() end
+	return true
+end
+
+function M.MapPOIRightClick()
+	local p, kind = POIUnderMouse()
+	if not p then return false end
+	if kind == "pin" then p.data = nil; p:Hide(); p.area:Hide()
+	elseif M.NavClear then M.NavClear("manual") end
+	return true
 end
 
 local function RefreshPOIs()
@@ -1242,7 +1282,16 @@ end
 FlyStep = function(c, elapsed)
 	local f = Fly
 	if not f then return end
-	if Map:GetMapID() ~= f.mapID or not c:IsVisible() or GetTime() > (f.untilTime or 0) then Fly = nil; return end
+	if not c:IsVisible() or GetTime() > (f.untilTime or 0) then Fly = nil; return end
+	-- o mapa trocou no meio do voo: continua até o mesmo lugar no mapa novo
+	if Map:GetMapID() ~= f.mapID then
+		if not (f.src and Mod.FlyTo(f.src)) then Fly = nil; return end
+		Fly.untilTime = f.untilTime
+		f = Fly
+	end
+	-- arrastou o mapa: para de voar
+	local btn = c.mouseButtonInfo and c.mouseButtonInfo.LeftButton
+	if btn and btn.down then Fly = nil; return end
 	local s, x, y = GetScale(c), GetScroll(c)
 	local k = 1 - math.exp(-(elapsed or 0) * 7)
 	local ns = math.exp(math.log(s) + (math.log(f.scale) - math.log(s)) * k)
@@ -2340,6 +2389,20 @@ local function Entries()
 			for _, t in ipairs(list) do add(t[1], mapID, t[2], t[3], T("Vila/Cidade"), 0, t[4]) end
 		end
 	end
+	-- masmorras e raides pelo nome (português ou inglês)
+	local dungeons = M.MapPOI and M.MapPOI.dungeons
+	if dungeons then
+		for mapID, list in pairs(dungeons) do
+			for _, d in ipairs(list) do
+				if d.name and d.x and d.y then
+					local raid = d.kind == "raid" or d.entrance == "raid"
+					local kind = raid and T("Raide") or T("Masmorra")
+					if d.minLevel then kind = kind .. " " .. d.minLevel .. "-" .. (d.maxLevel or d.minLevel) end
+					add(M.PlaceName(d.name) or d.name, mapID, d.x, d.y, kind, 0, d.name)
+				end
+			end
+		end
+	end
 	for k, v in pairs(Mod.db.explored) do
 		local id = tonumber(k:match("^(%d+):"))
 		if id then add(M.PlaceName(v[1]) or v[1], id, v[2], v[3], T("Sub-zona"), 0, v[1]) end
@@ -2495,24 +2558,36 @@ local function Go(e)
 		local px, py = ProjectPoint(dest, x or 0.5, y or 0.5, shown)
 		if px then dest, x, y = shown, px, py end
 	end
-	if shown and shown ~= dest then
+	-- (não troca de mapa em combate: só voa dentro do mapa aberto)
+	if shown and shown ~= dest and not InCombatLockdown() then
 		local dinfo = C_Map.GetMapInfo(dest)
 		local toChild = dinfo and dinfo.parentMapID == shown
 		if not Zoom.Switch(c, dest, toChild) and Map:GetMapID() ~= dest then Map:SetMapID(dest) end
 	end
-	dest = Map:GetMapID() or dest
 	if e.x then
 		SetPin("busca", { mapID = e.mapID, x = e.x, y = e.y, label = e.name, target = e.target, rect = e.rect, rectMap = e.rectMap })
 	else
 		SetPin("busca", nil)
 	end
-	if Mod.db.zoomBusca then
-		local scale = WantScale(c, dest, e)
-		C_Timer.After(0.05, function()
-			if not Map:IsShown() or Map:GetMapID() ~= dest or not x then return end
-			Fly = { mapID = dest, x = clamp(x, 0, 1), y = clamp(y, 0, 1), scale = scale, untilTime = GetTime() + 2 }
-		end)
-	end
+	if not x then return end
+	-- o ponto fica guardado no mapa de origem: se o mapa aberto acabar sendo outro
+	-- (mapa único, combate, o jogo trocou), ele é projetado no mapa que aparece
+	local src = { mapID = dest, x = x, y = y, e = e, zoom = Mod.db.zoomBusca }
+	Mod.FlyTo(src)
+	-- o jogo às vezes mexe na vista logo depois de abrir/trocar: confirma de novo
+	C_Timer.After(0.05, function() if Map:IsShown() then Mod.FlyTo(src) end end)
+end
+
+-- voa até o ponto (centro do mapa, com zoom no lugar)
+function Mod.FlyTo(src)
+	local c = Map.ScrollContainer
+	local now = Map:GetMapID()
+	if not (c and now and src) then return false end
+	local x, y = ProjectPoint(src.mapID, src.x, src.y, now)
+	if not x then return false end
+	local scale = src.zoom and WantScale(c, now, src.e) or GetScale(c)
+	Fly = { mapID = now, x = clamp(x, 0, 1), y = clamp(y, 0, 1), scale = scale, untilTime = GetTime() + 2.5, src = src }
+	return true
 end
 
 local holder, box, list
@@ -2573,11 +2648,33 @@ local function UpdateList()
 	list:Show()
 end
 
+-- a lista abre para cima quando a caixa está na metade de baixo do mapa
+local function PlaceList()
+	if not (list and box) then return end
+	local sc = Map.ScrollContainer
+	local hb, st, sb = holder:GetBottom(), sc:GetTop(), sc:GetBottom()
+	local up = not Mod.db.buscaPos
+	if hb and st and sb then
+		local ratio = holder:GetEffectiveScale() / sc:GetEffectiveScale()
+		up = hb * ratio < (st + sb) / 2
+	end
+	list:ClearAllPoints()
+	if up then list:SetPoint("BOTTOMLEFT", box, "TOPLEFT", -6, 2)
+	else list:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -2) end
+end
+
 function Mod.ApplySearchPos()
 	if not holder then return end
 	holder:ClearAllPoints()
-	local p = Mod.db.buscaPos or { 10, -8 }
-	holder:SetPoint("TOPLEFT", Map.ScrollContainer, "TOPLEFT", p[1], p[2])
+	local p = Mod.db.buscaPos
+	if p then
+		holder:SetPoint("TOPLEFT", Map.ScrollContainer, "TOPLEFT", p[1], p[2])
+	else
+		-- canto de baixo à esquerda, acima das coordenadas do jogo e da barra de
+		-- baixo (em cima ficam as opções do mapa e os botões)
+		holder:SetPoint("BOTTOMLEFT", Map.ScrollContainer, "BOTTOMLEFT", 12, 50)
+	end
+	PlaceList()
 end
 
 local function CreateSearch()
@@ -2587,15 +2684,21 @@ local function CreateSearch()
 	holder:SetFrameStrata("HIGH")
 	holder:SetFrameLevel(sc:GetFrameLevel() + 1000)
 	holder:SetMovable(true)
-	Mod.ApplySearchPos()
+	-- posição antiga (em cima, sobre uma opção do mapa): volta para o novo lugar uma vez
+	if not Mod.db.buscaPosV3 then Mod.db.buscaPosV3 = true; Mod.db.buscaPos = nil end
+	-- fundo escuro: a caixa fica legível em cima do terreno claro
+	local bg = holder:CreateTexture(nil, "BACKGROUND")
+	bg:SetPoint("TOPLEFT", -6, 3)
+	bg:SetPoint("BOTTOMRIGHT", 3, -3)
+	bg:SetColorTexture(0, 0, 0, 0.75)
 	box = CreateFrame("EditBox", "MagraoMapSearchBox", holder, "SearchBoxTemplate")
 	box:SetAllPoints()
 	box:SetAutoFocus(false)
 	box:SetMaxLetters(60)
-	if box.Instructions then box.Instructions:SetText(T("Buscar local...")) end
+	if box.Instructions then box.Instructions:SetText(T("Buscar local ou masmorra...")) end
 	list = CreateFrame("Frame", nil, holder, "BackdropTemplate")
-	list:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, -2)
 	list:SetWidth(340)
+	Mod.ApplySearchPos()
 	list:SetFrameLevel(holder:GetFrameLevel() + 10)
 	list:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	list:SetBackdropColor(0, 0, 0, 0.92)
@@ -2604,7 +2707,7 @@ local function CreateSearch()
 	list.empty:SetText(T("Nada encontrado"))
 	list:Hide()
 	box:HookScript("OnTextChanged", UpdateList)
-	box:HookScript("OnEditFocusGained", function() StartScan(); UpdateList() end)
+	box:HookScript("OnEditFocusGained", function() StartScan(); PlaceList(); UpdateList() end)
 	box:HookScript("OnEscapePressed", function() list:Hide() end)
 	box:SetScript("OnEnterPressed", function() Choose(selected) end)
 	box:SetScript("OnArrowPressed", function(_, key)
@@ -2783,12 +2886,31 @@ local function InitMap()
 	for _, fn in ipairs({ "QuestMapFrame_ShowQuestDetails", "QuestMapFrame_OpenToQuestDetails" }) do
 		if type(_G[fn]) == "function" then hooksecurefunc(fn, KeepView) end
 	end
+	-- bolinha da missão na lista do mapa (o botão que destaca a missão): segue também
+	local function FollowFromPOI(id)
+		if not (Mod.db.marcarAoClicar and M.FollowQuest and type(id) == "number" and id > 0) then return end
+		if M.QuestFollowing and M.QuestFollowing() == id then return end
+		pcall(M.FollowQuest, id)
+	end
+	if type(QuestPOIButton_OnClick) == "function" then
+		hooksecurefunc("QuestPOIButton_OnClick", function(self) FollowFromPOI(self and self.questID) end)
+	end
+	-- cliente novo: a bolinha troca a missão destacada; vale só se o clique foi na
+	-- lista de missões do mapa (destaque trocado por outro motivo não segue nada)
+	M:On("SUPER_TRACKING_CHANGED", function()
+		local qf = QuestMapFrame
+		if not (qf and qf:IsVisible() and qf:IsMouseOver()) then return end
+		local id = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
+		FollowFromPOI(id)
+	end)
 	-- clique esquerdo: o jogo abre a região sob o cursor; com zoom ou dentro de
 	-- uma zona isso leva para onde você não quer. Bloqueia nesses casos.
 	if Map.AddCanvasClickHandler then
 		Map:AddCanvasClickHandler(function(_, button)
 			-- botão direito em cima da sua marcação: só apaga, o mapa não sobe
-			if button == "RightButton" and M.NavMarkerUnderMouse and M.NavMarkerUnderMouse() then return true end
+			if button == "RightButton" and ((M.NavMarkerUnderMouse and M.NavMarkerUnderMouse()) or POIUnderMouse()) then return true end
+			-- clique num ícone do addon: marca, não troca de mapa
+			if button == "LeftButton" and Mod.db.cliqueIcones and POIUnderMouse() then return true end
 			if button ~= "LeftButton" or not Mod.db.cliqueSeguro then return false end
 			if IsControlKeyDown() or IsShiftKeyDown() or IsAltKeyDown() then return false end
 			local info = C_Map.GetMapInfo(Map:GetMapID())

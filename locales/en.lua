@@ -634,3 +634,7 @@ L["· \"Seguir esta missão\": a seta vai sozinha de objetivo em objetivo e depo
 L["· Clicar numa missão já põe a seta nela; compartilhar todas as missões num clique."] = "· Clicking a quest puts the arrow on it; share all quests in one click."
 L["· Ícones de leiloeiro, banco, mercadores e voos no minimapa."] = "· Auctioneer, bank, vendor and flight icons on the minimap."
 L["· Marcar e desmarcar no mapa corrigidos; o mapa não troca de zona em combate."] = "· Marking and unmarking on the map fixed; the map doesn't change zones in combat."
+L["Raide"] = "Raid"
+L["Buscar local ou masmorra..."] = "Search place or dungeon..."
+L["Clique duplo no mapa marca e desmarca"] = "Double-click on the map marks and unmarks"
+L["Clique duplo num lugar vazio marca a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique para marcar ou desmarcar. Clique simples e arrastar só movem o mapa."] = "Double-click an empty spot to set your yellow arrow; double-click the mark to remove it. On an icon (quest, entrance, service) one click marks or unmarks. A single click and dragging only move the map."

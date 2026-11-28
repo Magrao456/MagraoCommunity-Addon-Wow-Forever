@@ -634,3 +634,7 @@ L["· \"Seguir esta missão\": a seta vai sozinha de objetivo em objetivo e depo
 L["· Clicar numa missão já põe a seta nela; compartilhar todas as missões num clique."] = "· Hacer clic en una misión pone la flecha en ella; comparte todas las misiones con un clic."
 L["· Ícones de leiloeiro, banco, mercadores e voos no minimapa."] = "· Iconos de subastador, banco, vendedores y vuelos en el minimapa."
 L["· Marcar e desmarcar no mapa corrigidos; o mapa não troca de zona em combate."] = "· Marcar y desmarcar en el mapa corregidos; el mapa no cambia de zona en combate."
+L["Raide"] = "Banda"
+L["Buscar local ou masmorra..."] = "Buscar lugar o mazmorra..."
+L["Clique duplo no mapa marca e desmarca"] = "Doble clic en el mapa marca y desmarca"
+L["Clique duplo num lugar vazio marca a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique para marcar ou desmarcar. Clique simples e arrastar só movem o mapa."] = "Doble clic en un lugar vacío pone tu flecha amarilla; doble clic sobre la marca la borra. En un icono (misión, entrada, servicio) basta un clic para marcar o desmarcar. Un clic simple y arrastrar solo mueven el mapa."
