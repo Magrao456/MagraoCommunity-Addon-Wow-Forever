@@ -89,7 +89,7 @@ local function Sections()
 	end
 	local out = {}
 	if #now > 0 then
-		out[#out + 1] = { header = "|cff40ff40" .. T("Disponível agora") .. "|r  |cffffffff" .. (T("%d |4magia:magias; · total %s")):format(#now, M.Money(nowCost)) .. "|r" }
+		out[#out + 1] = { header = "|cff40ff40" .. T("Disponível agora") .. "|r" } -- quantas e o total já aparecem no alto
 		for _, s in ipairs(now) do out[#out + 1] = { spell = s } end
 	end
 	if #blocked > 0 then
@@ -152,6 +152,7 @@ local function Row(l, i)
 	r.header:SetPoint("LEFT", 4, 0)
 	r.header:SetPoint("RIGHT", -4, 0)
 	r.header:SetJustifyH("LEFT")
+	M.OneLine(r.header)
 	r:SetScript("OnEnter", function(self)
 		if not self.spellID then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -240,6 +241,7 @@ local function CreateWindow()
 	win.list = NewList(win, "MagraoTrainingScroll")
 	win.list.scroll:SetPoint("TOPLEFT", 10, -54)
 	win.list.scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+	M.Solid(win)
 	tinsert(UISpecialFrames, "MagraoTrainingFrame")
 	win:SetScript("OnShow", function() Mod:Refresh() end)
 	win:Hide()
@@ -309,6 +311,9 @@ local function AttachNewBook()
 	panel.title:SetShadowOffset(0, 0)
 	panel.summary = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	panel.summary:SetPoint("LEFT", panel.title, "RIGHT", 14, 0)
+	panel.summary:SetPoint("RIGHT", panel, "RIGHT", -30, 0)
+	panel.summary:SetJustifyH("LEFT")
+	M.OneLine(panel.summary)
 	panel.list = NewList(panel, "MagraoSpellbookScroll")
 	panel.list.scroll:SetPoint("TOPLEFT", 12, -30)
 	panel.list.scroll:SetPoint("BOTTOMRIGHT", -30, 8)

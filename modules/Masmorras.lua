@@ -381,11 +381,12 @@ local function CreateCrono()
 		crono:SetBackdropColor(0, 0, 0, 0.75)
 	end
 	local p = Mod.db.posCrono
-	if p then crono:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else crono:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -200) end
+	if p then crono:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else crono:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -148) end -- acima da janela da guia
 	crono.title = crono:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	crono.title:SetPoint("TOPLEFT", 8, -7)
 	crono.title:SetPoint("RIGHT", -8, 0)
 	crono.title:SetJustifyH("LEFT")
+	M.OneLine(crono.title)
 	crono.time = crono:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 	crono.time:SetPoint("BOTTOMLEFT", 8, 7)
 	crono.bosses = crono:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -531,7 +532,7 @@ local function CreateView()
 	view.bg:SetColorTexture(0, 0, 0, 1)
 	view.wing = CreateFrame("Button", nil, view, "UIPanelButtonTemplate")
 	view.wing:SetSize(230, 22)
-	view.wing:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 168, 12)
+	view.wing:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 168, 27)
 	view.wing:SetScript("OnClick", function()
 		local wings = Mod.Wings()
 		local cur = DJDungeon()
@@ -549,7 +550,7 @@ local function CreateView()
 	view.floorButtons = {}
 	view.worldBtn = CreateFrame("Button", nil, view, "UIPanelButtonTemplate")
 	view.worldBtn:SetSize(150, 22)
-	view.worldBtn:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 12, 12)
+	view.worldBtn:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 12, 27)
 	view.worldBtn:SetText(T("Ver o mapa do mundo"))
 	view.worldBtn:SetScript("OnClick", function() Mod.viewOff = true; view:Hide() end)
 	view.missing = view:CreateFontString(nil, "OVERLAY", "GameFontDisable")
@@ -675,6 +676,8 @@ function Mod.UpdateView(force)
 	-- chefes deste andar
 	local run = Run()
 	local n = 0
+	local placer = M.NewPlacer()
+	view:Show()
 	for _, b in ipairs(data.bosses or {}) do
 		if not b.alt and (b.floor or 1) == Mod.floor and b.x and b.y then
 			n = n + 1
@@ -707,6 +710,7 @@ function Mod.UpdateView(force)
 			p:ClearAllPoints()
 			p:SetPoint("CENTER", view.art, "TOPLEFT", b.x * aw, -b.y * ah)
 			p:Show()
+			M.PlaceLabel(placer, p.label, p)
 		end
 	end
 	for i = n + 1, #view.pins do view.pins[i]:Hide() end
@@ -727,6 +731,7 @@ local function CreatePanel()
 	panel.title:SetPoint("TOPLEFT", 8, -8)
 	panel.title:SetPoint("RIGHT", -8, 0)
 	panel.title:SetJustifyH("LEFT")
+	M.OneLine(panel.title)
 	panel.time = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	panel.time:SetPoint("TOPLEFT", panel.title, "BOTTOMLEFT", 0, -3)
 	panel.rows = {}
@@ -769,6 +774,7 @@ local function UpdatePanel(mapID)
 			r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
 			r.text:SetPoint("RIGHT")
 			r.text:SetJustifyH("LEFT")
+			M.OneLine(r.text)
 			panel.rows[i] = r
 		end
 		local dead = IsKilled(run, b)
@@ -906,6 +912,7 @@ local function UpdateBossPins(mapID)
 	if not (Mod.db.chefesNoMapa and IsDungeonMap(mapID)) then return end
 	local run = Run()
 	local c = Child()
+	local placer = M.NewPlacer()
 	if not decorHolder then
 		decorHolder = CreateFrame("Frame", nil, Map.ScrollContainer)
 		decorHolder:SetAllPoints(Map.ScrollContainer)
@@ -922,9 +929,7 @@ local function UpdateBossPins(mapID)
 				local d = Decor(n, decorHolder)
 				local dead = IsKilled(run, { name = name, journalID = pin.encounterID, dungeonID = dungeonID })
 				d.label:SetText((dead and "|cff8a8a8a" or "|cffffd100") .. name .. "|r")
-				d.label:ClearAllPoints()
-				d.label:SetPoint("TOP", pin, "BOTTOM", 0, -1)
-				d.label:Show()
+				M.PlaceLabel(placer, d.label, pin)
 				d.x:ClearAllPoints()
 				d.x:SetPoint("CENTER", pin, "CENTER")
 				d.x:SetShown(dead)
@@ -953,6 +958,7 @@ local function UpdateBossPins(mapID)
 			p:ClearAllPoints()
 			p:SetPoint("CENTER", c, "TOPLEFT", e.mapX * w * s, -e.mapY * h * s)
 			p:Show()
+			M.PlaceLabel(placer, p.label, p)
 		end
 	end
 end

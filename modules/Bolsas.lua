@@ -211,6 +211,18 @@ local function UpdateFooter(win)
 	end
 	win.slotsText:SetText(text)
 	win.money:SetText(M.Money(GetMoney()))
+	-- rodapé: se não couber tudo numa linha (poucas colunas, ou o botão do banco),
+	-- os espaços livres vão para a linha de cima
+	local room = (win:GetWidth() or 0) - 24
+	local need = win.slotsText:GetStringWidth() + win.money:GetStringWidth() + 20
+	if win.defButton then need = math.max(need, 2 * math.max(win.slotsText:GetStringWidth(), win.money:GetStringWidth()) + 120) end
+	local two = need > room
+	if win.twoLines ~= two then
+		win.twoLines = two
+		win.slotsText:ClearAllPoints()
+		win.slotsText:SetPoint("BOTTOMLEFT", 12, two and 32 or 12)
+		if win.gridHeight then win:SetHeight(win.gridHeight + (two and 54 or 34)) end
+	end
 end
 
 -- Texto de valor na janela do personagem e na de Inspecionar
@@ -230,6 +242,12 @@ local function UpdateCharValue()
 	if not Mod.db.valorEquipado then charLabel:Hide(); return end
 	local v, pending = M.EquippedValue("player")
 	charLabel.text:SetText(T("Equipamento vale: ") .. M.Money(v) .. (pending > 0 and T(" |cff999999(carregando...)|r") or ""))
+	-- com guilda, o nome dela fica embaixo do nível: o valor vai embaixo dos dois
+	local g = CharacterGuildText
+	if CharacterLevelText then
+		charLabel:ClearAllPoints()
+		charLabel:SetPoint("TOP", (g and g:IsShown() and (g:GetText() or "") ~= "") and g or CharacterLevelText, "BOTTOM", 0, -4)
+	end
 	charLabel:Show()
 	if pending > 0 then C_Timer.After(0.5, UpdateCharValue) end
 end
@@ -273,6 +291,12 @@ local function UpdateInspectValue(tries)
 	end
 	local v, pending = M.EquippedValue(unit)
 	inspectLabel.text:SetText(T("Equipamento vale: ") .. M.Money(v) .. (pending > 0 and T(" |cff999999(carregando...)|r") or ""))
+	local g = InspectGuildText
+	local okG, hasGuild = pcall(function() return g and g:IsShown() and (g:GetText() or "") ~= "" end)
+	if InspectLevelText then
+		inspectLabel:ClearAllPoints()
+		inspectLabel:SetPoint("TOP", (okG and hasGuild) and g or InspectLevelText, "BOTTOM", 0, -4)
+	end
 	inspectLabel:Show()
 	-- os itens de outra pessoa chegam aos poucos: confere de novo algumas vezes
 	tries = tries or 0
@@ -307,7 +331,14 @@ local function Layout(win)
 		end
 	end
 	local rows = math.max(1, math.ceil(i / cols))
-	win:SetSize(PAD * 2 + cols * (SIZE + GAP) - GAP, 40 + rows * (SIZE + GAP) - GAP + 34)
+	local width = PAD * 2 + cols * (SIZE + GAP) - GAP
+	win.gridHeight = 40 + rows * (SIZE + GAP) - GAP
+	win:SetSize(width, win.gridHeight + (win.twoLines and 54 or 34))
+	-- alto da janela: com poucas colunas a busca encolhe e o título sai, para não
+	-- ficarem um em cima do outro
+	local sw = math.max(50, math.min(130, width - 138))
+	win.search:SetWidth(sw)
+	win.titleText:SetShown(width >= 36 + sw + 90 + win.titleText:GetStringWidth() + 20)
 	win.signature = i
 end
 
@@ -360,6 +391,7 @@ local function CreateWindow(kind, title, bags)
 	local t = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	t:SetPoint("TOPLEFT", 12, -12)
 	t:SetText(title)
+	win.titleText = t
 	local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", 2, 2)
 	-- busca
@@ -367,6 +399,7 @@ local function CreateWindow(kind, title, bags)
 	search:SetSize(130, 20)
 	search:SetPoint("TOPRIGHT", -36, -8)
 	search:SetAutoFocus(false)
+	win.search = search
 	if search.Instructions then search.Instructions:SetText(T("Buscar")) end
 	search:HookScript("OnTextChanged", function(self)
 		win.query = M.Norm(self:GetText() or "")
@@ -390,6 +423,7 @@ local function CreateWindow(kind, title, bags)
 		local def = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 		def:SetSize(100, 20)
 		def:SetPoint("BOTTOM", 0, 8)
+		win.defButton = def
 		def:SetText(T("Banco padrão"))
 		def:SetScript("OnClick", function()
 			showingDefaultBank = true

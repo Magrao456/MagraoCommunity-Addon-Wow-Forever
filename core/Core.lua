@@ -16,6 +16,99 @@ local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 M.VERSION = GetMeta and GetMeta(ADDON, "Version") or "1.0"
 -- cópia de desenvolvimento (sem passar pelo empacotador): mostra "dev"
 if type(M.VERSION) ~= "string" or M.VERSION:find("@", 1, true) then M.VERSION = "dev" end
+-- a tag já vem com "v" (v1.3.1): tira, para não aparecer "vv1.3.1"
+M.VERSION = M.VERSION:gsub("^[vV]", "")
+
+---------------------------------------------------------------------------
+-- Aparência: fundo das janelas e textos que não ficam um em cima do outro
+---------------------------------------------------------------------------
+-- fundo sólido (o do modelo de janela é transparente neste cliente)
+function M.Solid(f)
+	local t = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	t:SetPoint("TOPLEFT", 3, -3)
+	t:SetPoint("BOTTOMRIGHT", -3, 3)
+	t:SetColorTexture(0.06, 0.06, 0.07, 0.97)
+	return t
+end
+
+-- uma linha só: o que não cabe termina em "..." em vez de invadir a linha de baixo
+function M.OneLine(fs)
+	if fs.SetWordWrap then fs:SetWordWrap(false) end
+	if fs.SetMaxLines then fs:SetMaxLines(1) end
+	return fs
+end
+
+-- guarda os retângulos já ocupados; Add devolve false se o novo bate em algum
+function M.NewPlacer()
+	local used, P = {}, {}
+	function P.Add(cx, cy, w, h)
+		local l, r, b, t = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
+		-- só compara com as faixas de altura que ele toca (o mapa refaz isto a cada
+		-- quadro do zoom, com mais de cem nomes)
+		local f1, f2 = math.floor(b / 32), math.floor(t / 32)
+		for f = f1, f2 do
+			local row = used[f]
+			for i = 1, row and #row or 0 do
+				local u = row[i]
+				if l < u[2] and r > u[1] and b < u[4] and t > u[3] then return false end
+			end
+		end
+		local rect = { l, r, b, t }
+		for f = f1, f2 do
+			used[f] = used[f] or {}
+			table.insert(used[f], rect)
+		end
+		return true
+	end
+	-- texto já posicionado; sem como medir, deixa passar
+	function P.AddText(fs)
+		local ok, res = pcall(function()
+			local cx, cy = fs:GetCenter()
+			local w, h = fs:GetStringWidth(), fs:GetStringHeight()
+			if M.IsSecret and (M.IsSecret(cx) or M.IsSecret(cy) or M.IsSecret(w) or M.IsSecret(h)) then return true end
+			if not (cx and cy and w and h) then return true end
+			local p = fs:GetParent()
+			local s = p and p:GetEffectiveScale() or 1
+			return P.Add(cx * s, cy * s, w * s + 2, h * s)
+		end)
+		if not ok then return true end
+		return res
+	end
+	return P
+end
+
+-- nome de um ícone: embaixo; se bater em outro texto, em cima ou dos lados;
+-- se não couber em lugar nenhum, some (a dica do mouse continua mostrando)
+local SPOTS = { { "TOP", "BOTTOM", 0, -1 }, { "BOTTOM", "TOP", 0, 1 }, { "LEFT", "RIGHT", 2, 0 }, { "RIGHT", "LEFT", -2, 0 } }
+function M.PlaceLabel(placer, fs, icon)
+	fs:Show()
+	for _, s in ipairs(SPOTS) do
+		fs:ClearAllPoints()
+		fs:SetPoint(s[1], icon, s[2], s[3], s[4])
+		if placer.AddText(fs) then return true end
+	end
+	fs:Hide()
+	return false
+end
+
+-- botões no alto do mapa: em fila, sem buracos, com a largura do texto; se o
+-- mapa é estreito, passam para a linha de baixo
+function M.LayoutMapButtons()
+	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
+	if not sc then return end
+	local x, y, max = 248, -8, sc:GetWidth() or 0
+	for _, name in ipairs({ "MagraoNavGroupButton", "MagraoMapaEuBotao", "MagraoMapaCompartilhar" }) do
+		local b = _G[name]
+		if b and b:IsShown() then
+			local w = math.max(80, (b:GetTextWidth() or 60) + (b.icon and 48 or 26))
+			if max > 400 and x > 248 and x + w > max - 8 then x, y = 248, y - 26 end
+			b:SetWidth(w)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", sc, "TOPLEFT", x, y)
+			x = x + w + 4
+		end
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Idiomas: os textos são escritos em pt-BR e traduzidos pelos dicionários
@@ -416,6 +509,8 @@ SlashCmdList.MAGRAO = function(msg)
 		if M.ToggleBags then M.ToggleBags() end
 	elseif cmd == "mapa" then
 		if M.MapSearchCommand then M.MapSearchCommand(rest) end
+	elseif cmd == "tempo" then
+		if M.byKey.tempo and M.byKey.tempo.active then M.byKey.tempo.Slash(rest) end
 	elseif cmd == "icones" then
 		if M.QuestIconReport then M.QuestIconReport() end
 	elseif cmd == "grupo" or cmd == "lfg" then

@@ -55,6 +55,7 @@ modules\Bolsas.lua
 modules\Treino.lua
 modules\Missoes.lua
 modules\Experiencia.lua
+modules\Tempo.lua
 modules\Guias.lua
 modules\Sobre.lua
 

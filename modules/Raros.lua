@@ -89,7 +89,7 @@ local function CreateButton()
 	-- botão seguro: o clique roda "/target nome" (mirar só funciona assim)
 	btn = CreateFrame("Button", "MagraoRaroBotao", UIParent, "SecureActionButtonTemplate,BackdropTemplate")
 	btn:SetSize(230, 52)
-	btn:SetPoint("TOP", UIParent, "TOP", 0, -170)
+	btn:SetPoint("TOP", UIParent, "TOP", -250, -120) -- ao lado das setas, não em cima
 	btn:SetFrameStrata("HIGH")
 	btn:SetClampedToScreen(true)
 	btn:SetMovable(true)
@@ -109,10 +109,12 @@ local function CreateButton()
 	btn.title:SetPoint("TOPLEFT", btn.icon, "TOPRIGHT", 8, -2)
 	btn.title:SetPoint("RIGHT", -8, 0)
 	btn.title:SetJustifyH("LEFT")
+	M.OneLine(btn.title)
 	btn.sub = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	btn.sub:SetPoint("BOTTOMLEFT", btn.icon, "BOTTOMRIGHT", 8, 2)
 	btn.sub:SetPoint("RIGHT", -8, 0)
 	btn.sub:SetJustifyH("LEFT")
+	M.OneLine(btn.sub)
 	btn:SetAttribute("type1", "macro")
 	btn:SetScript("PostClick", function(_, button, down)
 		if down then return end
@@ -163,6 +165,19 @@ local function Alert(r)
 	local now = GetTime()
 	if lastAlert[r.key] and now - lastAlert[r.key] < COOLDOWN then return end
 	lastAlert[r.key] = now
+	-- o mesmo raro chega pela placa de nome e pelo minimapa, com números diferentes:
+	-- avisa uma vez e marca um ponto só no mapa
+	if r.name and not r.treasure then
+		local nk = "nome:" .. r.name
+		for k, v in pairs(Mod.db.ignorados) do
+			if v == r.name then return end
+		end
+		if lastAlert[nk] and now - lastAlert[nk] < COOLDOWN then return end
+		lastAlert[nk] = now
+		for k, v in pairs(Mod.db.vistos) do
+			if k ~= r.key and v.name == r.name then Mod.db.vistos[k] = nil end
+		end
+	end
 	-- lugar: o do ícone do minimapa, senão onde você está (o raro está perto)
 	if not r.mapID then r.mapID, r.x, r.y = PlayerSpot() end
 	if r.mapID and r.x and not r.treasure then

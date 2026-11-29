@@ -270,7 +270,7 @@ end
 
 function Mod.ApplyArrowPos()
 	PlaceArrow(arrow, Mod.db.posSeta, -120)
-	PlaceArrow(personal, Mod.db.posSetaPessoal, -210)
+	PlaceArrow(personal, Mod.db.posSetaPessoal, -245) -- abaixo dos textos da primeira
 end
 
 -- self = uma das setas; wp = destino que ela mostra
@@ -382,6 +382,7 @@ local function BuildArrow(name, posKey, isPersonal)
 	a.label = a:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	a.label:SetPoint("TOP", a.dist, "BOTTOM", 0, -2)
 	a.label:SetWidth(220)
+	if a.label.SetMaxLines then a.label:SetMaxLines(isPersonal and 3 or 2) end
 	a:Hide()
 	return a
 end
@@ -835,6 +836,8 @@ local function CreateGroupButton()
 	end)
 	groupButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	groupButton:SetShown(Mod.db.botaoGrupo)
+	M.LayoutMapButtons()
+	Map:HookScript("OnShow", M.LayoutMapButtons)
 	Map:HookScript("OnHide", function() if menu then menu:Hide() end end)
 end
 
@@ -968,6 +971,7 @@ local function UpdateDeathPins()
 		local shown = Map:GetMapID()
 		local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
 		if not s or s <= 0 then s = 1 end
+		local placer = M.NewPlacer()
 		for _, d in pairs(deaths) do
 			if d.mapID and d.x then
 				local x, y = TargetOnShown(d, shown)
@@ -982,6 +986,7 @@ local function UpdateDeathPins()
 					p:ClearAllPoints()
 					p:SetPoint("CENTER", c, "TOPLEFT", x * w * s, -y * h * s)
 					p:Show()
+					M.PlaceLabel(placer, p.label, p)
 				end
 			end
 		end
@@ -1281,7 +1286,7 @@ end
 
 function Mod:OnOptionChanged(key)
 	if key == "escalaSeta" and arrow then arrow:SetScale(self.db.escalaSeta or 1) end
-	if key == "botaoGrupo" and groupButton then groupButton:SetShown(self.db.botaoGrupo) end
+	if key == "botaoGrupo" and groupButton then groupButton:SetShown(self.db.botaoGrupo); M.LayoutMapButtons() end
 	if key == "linha" then Refresh() end
 	if key == "setaPessoal" then current = Pick(); Refresh() end
 	if key == "escalaSeta" and personal then personal:SetScale(self.db.escalaSeta or 1) end

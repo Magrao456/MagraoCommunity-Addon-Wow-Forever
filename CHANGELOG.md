@@ -3,6 +3,12 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.2
+
+### Novidades
+- **Novo:** Tempo.
+- Melhorias em: Configurações, Núcleo, Tutoriais, Dados, Traduções, Bolsas, Destruir itens, Experiência, Procurar grupo, Guias, Mapa, Missões no mapa, Masmorras, Navegação, Raros, Saque, Boas-vindas, Treino, Vendas.
+
 ## v1.3.1
 
 ### Missões

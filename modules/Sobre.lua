@@ -10,12 +10,14 @@ local T = M.T
 
 local Mod = M:NewModule("sobre", T("Sobre"), {
 	enabled = true,
-	mostrarAoEntrar = true,
+	mostrarAoEntrar = true, novidadesAoAtualizar = true,
 })
 Mod.description = T("Janela de boas-vindas com quem criou o addon, o Discord da comunidade, as novidades de cada versão e um resumo de tudo que o addon tem.")
 
 Mod.options = {
 	{ type = "check", key = "mostrarAoEntrar", label = "Mostrar a janela de boas-vindas ao entrar no jogo" },
+	{ type = "check", key = "novidadesAoAtualizar", label = "Mostrar as novidades quando o addon atualizar", tip = "Uma telinha com o resumo do que mudou, uma vez só a cada versão nova." },
+	{ type = "button", label = "Ver as novidades desta versão", func = function() M.ShowNews() end },
 	{ type = "button", label = "Abrir agora", func = function() M.ShowWelcome() end },
 }
 
@@ -31,9 +33,6 @@ local INICIO = {
 	{ "h", "Bem-vindo ao Magrão Community Addon!" },
 	{ "t", "Um addon só que junta mapa, guias, missões, bolsas, vendas e muito mais, feito para a comunidade do WoW Forever." },
 	{ "t", " " },
-	{ "h", "Quem criou" },
-	{ "t", "Magrão  ·  Instagram: |cffffd100@Oliveirareal7|r  ·  Discord: |cffffd100magrao_.|r" },
-	{ "t", " " },
 	{ "h", "Comunidade no Discord" },
 	{ "t", "Tire dúvidas, mande sugestões e acompanhe as novidades. O link está logo abaixo: clique em \"Copiar link\" e cole no navegador." },
 	{ "t", " " },
@@ -45,6 +44,10 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.2" },
+	{ "t", "· Novo: Tempo." },
+	{ "t", "· Melhorias em: Configurações, Núcleo, Tutoriais, Dados, Traduções, Bolsas, Destruir itens, Experiência, Proc..." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.1" },
 	{ "t", "· Guias novas da Horda do 22 ao 60 e Ilha de Zefras (Skyborne), só do WoW Forever." },
 	{ "t", "· Guias: a próxima começa sozinha quando você termina, e a recomendada fica no topo da lista." },
@@ -125,6 +128,8 @@ local TUDO = {
 	{ "h", "Experiência" },
 	{ "t", "· Pedaço verde na barra de XP com o XP das missões prontas." },
 	{ "t", "· Clique na barra (ou |cffffd100/xp|r) para ver cada missão e quanto falta para upar." },
+	{ "h", "Tempo" },
+	{ "t", "· |cffffd100/tempo|r: cronômetro, XP por hora e quanto falta para o próximo nível. Ao upar, diz o tempo do nível e o total jogado." },
 	{ "h", "Bolsas, vendas e itens" },
 	{ "t", "· Bolsas e banco unificados, com busca e valor de venda." },
 	{ "t", "· Vende o lixo e conserta sozinho no vendedor." },
@@ -149,14 +154,10 @@ local TUDO = {
 -- Janela
 ---------------------------------------------------------------------------
 local win
+local NewsSeen
 local TABS = { { "Início", INICIO }, { "Novidades", NOVIDADES }, { "Tudo que o addon tem", TUDO } }
 
-local function Solid(f)
-	local t = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-	t:SetPoint("TOPLEFT", 3, -3)
-	t:SetPoint("BOTTOMRIGHT", -3, 3)
-	t:SetColorTexture(0.06, 0.06, 0.07, 0.97)
-end
+local Solid = M.Solid
 
 local function Fill(lines)
 	local content = win.content
@@ -224,7 +225,7 @@ local function CreateWelcome()
 	-- texto com rolagem
 	win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
 	win.scroll:SetPoint("TOPLEFT", 16, -62)
-	win.scroll:SetPoint("BOTTOMRIGHT", -34, 96)
+	win.scroll:SetPoint("BOTTOMRIGHT", -34, 116)
 	win.content = CreateFrame("Frame", nil, win.scroll)
 	win.content:SetSize(500, 10)
 	win.content.lines = {}
@@ -234,15 +235,15 @@ local function CreateWelcome()
 	local sep = win:CreateTexture(nil, "ARTWORK")
 	sep:SetColorTexture(1, 0.82, 0, 0.35)
 	sep:SetHeight(1)
-	sep:SetPoint("BOTTOMLEFT", 14, 90)
-	sep:SetPoint("BOTTOMRIGHT", -14, 90)
+	sep:SetPoint("BOTTOMLEFT", 14, 110)
+	sep:SetPoint("BOTTOMRIGHT", -14, 110)
 	local who = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	who:SetPoint("BOTTOMLEFT", 18, 66)
+	who:SetPoint("BOTTOMLEFT", 18, 88)
 	who:SetText((T("Criado por Magrão  ·  Instagram %s  ·  Discord %s")):format("|cffffffff" .. INSTAGRAM .. "|r", "|cffffffff" .. DISCORD_USER .. "|r"))
 
 	local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
 	box:SetSize(300, 22)
-	box:SetPoint("BOTTOMLEFT", 24, 38)
+	box:SetPoint("BOTTOMLEFT", 24, 58)
 	box:SetAutoFocus(false)
 	box:SetText(DISCORD_LINK)
 	box:SetCursorPosition(0)
@@ -265,17 +266,6 @@ local function CreateWelcome()
 		box:SetFocus()
 		box:HighlightText()
 		M.Print("link do Discord selecionado: aperte |cffffd100Ctrl + C|r para copiar.")
-	end)
-
-	local discord = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-	discord:SetSize(120, 24)
-	discord:SetPoint("LEFT", copy, "RIGHT", 6, 0)
-	discord:SetText(T("Entrar no Discord"))
-	discord:SetScript("OnClick", function()
-		-- o jogo não deixa addons abrirem o navegador: copia o link pelo chat também
-		box:SetFocus()
-		box:HighlightText()
-		M.Print("Discord da comunidade: |cffffd100%s|r (aperte Ctrl + C na caixa de link e cole no navegador).", DISCORD_LINK)
 	end)
 
 	local close = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
@@ -314,9 +304,87 @@ end
 -- thenTutorial: depois de fechar, abre o tutorial do addon (se ainda não foi visto)
 function M.ShowWelcome(tab, thenTutorial)
 	if not win then CreateWelcome() end
-	if thenTutorial then win.thenTutorial = true end
+	if thenTutorial then win.thenTutorial = true; NewsSeen() end
 	win:Show()
 	SelectTab(tab or 1)
+end
+
+---------------------------------------------------------------------------
+-- Telinha de novidades: uma vez a cada atualização, só o resumo da versão
+---------------------------------------------------------------------------
+-- o primeiro bloco de NOVIDADES é sempre a versão atual; o título dele diz se
+-- esta versão já foi vista (conta inteira, todos os personagens)
+local function NewsKey() return NOVIDADES[1] and NOVIDADES[1][2] or "" end
+function NewsSeen() MagraoDB.novidadesVista = NewsKey() end
+
+local function NewsLines()
+	local out = {}
+	for i = 2, #NOVIDADES do
+		local l = NOVIDADES[i]
+		if l[1] == "h" then break end
+		if l[2]:match("%S") then out[#out + 1] = T(l[2]) end
+	end
+	return out
+end
+
+-- atualizou e ainda não viu (na instalação nova quem aparece são as boas-vindas)
+function M.NewsPending()
+	if not Mod.db.novidadesAoAtualizar or MagraoDB.novidadesVista == NewsKey() then return false end
+	if MagraoDB.novidadesVista == nil and M.TutorialPending and M.TutorialPending("inicio") then return false end
+	return true
+end
+
+local news
+local MAX_NEWS = 8
+function M.ShowNews()
+	if not news then
+		news = CreateFrame("Frame", "MagraoNovidades", UIParent, "BasicFrameTemplateWithInset")
+		news:SetSize(420, 200)
+		news:SetPoint("CENTER", 0, 80)
+		news:SetFrameStrata("FULLSCREEN_DIALOG")
+		news:SetToplevel(true)
+		news:SetClampedToScreen(true)
+		Solid(news)
+		news:SetMovable(true)
+		news:EnableMouse(true)
+		news:RegisterForDrag("LeftButton")
+		news:SetScript("OnDragStart", news.StartMoving)
+		news:SetScript("OnDragStop", news.StopMovingOrSizing)
+		local title = news.TitleText or news:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		if not news.TitleText then title:SetPoint("TOP", 0, -5) end
+		title:SetText(M.COLOR .. "Magrão|r  ·  " .. T("O que há de novo"))
+		news.head = news:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		news.head:SetPoint("TOPLEFT", 18, -36)
+		news.body = news:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		news.body:SetPoint("TOPLEFT", news.head, "BOTTOMLEFT", 0, -10)
+		news.body:SetWidth(384)
+		news.body:SetJustifyH("LEFT")
+		news.body:SetJustifyV("TOP")
+		if news.body.SetSpacing then news.body:SetSpacing(4) end
+		news.ok = CreateFrame("Button", nil, news, "UIPanelButtonTemplate")
+		news.ok:SetSize(120, 24)
+		news.ok:SetPoint("BOTTOMRIGHT", -16, 14)
+		news.ok:SetText(T("Entendi"))
+		news.ok:SetScript("OnClick", function() PlaySound(856); news:Hide() end)
+		local all = CreateFrame("Button", nil, news, "UIPanelButtonTemplate")
+		all:SetSize(190, 24)
+		all:SetPoint("BOTTOMLEFT", 16, 14)
+		all:SetText(T("Todas as novidades"))
+		all:SetScript("OnClick", function() PlaySound(856); news:Hide(); M.ShowWelcome(2) end)
+		-- botão, X ou Esc: conta como visto
+		news:SetScript("OnHide", NewsSeen)
+		tinsert(UISpecialFrames, "MagraoNovidades")
+	end
+	local lines = NewsLines()
+	local extra = #lines - MAX_NEWS
+	if extra > 0 then
+		for i = #lines, MAX_NEWS + 1, -1 do lines[i] = nil end
+		lines[#lines + 1] = "|cff999999" .. (T("e mais %d...")):format(extra) .. "|r"
+	end
+	news.head:SetText(T(NewsKey()))
+	news.body:SetText(table.concat(lines, "\n"))
+	news:Show()
+	news:SetHeight(math.max(150, 36 + 18 + 10 + (news.body:GetStringHeight() or 60) + 56))
 end
 
 ---------------------------------------------------------------------------
@@ -335,9 +403,10 @@ local function LanguagePicker()
 	title:SetText("|cffff8000Magrão|r Community Addon")
 	local q = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	q:SetPoint("TOP", 0, -36)
-	q:SetText("Idioma  ·  Language  ·  Idioma")
+	q:SetText("Idioma  ·  Language")
 	local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	sub:SetPoint("TOP", q, "BOTTOM", 0, -6)
+	sub:SetWidth(330)
 	sub:SetText("Escolha o idioma do addon  ·  Choose the addon language  ·  Elige el idioma")
 	local y = -86
 	for _, l in ipairs(M.LANGS) do
@@ -367,6 +436,9 @@ function Mod:OnLogin()
 	C_Timer.After(1.5, function()
 		if not MagraoDB.idiomaEscolhido then
 			LanguagePicker()
+		-- atualizou: só a telinha de novidades (não empilha com as boas-vindas)
+		elseif M.NewsPending() then
+			M.ShowNews()
 		-- primeiro as boas-vindas; ao fechar, o tutorial (na primeira vez)
 		elseif Mod.db.mostrarAoEntrar or (M.TutorialPending and M.TutorialPending("inicio")) then
 			M.ShowWelcome(1, true)

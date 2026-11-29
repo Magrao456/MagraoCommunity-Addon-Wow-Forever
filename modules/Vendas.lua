@@ -173,7 +173,10 @@ local function CreateMerchantButton()
 	local b = CreateFrame("Button", "MagraoSellJunkButton", MerchantFrame, "UIPanelButtonTemplate")
 	b:SetSize(100, 22)
 	b:SetText(T("Vender lixo"))
-	b:SetPoint("TOPRIGHT", MerchantFrame, "TOPRIGHT", -50, -40)
+	-- o vendedor novo tem um filtro no canto: o botão fica ao lado, não em cima
+	local filter = MerchantFrame.FilterDropdown
+	if type(filter) == "table" and filter.GetObjectType then b:SetPoint("RIGHT", filter, "LEFT", -4, 0)
+	else b:SetPoint("TOPRIGHT", MerchantFrame, "TOPRIGHT", -50, -40) end
 	b:SetFrameLevel(MerchantFrame:GetFrameLevel() + 10)
 	b:SetScript("OnClick", M.SellJunk)
 	b:SetScript("OnEnter", function(self)

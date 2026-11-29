@@ -221,7 +221,7 @@ local ROWS = 22
 
 local function CreateWindow()
 	win = CreateFrame("Frame", "MagraoXPWindow", UIParent, "BasicFrameTemplateWithInset")
-	win:SetSize(400, 120)
+	win:SetSize(460, 120)
 	win:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 140)
 	win:SetFrameStrata("DIALOG")
 	win:SetToplevel(true)
@@ -274,6 +274,7 @@ local function Row(i)
 	r.name:SetPoint("LEFT", 2, 0)
 	r.name:SetPoint("RIGHT", -80, 0)
 	r.name:SetJustifyH("LEFT")
+	M.OneLine(r.name)
 	r.xp = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	r.xp:SetPoint("RIGHT", -2, 0)
 	r:SetScript("OnClick", function(self)
@@ -327,7 +328,14 @@ local function Refresh()
 	if n == 0 then
 		win.summary:SetText(win.summary:GetText() .. "\n" .. T("|cff999999Nenhuma missão no registro.|r"))
 	end
-	win:SetHeight(80 + math.max(1, n) * 17 + 10)
+	-- o resumo pode ter 1, 2 ou 3 linhas: a lista começa sempre embaixo dele
+	local top = 60 + math.max(14, win.summary:GetStringHeight() or 14)
+	for i = 1, n do
+		win.rows[i]:ClearAllPoints()
+		win.rows[i]:SetPoint("TOPLEFT", 14, -top - (i - 1) * 17)
+		win.rows[i]:SetPoint("RIGHT", -14, 0)
+	end
+	win:SetHeight(top + n * 17 + 14)
 end
 Mod.Refresh = Refresh
 

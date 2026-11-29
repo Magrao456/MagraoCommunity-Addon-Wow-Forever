@@ -703,7 +703,21 @@ local function UnitTooltip(tip)
 	local id = unit and NpcID(unit)
 	local list = id and wanted[id]
 	if not list then return end
-	for _, q in ipairs(list) do
+	-- o próprio jogo às vezes já escreve a missão no tooltip: não repete
+	local function Already(title)
+		local ok2, res = pcall(function()
+			for i = 2, tip:NumLines() or 0 do
+				local fs = _G["GameTooltipTextLeft" .. i]
+				local txt = fs and fs:GetText()
+				if not Secret(txt) and type(txt) == "string" and txt:find(title, 1, true) then return true end
+			end
+		end)
+		return ok2 and res
+	end
+	local new = {}
+	for _, q in ipairs(list) do if not Already(q[1]) then new[#new + 1] = q end end
+	if #new == 0 then return end
+	for _, q in ipairs(new) do
 		tip:AddLine("|cffffd100" .. q[1] .. "|r" .. (q[2] and ("  |cffffffff" .. q[2] .. "|r") or ""))
 	end
 	tip:Show()

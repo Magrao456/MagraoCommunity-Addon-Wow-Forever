@@ -35,40 +35,39 @@ Mod.options = {
 	{ type = "header", text = "Busca de locais" },
 	{ type = "check", key = "busca", label = "Caixa de busca no mapa", tip = "Digite o nome da zona, vila ou cidade (em português ou inglês) e o mapa vai até lá suavemente. Alt + arrastar move a caixa.", reload = true },
 	{ type = "check", key = "zoomBusca", label = "Ir suavemente até o local encontrado", indent = 20, tip = "O mapa desliza e aproxima até a vila, cidade ou ponto escolhido.", requires = function() return Mod.db.busca end },
-	{ type = "header", text = "Informações" },
-	{ type = "check", key = "coords", label = "Coordenadas do jogador e do cursor no mapa" },
-	{ type = "check", key = "niveis", label = "Mostrar nível das zonas", tip = "Mostra a faixa de nível da zona aberta e da zona sob o cursor no continente." },
-	{ type = "check", key = "coordsMinimapa", label = "Coordenadas embaixo do minimapa" },
-	{ type = "check", key = "iconesMinimapa", label = "Ícones no minimapa (leiloeiro, banco, mercadores, voos...)", tip = "Os mesmos ícones do mapa aparecem no minimapa, em volta de você. Os tipos mostrados seguem as opções de \"Ícones no mapa\"." },
-	{ type = "check", key = "bussola", label = "Bússola no minimapa (N, S, L, O)", tip = "Mostra os pontos cardeais na borda do minimapa. Se o minimapa girar com você, a bússola gira junto." },
+	{ type = "header", text = "Nomes e informações" },
 	{ type = "check", key = "nomesZonas", label = "Nome e nível de cada zona no mapa do continente" },
 	{ type = "check", key = "nomesVilas", label = "Nomes das vilas e cidades (letra pequena)", tip = "Sempre visíveis, inclusive no mapa do continente. Vêm dos pontos de voo e dos pontos de área do próprio jogo." },
+	{ type = "check", key = "niveis", label = "Mostrar nível das zonas", tip = "Mostra a faixa de nível da zona aberta e da zona sob o cursor no continente." },
+	{ type = "check", key = "coords", label = "Coordenadas do jogador e do cursor no mapa" },
 	{ type = "check", key = "botaoEu", label = "Botão \"Onde estou\" no mapa (segue você)", tip = "Clique no bonequinho no canto do mapa: o mapa vai até você e acompanha enquanto anda. Arrastar o mapa para de seguir." },
+	{ type = "header", text = "Mapa único e terreno" },
+	{ type = "check", key = "mapaContinuo", label = "Um mapa só: nunca trocar de mapa", tip = "O mapa fica sempre no continente, já com zoom na região que o jogo abriria. Arraste e use a rodinha à vontade: tudo aparece com terreno, ícones e nomes, sem trocar de mapa." },
+	{ type = "check", key = "mapaUnico", label = "Mapa único: ver as zonas detalhadas direto no continente", tip = "Aproxime no continente e as zonas e cidades aparecem com todo o detalhe, sem precisar abrir cada uma." },
+	{ type = "check", key = "lembrarVista", label = "Abrir o mapa onde você parou", tip = "Ao fechar e abrir o mapa, ele volta na mesma região, com o mesmo zoom e no mesmo lugar." },
+	{ type = "check", key = "arrastarZonas", label = "Arrastar o mapa passa para as regiões vizinhas", tip = "Arraste o mapa da zona para o lado: ele continua mostrando o terreno das regiões em volta, sem trocar de mapa." },
+	{ type = "check", key = "terreno", label = "Terreno no zoom alto (texturas do minimapa)", tip = "Aproximando bastante, o mapa troca a imagem ampliada pelo terreno de verdade visto de cima, bem mais nítido." },
+	{ type = "check", key = "terrenoSempre", label = "Terreno detalhado já no zoom normal das zonas", indent = 20, tip = "Nas zonas e cidades o terreno aparece desde o começo, sem precisar aproximar.", requires = function() return Mod.db.terreno end },
 	{ type = "header", text = "Rodinha do mouse" },
 	{ type = "check", key = "rodinha", label = "Rodinha troca entre os mapas", tip = "Rodinha para frente entra na zona sob o cursor. Para voltar ao continente, clique com o botão direito no mapa." },
 	{ type = "check", key = "zoomRodinha", label = "Dar zoom antes de trocar de mapa", indent = 20, requires = function() return Mod.db.rodinha end },
 	{ type = "check", key = "subirRodinha", label = "Rodinha para trás também volta ao continente", indent = 20, tip = "Desligado: afastando, o mapa para na zona inteira. Para ver o continente, clique com o botão direito no mapa.", requires = function() return Mod.db.rodinha end },
 	{ type = "check", key = "trocaRapida", label = "Sair para o mapa de cima mais cedo", indent = 40, tip = "Desligado: afastando, o mapa só sobe depois de mostrar a zona inteira e você girar a rodinha de novo. Ligado: sobe assim que a borda da zona aparece.", requires = function() return Mod.db.rodinha and Mod.db.subirRodinha end },
-	{ type = "check", key = "mapaContinuo", label = "Um mapa só: nunca trocar de mapa", tip = "O mapa fica sempre no continente, já com zoom na região que o jogo abriria. Arraste e use a rodinha à vontade: tudo aparece com terreno, ícones e nomes, sem trocar de mapa." },
-	{ type = "check", key = "janelaDetalhes", label = "Detalhes da missão numa janela própria (o mapa não se mexe)", tip = "Clicar numa missão (na lista do mapa ou num ícone) abre uma janela com objetivos, texto e recompensas, e o mapa fica exatamente onde está. A janela tem um botão para abrir a página do jogo, se quiser." },
-	{ type = "check", key = "marcarAoClicar", label = "Clicar numa missão já põe a seta nela", tip = "Clicar numa missão na lista do mapa (ou no rastreador) segue a missão: a seta amarela vai para o próximo objetivo e depois para a entrega." },
-	{ type = "check", key = "botaoCompartilhar", label = "Botão \"Compartilhar missões\" no mapa", tip = "Compartilha com o grupo todas as missões que dá para compartilhar, da de nível mais alto para a mais baixa, sem abrir uma por uma." },
-	{ type = "check", key = "manterNaMissao", label = "Ao sair dos detalhes da missão, o mapa volta para onde estava", tip = "Enquanto a página da missão está aberta, o mapa mostra a zona da missão (o jogo fecha a página se o mapa mudar). Ao voltar para a lista ou fechar, o mapa volta exatamente para onde você estava." },
+	{ type = "header", text = "Cliques" },
 	{ type = "check", key = "cliqueSeguro", label = "Clique esquerdo não troca de mapa sem querer", tip = "Clicar no mapa não abre outra zona: com o mapa único, o clique no continente marca a sua seta. No mapa do mundo inteiro, o clique abre o continente como sempre. Botão direito volta para o continente." },
 	{ type = "check", key = "cliqueIcones", label = "Clique nos ícones do mapa marca o destino", tip = "Clique em qualquer ícone (loja, banco, mestre de voo, masmorra etc.) para marcar lá a sua seta amarela. Botão direito no ícone apaga a marcação." },
-	{ type = "check", key = "lembrarVista", label = "Abrir o mapa onde você parou", tip = "Ao fechar e abrir o mapa, ele volta na mesma região, com o mesmo zoom e no mesmo lugar." },
-	{ type = "check", key = "arrastarZonas", label = "Arrastar o mapa passa para as regiões vizinhas", tip = "Arraste o mapa da zona para o lado: ele continua mostrando o terreno das regiões em volta, sem trocar de mapa." },
-	{ type = "check", key = "terreno", label = "Terreno no zoom alto (texturas do minimapa)", tip = "Aproximando bastante, o mapa troca a imagem ampliada pelo terreno de verdade visto de cima, bem mais nítido." },
-	{ type = "check", key = "terrenoSempre", label = "Terreno detalhado já no zoom normal das zonas", indent = 20, tip = "Nas zonas e cidades o terreno aparece desde o começo, sem precisar aproximar.", requires = function() return Mod.db.terreno end },
-	{ type = "check", key = "mapaUnico", label = "Mapa único: ver as zonas detalhadas direto no continente", tip = "Aproxime no continente e as zonas e cidades aparecem com todo o detalhe, sem precisar abrir cada uma." },
+	{ type = "header", text = "Missões" },
+	{ type = "check", key = "marcarAoClicar", label = "Clicar numa missão já põe a seta nela", tip = "Clicar numa missão na lista do mapa (ou no rastreador) segue a missão: a seta amarela vai para o próximo objetivo e depois para a entrega." },
+	{ type = "check", key = "janelaDetalhes", label = "Detalhes da missão numa janela própria (o mapa não se mexe)", tip = "Clicar numa missão (na lista do mapa ou num ícone) abre uma janela com objetivos, texto e recompensas, e o mapa fica exatamente onde está. A janela tem um botão para abrir a página do jogo, se quiser." },
+	{ type = "check", key = "manterNaMissao", label = "Ao sair dos detalhes da missão, o mapa volta para onde estava", tip = "Enquanto a página da missão está aberta, o mapa mostra a zona da missão (o jogo fecha a página se o mapa mudar). Ao voltar para a lista ou fechar, o mapa volta exatamente para onde você estava." },
+	{ type = "check", key = "esconderAreaAzul", label = "Esconder a área azul das missões", tip = "O jogo pinta de azul a região dos objetivos. Desligue se quiser ver essa área (os ícones das missões continuam)." },
+	{ type = "check", key = "botaoCompartilhar", label = "Botão \"Compartilhar missões\" no mapa", tip = "Compartilha com o grupo todas as missões que dá para compartilhar, da de nível mais alto para a mais baixa, sem abrir uma por uma." },
 	{ type = "header", text = "Ícones no mapa" },
+	{ type = "slider", key = "tamanhoIcones", label = "Tamanho dos ícones", min = 0.6, max = 1.8, step = 0.1, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "check", key = "voo", label = "Mestres de voo no mapa", tip = "Mostra os mestres de voo da sua facção e neutros." },
-	{ type = "check", key = "voosNomes", label = "Mapa de voo: nome de cada voo sempre visível", tip = "No mapa do mestre de voo, o nome aparece embaixo de cada ponto sem precisar passar o mouse. Verde: você está aqui. Branco: dá para voar. Cinza: ainda não dá." },
-	{ type = "check", key = "voosZonas", label = "Mapa de voo: nomes e níveis das zonas", tip = "Mostra no mapa do mestre de voo o nome e a faixa de nível de cada zona, como no nosso mapa." },
 	{ type = "check", key = "masmorras", label = "Entradas de masmorras (com faixa de nível)" },
 	{ type = "check", key = "portos", label = "Zepelins e navios (com destino)" },
 	{ type = "check", key = "pedras", label = "Pedras de encontro" },
-	{ type = "check", key = "esconderAreaAzul", label = "Esconder a área azul das missões", tip = "O jogo pinta de azul a região dos objetivos. Desligue se quiser ver essa área (os ícones das missões continuam)." },
 	{ type = "check", key = "curandeiros", label = "Curandeiros espirituais" },
 	{ type = "check", key = "servicos", label = "Serviços das cidades (da sua facção)", tip = "Posições reais dos NPCs de serviço. Passe o mouse no ícone para ver o nome do NPC." },
 	{ type = "check", key = "servicosTipo.leilao", label = "Leiloeiro", indent = 20, requires = function() return Mod.db.servicos end },
@@ -79,16 +78,22 @@ Mod.options = {
 	{ type = "check", key = "servicosTipo.treinadorClasse", label = "Treinador de classe", indent = 20, requires = function() return Mod.db.servicos end },
 	{ type = "check", key = "servicosTipo.treinadorProf", label = "Treinador de profissão", indent = 20, requires = function() return Mod.db.servicos end },
 	{ type = "check", key = "servicosTipo.estabulo", label = "Mestre dos estábulos", indent = 20, requires = function() return Mod.db.servicos end },
-	{ type = "slider", key = "tamanhoIcones", label = "Tamanho dos ícones", min = 0.6, max = 1.8, step = 0.1, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "button", label = "Apagar serviços aprendidos", func = function() wipe(Mod.db.learned); if Mod.RefreshPOIs then Mod.RefreshPOIs() end end },
+	{ type = "header", text = "Mapa de voo" },
+	{ type = "check", key = "voosNomes", label = "Mapa de voo: nome de cada voo sempre visível", tip = "No mapa do mestre de voo, o nome aparece embaixo de cada ponto sem precisar passar o mouse. Verde: você está aqui. Branco: dá para voar. Cinza: ainda não dá." },
+	{ type = "check", key = "voosZonas", label = "Mapa de voo: nomes e níveis das zonas", tip = "Mostra no mapa do mestre de voo o nome e a faixa de nível de cada zona, como no nosso mapa." },
+	{ type = "header", text = "Minimapa" },
+	{ type = "check", key = "coordsMinimapa", label = "Coordenadas embaixo do minimapa" },
+	{ type = "check", key = "iconesMinimapa", label = "Ícones no minimapa (leiloeiro, banco, mercadores, voos...)", tip = "Os mesmos ícones do mapa aparecem no minimapa, em volta de você. Os tipos mostrados seguem as opções de \"Ícones no mapa\"." },
+	{ type = "check", key = "bussola", label = "Bússola no minimapa (N, S, L, O)", tip = "Mostra os pontos cardeais na borda do minimapa. Se o minimapa girar com você, a bússola gira junto." },
 	{ type = "header", text = "Áreas não exploradas" },
 	{ type = "check", key = "revelar", label = "Revelar áreas não exploradas" },
 	{ type = "cycle", key = "corRevelar", label = "Cor das áreas reveladas", indent = 20, requires = function() return Mod.db.revelar end,
 		values = { { "AZUL", "|cff9999ffAzul|r" }, { "CINZA", T("Cinza") }, { "ESCURO", "|cff777777Escuro|r" }, { "DOURADO", "|cffffd973Dourado|r" }, { "NORMAL", T("Sem cor") } } },
 	{ type = "header", text = "Janela do mapa" },
 	{ type = "slider", key = "escala", label = "Escala do mapa", min = 0.5, max = 1.5, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
-	{ type = "check", key = "mover", label = "Permitir mover o mapa (arraste pela borda de cima)" },
 	{ type = "slider", key = "transparenciaAndando", label = "Opacidade do mapa enquanto anda", min = 0.2, max = 1, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "check", key = "mover", label = "Permitir mover o mapa (arraste pela borda de cima)" },
 	{ type = "button", label = "Resetar posição do mapa e da busca", func = function() Mod.db.pos = nil; Mod.db.buscaPos = nil; Mod:ApplyWindow(); if Mod.ApplySearchPos then Mod.ApplySearchPos() end end },
 }
 
@@ -225,7 +230,7 @@ local function SetPin(name, data, color)
 	local p = pins[name] or CreatePin(name, unpack(color or { 1, 0.82, 0 }))
 	p.data = data
 	if not data then p:Hide(); p.area:Hide(); return end
-	p.label:SetText(data.label or "")
+	p.label:SetText(data.noText and "" or data.label or "")
 	p:Show()
 	p.pulse:Play()
 	p.area.pulse:Play()
@@ -236,7 +241,8 @@ end
 function M.SetGuideMapPin(mapID, x, y, label)
 	if not Mod.active then return end
 	if not mapID then SetPin("guia", nil) return end
-	SetPin("guia", { mapID = mapID, x = x, y = y, label = label }, { 0.2, 1, 0.4 })
+	-- sem texto no mapa (o nome da guia já está na janela dela); a dica do mouse mostra
+	SetPin("guia", { mapID = mapID, x = x, y = y, label = label, noText = true }, { 0.2, 1, 0.4 })
 end
 
 ---------------------------------------------------------------------------
@@ -285,6 +291,8 @@ local function CreateCoordsBar()
 	bar.left:SetPoint("CENTER", 0, 0) -- no meio: o canto esquerdo é das coordenadas do próprio jogo
 	bar.right = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	bar.right:SetPoint("RIGHT", -8, 0)
+	M.OneLine(bar.left)
+	M.OneLine(bar.right)
 	local elapsed = 0
 	bar:SetScript("OnUpdate", function(self, e)
 		elapsed = elapsed + e
@@ -325,6 +333,15 @@ local function CreateCoordsBar()
 			end
 		end
 		self.right:SetText(rightText)
+		-- mapa estreito: o nome da zona vai um pouco para a esquerda, sem encostar
+		-- nas coordenadas da direita
+		local W, rw = self:GetWidth() or 0, rightText ~= "" and (self.right:GetStringWidth() + 24) or 8
+		local x = math.min(0, (W / 2 - rw) - (self.left:GetStringWidth() or 0) / 2)
+		if self.lastX ~= x then
+			self.lastX = x
+			self.left:ClearAllPoints()
+			self.left:SetPoint("CENTER", x, 0)
+		end
 		-- atualiza pinos
 		for _, p in pairs(pins) do if p.data then UpdatePin(p) end end
 	end)
@@ -755,6 +772,7 @@ end
 local labelHolder
 local zoneLabels = {}
 local function RefreshLabels()
+	Mod.labelGen = (Mod.labelGen or 0) + 1
 	for _, l in ipairs(zoneLabels) do l:Hide() end
 	if Map and Map:IsShown() and not labelHolder then
 		labelHolder = CreateFrame("Frame", nil, Child())
@@ -865,10 +883,14 @@ local function RefreshTowns()
 	if info.mapType == 2 and C_Map.GetMapChildrenInfo then
 		for _, z in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do TownsOf(z.mapID, list, mapID) end
 	end
+	Mod.labelGen = (Mod.labelGen or 0) + 1
 	local seen = {}
 	for _, t in ipairs(list) do
-		if not seen[t[1]] then
-			seen[t[1]] = true
+		-- "The Crossroads", "Crossroads" e "Crossroads, The Barrens" são o mesmo lugar
+		local short = t[1]:match("^([^,]+)") or t[1]
+		local core = M.Norm(short):gsub("^the ", "")
+		if not seen[core] then
+			seen[core] = true
 			townsUsed = townsUsed + 1
 			local lab = townLabels[townsUsed]
 			if not lab then
@@ -878,7 +900,7 @@ local function RefreshTowns()
 				lab:SetTextColor(0.96, 0.93, 0.82)
 				townLabels[townsUsed] = lab
 			end
-			lab:SetText(t[1])
+			lab:SetText(short)
 			lab.x, lab.y = t[2], t[3]
 			lab:Show()
 		end
@@ -900,23 +922,45 @@ local function PositionLabels()
 	local info = C_Map.GetMapInfo(Map:GetMapID())
 	local onCont = info and info.mapType == 2
 	local function cl(v, a, b) return math.max(a, math.min(b, v)) end
+	-- de perto o nome da zona fica apagado e só onde sobra lugar: a vez é das vilas
 	local zoneA = onCont and cl((7 - ratio) / 3, 0.25, 1) or 1
-	if Mod.db.nomesZonas then
-		for _, lab in ipairs(zoneLabels) do
-			if lab:IsShown() then
+	-- só refaz quando algo mudou (zoom, tamanho ou os próprios nomes)
+	local icon = Mod.db.tamanhoIcones or 1
+	local L = labelHolder
+	if L.s == s and L.w == w and L.h == h and L.minS == minS and L.icon == icon and L.gen == Mod.labelGen then return end
+	L.s, L.w, L.h, L.minS, L.icon, L.gen = s, w, h, minS, icon, Mod.labelGen
+	local placer = M.NewPlacer()
+	-- um nome não fica em cima do outro: tenta um pouco acima ou abaixo; se não
+	-- couber, espera você aproximar o mapa
+	local function Put(lab, x, y, alpha, steps)
+		local lw, lh = (lab:GetStringWidth() or 0) + 4, lab:GetStringHeight() or 12
+		for _, k in ipairs(steps) do
+			local cy = y + k * lh
+			if placer.Add(x, cy, lw, lh) then
 				lab:ClearAllPoints()
-				lab:SetPoint("CENTER", labelHolder, "TOPLEFT", lab.x * w * s, -lab.y * h * s)
-				lab:SetAlpha(zoneA)
+				lab:SetPoint("CENTER", labelHolder, "TOPLEFT", x, cy)
+				lab:SetAlpha(alpha)
+				return
 			end
 		end
+		lab:SetAlpha(0)
 	end
+	local function Zones()
+		if not Mod.db.nomesZonas then return end
+		for _, lab in ipairs(zoneLabels) do
+			if lab:IsShown() then Put(lab, lab.x * w * s, -lab.y * h * s, zoneA, { 0, 0.5, -0.5, 1, -1 }) end
+		end
+	end
+	if zoneA > 0.5 then Zones() end
 	for i = 1, townsUsed do
 		local lab = townLabels[i]
-		lab:ClearAllPoints()
-		lab:SetPoint("CENTER", labelHolder, "TOPLEFT", lab.x * w * s, -lab.y * h * s)
-		lab:SetAlpha(0.95)
+		-- embaixo do ícone (mestre de voo, loja), para não cobrir
+		Put(lab, lab.x * w * s, -lab.y * h * s - (9 * icon + 5), 0.95, { 0, -1 })
 	end
+	if zoneA <= 0.5 then Zones() end
 end
+Mod.PositionLabels = PositionLabels
+Mod.zoneLabels, Mod.townLabels = zoneLabels, townLabels
 
 ---------------------------------------------------------------------------
 -- Mapa de voo: nome de cada voo sempre visível e nomes/níveis das zonas
@@ -1000,6 +1044,7 @@ function Flight.UpdateCanvas(f)
 	zh:SetPoint("TOPLEFT", c, "TOPLEFT")
 	HideFlightLabels()
 	local n = 0
+	local placer = M.NewPlacer()
 	if Mod.db.voosNomes and f.EnumeratePinsByTemplate then
 		for _, template in ipairs({ "FlightMap_FlightPointPinTemplate", "FlightPointPinTemplate" }) do
 			local ok, iter = pcall(f.EnumeratePinsByTemplate, f, template)
@@ -1015,9 +1060,7 @@ function Flight.UpdateCanvas(f)
 						elseif st and d.state == st.Unreachable then col = FLIGHT_COLOR.none end
 						local lab = NodeLabel(n, holder)
 						lab:SetText(col .. name .. "|r")
-						lab:ClearAllPoints()
-						lab:SetPoint("TOP", pin, "BOTTOM", 0, 1)
-						lab:Show()
+						M.PlaceLabel(placer, lab, pin)
 					end
 				end
 			end
@@ -1037,6 +1080,8 @@ function Flight.UpdateCanvas(f)
 				lab:SetPoint("CENTER", zh, "TOPLEFT", z.x * w * s, -z.y * h * s)
 				lab:SetAlpha(0.8)
 				lab:Show()
+				-- o nome dos voos vem primeiro: zona que bate em um deles não aparece
+				if not placer.AddText(lab) then lab:Hide() end
 			end
 		end
 	end
@@ -1054,6 +1099,7 @@ function Flight.UpdateTaxi(f)
 	HideFlightLabels()
 	local num = NumTaxiNodes and NumTaxiNodes() or 0
 	local n = 0
+	local placer = M.NewPlacer()
 	-- posição dos voos no mapa de voo x no mapa do continente: se baterem, os
 	-- nomes das zonas podem ir na mesma imagem
 	local mapID = GetTaxiMapID and GetTaxiMapID()
@@ -1075,9 +1121,7 @@ function Flight.UpdateTaxi(f)
 				local col = (kind == "CURRENT" and FLIGHT_COLOR.current) or (kind == "REACHABLE" and FLIGHT_COLOR.reachable) or FLIGHT_COLOR.none
 				local lab = NodeLabel(n, holder)
 				lab:SetText(col .. (FlightName(name) or name) .. "|r")
-				lab:ClearAllPoints()
-				lab:SetPoint("TOP", b, "BOTTOM", 0, 1)
-				lab:Show()
+				M.PlaceLabel(placer, lab, b)
 			end
 			local p = byName[name]
 			if p and TaxiNodePosition then
@@ -1101,6 +1145,7 @@ function Flight.UpdateTaxi(f)
 			lab:SetPoint("CENTER", art, "TOPLEFT", z.x * w, -z.y * h)
 			lab:SetAlpha(0.8)
 			lab:Show()
+			if not placer.AddText(lab) then lab:Hide() end
 		end
 	end
 	return n
@@ -1233,6 +1278,7 @@ local function CreateFollowButton()
 	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	b:SetShown(Mod.db.botaoEu)
 	Follow.button = b
+	Map:HookScript("OnShow", M.LayoutMapButtons)
 end
 
 ---------------------------------------------------------------------------
@@ -2520,7 +2566,11 @@ end
 local function SetupMinimapCoords()
 	local f = CreateFrame("Frame", nil, Minimap)
 	f:SetSize(80, 16)
-	f:SetPoint("TOP", Minimap, "BOTTOM", 0, -2)
+	-- o relógio do jogo fica nesse lugar quando está embaixo do minimapa
+	local clock = TimeManagerClockButton
+	local ct, mb = clock and clock:IsShown() and clock:GetTop(), Minimap:GetBottom()
+	local low = ct and mb and math.abs(ct - mb) < 25
+	f:SetPoint("TOP", low and clock or Minimap, "BOTTOM", 0, -2)
 	f:SetFrameLevel(Minimap:GetFrameLevel() + 5)
 	local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	t:SetPoint("CENTER")
@@ -2857,6 +2907,7 @@ local function GetButton(i)
 	b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	b.name:SetPoint("LEFT", 4, 0)
 	b.name:SetPoint("RIGHT", b.info, "LEFT", -6, 0)
+	M.OneLine(b.name)
 	b.name:SetJustifyH("LEFT")
 	b:SetScript("OnClick", function() Choose(i) end)
 	b:SetScript("OnEnter", function() selected = i; Highlight() end)
@@ -2912,7 +2963,7 @@ function Mod.ApplySearchPos()
 	else
 		-- canto de baixo à esquerda, acima das coordenadas do jogo e da barra de
 		-- baixo (em cima ficam as opções do mapa e os botões)
-		holder:SetPoint("BOTTOMLEFT", Map.ScrollContainer, "BOTTOMLEFT", 12, 50)
+		holder:SetPoint("BOTTOMLEFT", Map.ScrollContainer, "BOTTOMLEFT", 12, 56)
 	end
 	PlaceList()
 end
@@ -2994,7 +3045,7 @@ function Mod:OnOptionChanged(key)
 	elseif key == "arrastarZonas" then if Map and Map.ScrollContainer.CalculateScrollExtents then Map.ScrollContainer:CalculateScrollExtents() end
 	elseif key == "bussola" then if compass then compass:SetShown(self.db.bussola) end
 	elseif key == "esconderAreaAzul" then HideQuestBlobs()
-	elseif key == "botaoEu" then if Follow.button then Follow.button:SetShown(self.db.botaoEu) end
+	elseif key == "botaoEu" then if Follow.button then Follow.button:SetShown(self.db.botaoEu); M.LayoutMapButtons() end
 	else RefreshPOIs() end
 end
 
@@ -3075,8 +3126,14 @@ local function InitMap()
 			GameTooltip:Show()
 		end)
 		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		local function Upd() b:SetShown(Mod.db.botaoCompartilhar and true or false) end
+		-- sozinho o botão não serve para nada: só aparece em grupo
+		local function Upd()
+			b:SetShown(Mod.db.botaoCompartilhar and IsInGroup and IsInGroup() and true or false)
+			M.LayoutMapButtons()
+		end
 		Mod.UpdateShareButton = Upd
+		M:On("GROUP_ROSTER_UPDATE", Upd)
+		Map:HookScript("OnShow", Upd)
 		Upd()
 	end)
 	-- detalhes da missão: o jogo leva o mapa até a zona da missão e FECHA a página

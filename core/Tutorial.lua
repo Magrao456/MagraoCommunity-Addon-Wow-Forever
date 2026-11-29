@@ -140,6 +140,11 @@ local TUTORIALS = {
 		{ title = "Barra de XP", text = "O pedaço verde na barra de experiência é o XP das missões prontas para entregar." },
 		{ title = "Lista de XP", text = "Clique na barra (ou digite |cffffd100/xp|r) para ver cada missão, quanto XP ela dá e quanto falta para upar. Clique numa missão para marcar a entrega.", action = A.xp },
 	} },
+	tempo = { title = "Tutorial: Tempo", steps = {
+		{ title = "Cronômetro", text = "Digite |cffffd100/tempo|r para abrir a janelinha. Use Iniciar, Pausar e Zerar para marcar o tempo do que quiser. Arraste para mover.", action = { label = "Abrir a janelinha", func = function() if M.ToggleTime then M.ToggleTime(true) end end } },
+		{ title = "Tempo de up", text = "Na mesma janelinha: há quanto tempo você está neste nível, seu XP por hora, quanto falta para o próximo nível e o total jogado." },
+		{ title = "Ao passar de nível", text = "O addon diz quanto tempo você levou entre um nível e outro e o total de horas jogadas. |cffffd100/tempo niveis|r mostra todos os níveis já marcados." },
+	} },
 	guias = { title = "Tutorial: Guias", steps = {
 		{ title = "Guias de up", text = "Guias da Horda do 1 ao 38: Durotar, Mulgore, Tirisfal, Sertões e Sendas do Rio." },
 		{ title = "Escolher uma guia", text = "Clique em |cffffd100Escolher guia|r e escolha pela sua raça e nível. |cffffd100/magrao guia|r mostra ou esconde a janela da guia.", action = A.guides },
@@ -227,7 +232,7 @@ end
 
 local function CreateWindow()
 	win = CreateFrame("Frame", "MagraoTutorial", UIParent, "BasicFrameTemplateWithInset")
-	win:SetSize(470, 250)
+	win:SetSize(560, 250)
 	-- no alto da tela: o mapa e as janelas de que o passo fala continuam à vista
 	win:SetPoint("TOP", UIParent, "TOP", 0, -90)
 	win:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -260,7 +265,7 @@ local function CreateWindow()
 	win.head:SetJustifyH("LEFT")
 	win.body = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	win.body:SetPoint("TOPLEFT", win.head, "BOTTOMLEFT", 0, -10)
-	win.body:SetWidth(430)
+	win.body:SetWidth(520)
 	win.body:SetJustifyH("LEFT")
 	win.body:SetJustifyV("TOP")
 	if win.body.SetSpacing then win.body:SetSpacing(3) end

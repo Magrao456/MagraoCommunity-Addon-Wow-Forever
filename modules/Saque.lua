@@ -21,7 +21,7 @@ Mod.description = T("Saque rápido e uma tecla para saquear o corpo mais perto s
 local KEYS = { { "G", "G" }, { "F", "F" }, { "E", "E" }, { "V", "V" }, { "BUTTON4", T("Botão 4 do mouse") }, { "BUTTON5", T("Botão 5 do mouse") }, { "NONE", T("Nenhuma") } }
 
 Mod.options = {
-	{ type = "header", text = "Saque" },
+	{ type = "header", text = "Saque rápido" },
 	{ type = "check", key = "rapido", label = "Saque rápido: pega todos os itens na hora", tip = "Liga o saque automático do jogo e pega tudo assim que o corpo abre. Segure Shift para abrir a janela normal." },
 	{ type = "header", text = "Tecla de interação" },
 	{ type = "check", key = "interacao", label = "Saquear o corpo mais perto com uma tecla", tip = "O jogo escolhe sozinho o corpo, NPC ou objeto mais próximo à sua frente. Aperte a tecla e pronto, sem mirar nem clicar." },

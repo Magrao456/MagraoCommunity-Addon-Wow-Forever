@@ -7,7 +7,7 @@
 local _, M = ...
 local T = M.T
 
-local WIDTH, HEIGHT = 720, 520
+local WIDTH, HEIGHT = 720, 560
 local frame, scroll, reloadBar
 local pages, catButtons = {}, {}
 local current
@@ -75,6 +75,15 @@ function Build.header(page, opt)
 	line:SetPoint("BOTTOMLEFT", 0, 2)
 	line:SetPoint("BOTTOMRIGHT", 0, 2)
 	f.spaceBefore = 10
+	if opt.tutorial then
+		f.spaceBefore = 0
+		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		b:SetText(T("Tutorial"))
+		b:SetSize(100, 22)
+		b:SetPoint("BOTTOMRIGHT", 0, 6)
+		b:SetScript("OnClick", function() M.ShowTutorial(opt.tutorial) end)
+		Tooltip(b, { label = T("Tutorial: passo a passo desta aba"), tip = T("Explica, passo a passo, tudo que esta aba tem e como usar.") })
+	end
 	return f
 end
 
@@ -101,7 +110,12 @@ function Build.check(page, opt)
 	cb:SetPoint("LEFT")
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+	-- texto comprido quebra em duas linhas em vez de passar da borda
+	label:SetWidth(426 - (opt.indent or 0))
+	label:SetJustifyH("LEFT")
 	label:SetText(opt.label .. (opt.reload and " |cffff6060*|r" or ""))
+	-- clicar no texto também marca
+	if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -math.min(label:GetStringWidth() + 8, 426), 0, 0) end
 	cb:SetScript("OnClick", function(self)
 		PlaySound(self:GetChecked() and 856 or 857)
 		SetValue(opt, self:GetChecked() and true or false)
@@ -113,6 +127,7 @@ function Build.check(page, opt)
 		local enabled = not opt.requires or opt.requires()
 		cb:SetEnabled(enabled)
 		label:SetFontObject(enabled and "GameFontHighlight" or "GameFontDisable")
+		f:SetHeight(math.max(26, label:GetStringHeight() + 8))
 	end
 	return f
 end
@@ -285,6 +300,9 @@ function Build.itemlist(page, opt)
 				r.icon:SetPoint("LEFT")
 				r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 				r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+				r.text:SetPoint("RIGHT", -24, 0)
+				r.text:SetJustifyH("LEFT")
+				M.OneLine(r.text)
 				r.del = CreateFrame("Button", nil, r, "UIPanelCloseButton")
 				r.del:SetSize(20, 20)
 				r.del:SetPoint("RIGHT")
@@ -333,7 +351,8 @@ local function CreatePage(cat)
 	function page:RefreshAll()
 		for _, w in ipairs(self.widgets) do
 			if w.Refresh then w.Refresh() end
-			local show = not w.opt.visible or w.opt.visible()
+			-- opção que depende de outra desligada não aparece: menos coisa na tela
+			local show = (not w.opt.visible or w.opt.visible()) and (not w.opt.requires or w.opt.requires())
 			w:SetShown(show)
 		end
 	end
@@ -371,11 +390,9 @@ local function Select(index)
 	if M.ShowTutorialIfNew and cat.key then M.ShowTutorialIfNew(cat.key) end
 end
 
--- botão "Tutorial" no alto de cada aba
-local function TutorialButton(key)
-	if not (M.Tutorials and M.Tutorials[key]) then return nil end
-	return { type = "button", label = "Tutorial: passo a passo desta aba", func = function() M.ShowTutorial(key) end,
-		tip = "Explica, passo a passo, tudo que esta aba tem e como usar." }
+-- chave do tutorial da aba (botão "Tutorial" ao lado do título)
+local function TutorialKey(key)
+	return M.Tutorials and M.Tutorials[key] and key or nil
 end
 
 ---------------------------------------------------------------------------
@@ -386,13 +403,11 @@ local function BuildCategories()
 	local general = {
 		title = T("Geral"), key = "geral",
 		options = {
-			{ type = "header", text = M.NAME },
+			{ type = "header", text = M.NAME, tutorial = TutorialKey("geral") },
 			{ type = "text", font = "GameFontHighlight", text = "Tudo em um só addon: mapa, vendas, destruir itens, bolsas, treino, missões e guias da Horda. Escolha uma categoria à esquerda." },
 			{ type = "header", text = "Tutoriais" },
 			{ type = "button", label = "Ver o tutorial do addon (tudo que ele tem)", func = function() if M.ShowTutorial then M.ShowTutorial("inicio") end end,
 				tip = "Passo a passo de tudo que o addon faz. Também: /magrao tutorial." },
-			{ type = "button", label = "Tutorial: passo a passo desta aba", func = function() if M.ShowTutorial then M.ShowTutorial("geral") end end,
-				tip = "Explica, passo a passo, tudo que esta aba tem e como usar." },
 			{ type = "check", label = "Abrir os tutoriais sozinhos na primeira vez",
 				tip = "Ligado: o tutorial do addon abre na primeira vez que você entra no jogo, e o de cada aba na primeira vez que você abre a aba.",
 				get = function() return not M.TutorialAuto or M.TutorialAuto() end,
@@ -400,7 +415,7 @@ local function BuildCategories()
 			{ type = "button", label = "Mostrar todos os tutoriais de novo", func = function() if M.ResetTutorials then M.ResetTutorials() end end,
 				tip = "Cada tutorial volta a abrir sozinho na primeira vez de cada aba." },
 			{ type = "header", text = "Idioma e botão" },
-			{ type = "cycle", label = "Idioma / Language / Idioma", reload = true, keepValues = true, values = M.LANGS,
+			{ type = "cycle", label = "Idioma / Language", reload = true, keepValues = true, values = M.LANGS,
 				tip = "Idioma de todo o addon, das configurações e das guias.",
 				get = function() return M.db.idioma or "pt" end,
 				set = function(v) M.db.idioma = v end },
@@ -420,10 +435,12 @@ local function BuildCategories()
 	cats[1] = general
 	for _, mod in ipairs(M.modules) do
 		if mod.options then
-			local opts = { { type = "header", text = T(mod.title) } }
+			local opts = { { type = "header", text = T(mod.title), tutorial = TutorialKey(mod.key) } }
 			if mod.description then opts[#opts + 1] = { type = "text", font = "GameFontHighlight", text = T(mod.description) } end
-			opts[#opts + 1] = TutorialButton(mod.key)
-			opts[#opts + 1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled" }
+			-- ligar e desligar fica em Geral > Módulos; aqui só aparece se estiver desligado
+			local wasOff = mod.db.enabled == false
+			opts[#opts + 1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled",
+				visible = function() return wasOff or mod.db.enabled == false end }
 			for _, o in ipairs(mod.options) do opts[#opts + 1] = o end
 			cats[#cats + 1] = { title = T(mod.title), key = mod.key, mod = mod, options = opts }
 		end
@@ -494,7 +511,6 @@ local function ShowResults(query)
 				if hay:find(q, 1, true) then
 					local label = T(opt.label) or T(opt.text) or ""
 					label = label:gsub("\n.*", "")
-					if #label > 70 then label = label:sub(1, 67) .. "..." end
 					found[#found + 1] = { i = i, opt = opt, cat = cat.title, label = label }
 					any = true
 				end
@@ -515,10 +531,12 @@ local function ShowResults(query)
 			b.cat:SetPoint("LEFT", 6, 0)
 			b.cat:SetWidth(120)
 			b.cat:SetJustifyH("LEFT")
+			M.OneLine(b.cat)
 			b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 			b.text:SetPoint("LEFT", b.cat, "RIGHT", 6, 0)
 			b.text:SetPoint("RIGHT", -6, 0)
 			b.text:SetJustifyH("LEFT")
+			M.OneLine(b.text)
 			b:SetScript("OnClick", function(self)
 				PlaySound(856)
 				rp:Hide()
@@ -556,6 +574,7 @@ local function CreateConfig()
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	M.Solid(frame)
 	tinsert(UISpecialFrames, "MagraoConfigFrame")
 	local title = frame.TitleText or frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	if not frame.TitleText then title:SetPoint("TOP", 0, -5) end
@@ -590,6 +609,9 @@ local function CreateConfig()
 		b:SetText(cat.title)
 		b:GetFontString():ClearAllPoints()
 		b:GetFontString():SetPoint("LEFT", 10, 0)
+		b:GetFontString():SetWidth(142)
+		b:GetFontString():SetJustifyH("LEFT")
+		M.OneLine(b:GetFontString())
 		b:SetScript("OnClick", function()
 			PlaySound(856)
 			if resultsPage then resultsPage:Hide() end
@@ -611,6 +633,9 @@ local function CreateConfig()
 	reloadBar:SetHeight(24)
 	local rt = reloadBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	rt:SetPoint("LEFT")
+	rt:SetPoint("RIGHT", -150, 0)
+	rt:SetJustifyH("LEFT")
+	M.OneLine(rt)
 	rt:SetText(T("|cffff6060*|r Algumas mudanças só valem depois de recarregar a interface."))
 	local rb = CreateFrame("Button", nil, reloadBar, "UIPanelButtonTemplate")
 	rb:SetSize(140, 22)
