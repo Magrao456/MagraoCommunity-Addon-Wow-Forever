@@ -453,16 +453,35 @@ local function DJ()
 	local ns = _G.ForeverDungeonJournal_NS
 	if type(ns) == "table" and type(ns.DUNGEON_MAPS) == "table" then return ns end
 end
+-- alas da masmorra atual ("Nome: Ala"), em ordem; vazio se ela não tem alas
+function Mod.Wings()
+	local ns, out = DJ(), {}
+	local _, instID = CurrentInstance()
+	local en = instID and INSTANCE_EN[instID]
+	if not (ns and en) then return out end
+	for key in pairs(ns.DUNGEON_MAPS) do
+		if type(key) == "string" and key:sub(1, #en + 2) == en .. ": " then out[#out + 1] = key end
+	end
+	table.sort(out)
+	return out
+end
 -- a masmorra atual no DungeonJournal: o que ele mesmo diz, ou pelo nome em inglês
 local function DJDungeon()
 	local ns = DJ()
 	if not ns then return nil end
 	if ns.CurrentDungeon then
 		local ok, name = pcall(ns.CurrentDungeon)
-		if ok and type(name) == "string" and ns.DUNGEON_MAPS[name] then return name end
+		if ok and type(name) == "string" and ns.DUNGEON_MAPS[name] then Mod.wingKnown = true; return name end
 	end
+	Mod.wingKnown = nil
 	local iname, instID = CurrentInstance()
 	if not instID then return nil end
+	-- masmorra separada por alas: o jogo não diz a ala, você escolhe no botão do mapa
+	local wings = Mod.Wings()
+	if #wings > 0 then
+		for _, w in ipairs(wings) do if w == Mod.wing then return w end end
+		return wings[1]
+	end
 	for _, n in ipairs(NameCandidates(iname, instID)) do
 		if ns.DUNGEON_MAPS[n] then return n end
 		for key in pairs(ns.DUNGEON_MAPS) do
@@ -483,7 +502,14 @@ local view
 local function DJData()
 	local ns, name = DJ(), DJDungeon()
 	local data = ns and name and ns.DUNGEON_MAPS[name]
-	if type(data) == "table" and type(data.floors) == "table" and #data.floors > 0 then return data, name end
+	if not (type(data) == "table" and type(data.floors) == "table") then return nil end
+	-- modo RPG do DungeonJournal: o mapa ainda não foi descoberto (escolha de quem joga)
+	if type(ns.IsDungeonMapLocked) == "function" then
+		local ok, locked = pcall(ns.IsDungeonMapLocked, name)
+		if ok and locked then return nil end
+	end
+	-- só vale se algum andar usa imagem do próprio jogo
+	for _, fl in ipairs(data.floors) do if fl.uiMapID or fl.tiles then return data, name end end
 end
 Mod.DJData = DJData
 
@@ -500,9 +526,19 @@ local function CreateView()
 	view:SetAllPoints(Map.ScrollContainer)
 	view:SetFrameLevel(Map.ScrollContainer:GetFrameLevel() + 930)
 	view:EnableMouse(true) -- o clique fica aqui (não marca nem troca o mapa por baixo)
-	local bg = view:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0, 0, 0, 1)
+	view.bg = view:CreateTexture(nil, "BACKGROUND")
+	view.bg:SetAllPoints()
+	view.bg:SetColorTexture(0, 0, 0, 1)
+	view.wing = CreateFrame("Button", nil, view, "UIPanelButtonTemplate")
+	view.wing:SetSize(230, 22)
+	view.wing:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 168, 12)
+	view.wing:SetScript("OnClick", function()
+		local wings = Mod.Wings()
+		local cur = DJDungeon()
+		for i, w in ipairs(wings) do if w == cur then Mod.wing = wings[i % #wings + 1]; break end end
+		Mod.floor = 1
+		Mod.UpdateView(true)
+	end)
 	view.art = CreateFrame("Frame", nil, view)
 	view.tiles = {}
 	for i = 1, 12 do
@@ -585,6 +621,13 @@ function Mod.UpdateView(force)
 		end
 	end
 	Mod.floor = math.max(1, math.min(Mod.floor or 1, #floors))
+	local function Usable(i) local fl = floors[i]; return fl and (fl.uiMapID or fl.tiles) end
+	if not Usable(Mod.floor) then
+		for i = 1, #floors do if Usable(i) then Mod.floor = i; break end end
+	end
+	local wings = Mod.Wings()
+	view.wing:SetShown(#wings > 1 and not Mod.wingKnown)
+	if #wings > 1 then view.wing:SetText((T("Ala: %s")):format(name:match(": (.+)$") or name)) end
 	-- tamanho: 1002 x 668 (como o mapa antigo do jogo), centrado
 	local W, H = Map.ScrollContainer:GetWidth() or 1002, Map.ScrollContainer:GetHeight() or 668
 	local scale = math.min(W / 1002, H / 668)
@@ -614,13 +657,18 @@ function Mod.UpdateView(force)
 			t:Show()
 		end
 		view.missing:SetShown(missing)
+		-- sem a imagem, não cobre o mapa de preto nem segura o clique
+		view.isMissing = missing
+		view.bg:SetShown(not missing)
+		view.art:SetShown(not missing)
+		view:EnableMouse(not missing)
 		-- a área visível do mapa antigo é 1002 x 668 de 1024 x 768: corta o excesso
 		if view.art.SetClipsChildren then view.art:SetClipsChildren(true) end
 		for i, _ in ipairs(floors) do
 			local b = FloorButton(i)
 			b:SetText((T("Andar %d")):format(i))
 			if i == Mod.floor then b:LockHighlight() else b:UnlockHighlight() end
-			b:SetShown(#floors > 1)
+			b:SetShown(#floors > 1 and Usable(i) and true or false)
 		end
 		for i = #floors + 1, #view.floorButtons do view.floorButtons[i]:Hide() end
 	end

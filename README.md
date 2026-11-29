@@ -101,8 +101,6 @@ Abra uma [issue](https://github.com/Magrao456/MagraoCommunity-Addon-Wow-Forever/
 
 © Magrão Community. Distribuído sob a **[GNU GPL v3.0](LICENSE)**: você pode usar, estudar, modificar e redistribuir, desde que mantenha os créditos e a mesma licença.
 
-Dados de terceiros usados no addon, com agradecimento:
-- **[Questie](https://github.com/Questie/Questie) / [QuestieDB](https://github.com/Questie/QuestieDB)** (GPL-3.0): base de dados de missões, NPCs, objetos, itens e experiência.
-- **MapUtils**, de D4KiR (GPL-3.0): máscaras de água do terreno do minimapa.
+Addon, guias, dados e textos feitos e adaptados pela Magrão Community para o WoW Forever.
 
 World of Warcraft é marca registrada da Blizzard Entertainment. Este projeto não tem ligação com a Blizzard.

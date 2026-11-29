@@ -2567,7 +2567,7 @@ MagraoRegisterGuide("en", [[
 #version 11
 #group Magrão Community Guide (H)
 #subgroup Speedrun Guide 1-22
-#next 22-24 Hillsbrad
+#next 22-24 Hillsbrad;P:horde/05-stonetalon-mountains
 
 
 step

@@ -185,6 +185,8 @@ local function SkillRank(id)
 	return 0
 end
 
+M.SkillRank = SkillRank
+
 local function RepValue(id)
 	if not GetFactionInfoByID then return nil end
 	local ok, name, _, _, _, _, value = pcall(GetFactionInfoByID, id)
@@ -276,12 +278,12 @@ function M.QuestGoalPoint(qid)
 	return first
 end
 
-function M.QuestTurnInPoint(qid)
+local function NpcPoint(qid, field)
 	local q = M.QuestDB and M.QuestDB[qid]
 	if not q then return nil end
 	local here = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	local first
-	for _, ref in ipairs(SplitRefs(q[5])) do
+	for _, ref in ipairs(SplitRefs(q[field])) do
 		local sp = Spawns(ref[1], ref[2])
 		for map, pts in pairs(sp or {}) do
 			if type(map) == "number" and pts[1] then
@@ -293,6 +295,9 @@ function M.QuestTurnInPoint(qid)
 	end
 	return first
 end
+function M.QuestTurnInPoint(qid) return NpcPoint(qid, 5) end
+-- quem dá a missão
+function M.QuestStartPoint(qid) return NpcPoint(qid, 4) end
 
 ---------------------------------------------------------------------------
 -- Ícones
@@ -546,22 +551,30 @@ Mod.Position = Position
 local wanted = {} -- [npcID] = { {title, text}, ... } (só objetivos que faltam)
 
 local function BuildWanted()
-	wipe(wanted)
 	if not M.QuestDB then return end
-	for qid, st in pairs(QuestLog()) do
+	local new, ok = {}, true
+	local okLog, log = pcall(QuestLog)
+	if not okLog then return end -- dado escondido agora: fica com a lista anterior
+	for qid, st in pairs(log) do
 		if not st.complete then
-			local title = Title(qid)
-			for _, m in ipairs(MissingGoals(qid)) do
-				for _, ref in ipairs(m.goal.refs) do
-					if ref[1] == "n" then
-						wanted[ref[2]] = wanted[ref[2]] or {}
-						table.insert(wanted[ref[2]], { title, m.obj and m.obj.text })
+			local done = pcall(function()
+				local title = Title(qid)
+				for _, m in ipairs(MissingGoals(qid)) do
+					for _, ref in ipairs(m.goal.refs) do
+						if ref[1] == "n" then
+							new[ref[2]] = new[ref[2]] or {}
+							table.insert(new[ref[2]], { title, m.obj and m.obj.text })
+						end
 					end
 				end
-			end
+			end)
+			ok = ok and done
 		end
 	end
+	if ok then wipe(wanted) end
+	for id, list in pairs(new) do wanted[id] = list end
 end
+Mod.BuildWanted = BuildWanted
 Mod.wanted = wanted
 
 -- o Forever esconde alguns dados ("valores secretos"): o addon não pode lê-los
@@ -580,36 +593,106 @@ local function NpcID(unit)
 end
 Mod.NpcID = NpcID
 
+-- o próprio jogo diz se o monstro é de uma missão sua (para quando ele esconde
+-- o número do monstro ou a missão não está no banco); só se ainda falta algo
+local function GameSaysQuest(unit)
+	if C_TooltipInfo and C_TooltipInfo.GetUnit and Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.QuestObjective then
+		local ok, res = pcall(function()
+			local data = C_TooltipInfo.GetUnit(unit)
+			local found
+			for _, line in ipairs(data and data.lines or {}) do
+				if not Secret(line.type) and line.type == Enum.TooltipDataLineType.QuestObjective then
+					found = true
+					if not Secret(line.completed) and not line.completed then
+						local t = line.leftText
+						local n, total
+						if type(t) == "string" and not Secret(t) then n, total = t:match("(%d+)%s*/%s*(%d+)") end
+						if not (n and tonumber(n) >= tonumber(total)) then return true end
+					end
+				end
+			end
+			if found then return false end
+		end)
+		if ok and res ~= nil then return res end
+	end
+	if C_QuestLog.UnitIsRelatedToActiveQuest then
+		local ok, v = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
+		if ok and not Secret(v) then return v and true or false end
+	end
+	return false
+end
+
+local function IsQuestMob(unit)
+	local id = NpcID(unit)
+	if id and wanted[id] then return true, id end
+	local okP, player = pcall(UnitIsPlayer, unit)
+	if okP and not Secret(player) and player then return false, id end
+	return GameSaysQuest(unit), id
+end
+Mod.IsQuestMob = IsQuestMob
+
+local plateUnits = {} -- [unidade] = true (placas na tela, pelos eventos)
+
 local function PlateMark(plate, unit)
 	if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
-	local id = Mod.db.placas and NpcID(unit)
-	local need = id and wanted[id] and not SafeDead(unit)
-	if not need then
+	if not (Mod.db.placas and IsQuestMob(unit)) or SafeDead(unit) then
 		if plate.magraoQuest then plate.magraoQuest:Hide() end
 		return
 	end
 	local f = plate.magraoQuest
 	if not f then
 		f = CreateFrame("Frame", nil, plate)
-		f:SetSize(14, 14)
+		f:SetSize(18, 18)
 		f.icon = f:CreateTexture(nil, "OVERLAY")
 		f.icon:SetAllPoints()
 		f.icon:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
 		plate.magraoQuest = f
 	end
-	f:SetFrameLevel(((plate.UnitFrame or plate):GetFrameLevel() or 0) + 10)
-	f:ClearAllPoints()
-	local uf = plate.UnitFrame
-	local anchor = (uf and (uf.name or uf.healthBar)) or uf or plate
-	f:SetPoint("BOTTOM", anchor, "TOP", 0, 2)
+	if not f.placed then
+		f.placed = true
+		pcall(f.SetFrameStrata, f, "HIGH")
+		pcall(f.SetFrameLevel, f, 100)
+		f:ClearAllPoints()
+		-- preso na placa (e não no nome): o jogo protege as partes de dentro dela
+		f:SetPoint("BOTTOM", plate, "TOP", 0, -4)
+	end
 	f:Show()
 end
 
 local function RefreshPlates()
-	if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
-	for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-		if unit then PlateMark(plate, unit) end
+	if not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
+	if C_NamePlate.GetNamePlates then
+		for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+			local unit = plate.namePlateUnitToken or plate.unitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+			if type(unit) == "string" and not Secret(unit) then plateUnits[unit] = true end
+		end
+	end
+	for unit in pairs(plateUnits) do
+		local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+		if ok and plate then pcall(PlateMark, plate, unit) else plateUnits[unit] = nil end
+	end
+end
+Mod.RefreshPlates = RefreshPlates
+
+-- /magrao icones: mostra no chat por que o ícone aparece (ou não)
+function M.QuestIconReport()
+	local ids, plates, marks, hidden = 0, 0, 0, 0
+	BuildWanted()
+	RefreshPlates()
+	for _ in pairs(wanted) do ids = ids + 1 end
+	for unit in pairs(plateUnits) do
+		plates = plates + 1
+		local q, id = IsQuestMob(unit)
+		if q then marks = marks + 1 end
+		if not id then hidden = hidden + 1 end
+	end
+	local on = GetCVar and GetCVar("nameplateShowEnemies")
+	M.Print("ícones: opção %s, placas inimigas %s, monstros de missão na lista: %d", Mod.active and Mod.db.placas and "ON" or "OFF", on == "1" and "ON" or "OFF", ids)
+	M.Print("placas na tela: %d, com ícone: %d, sem número do monstro: %d", plates, marks, hidden)
+	local okE, exists = pcall(UnitExists, "target")
+	if okE and not Secret(exists) and exists then
+		local q, id = IsQuestMob("target")
+		M.Print("alvo: número %s, é de missão: %s", tostring(id or "?"), q and T("sim") or T("não"))
 	end
 end
 
@@ -630,7 +713,7 @@ local pending = false
 local function Soon()
 	if pending then return end
 	pending = true
-	C_Timer.After(0.3, function() pending = false; Refresh(); BuildWanted(); RefreshPlates() end)
+	C_Timer.After(0.3, function() pending = false; BuildWanted(); RefreshPlates(); Refresh() end)
 end
 
 local initialized = false
@@ -646,7 +729,7 @@ local function Init()
 	return true
 end
 
-function Mod:OnOptionChanged() Refresh(); BuildWanted(); RefreshPlates() end
+function Mod:OnOptionChanged() BuildWanted(); RefreshPlates(); Refresh() end
 
 function Mod:OnLoad()
 	if not Init() then
@@ -655,12 +738,27 @@ function Mod:OnLoad()
 	M:On("QUEST_LOG_UPDATE", Soon)
 	M:On("QUEST_TURNED_IN", Soon)
 	M:On("PLAYER_LEVEL_UP", Soon)
+	M:On("QUEST_ACCEPTED", Soon)
+	M:On("QUEST_REMOVED", Soon)
+	M:On("QUEST_WATCH_UPDATE", Soon)
+	M:On("UNIT_QUEST_LOG_CHANGED", Soon)
+	M:On("PLAYER_REGEN_ENABLED", Soon)
+	-- o jogo às vezes só libera os dados do monstro depois que a placa aparece
+	local acc = 0
+	CreateFrame("Frame"):SetScript("OnUpdate", function(_, e)
+		acc = acc + (e or 0)
+		if acc < 1 then return end
+		acc = 0
+		if Mod.db.placas and next(plateUnits) then RefreshPlates() end
+	end)
 	M:On("NAME_PLATE_UNIT_ADDED", function(_, unit)
 		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
-		if plate then PlateMark(plate, unit) end
+		if type(unit) == "string" and not Secret(unit) then plateUnits[unit] = true end
+		if plate then pcall(PlateMark, plate, unit) end
 	end)
 	M:On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
 		local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+		if type(unit) == "string" and not Secret(unit) then plateUnits[unit] = nil end
 		if plate and plate.magraoQuest then plate.magraoQuest:Hide() end
 	end)
 	M:On("UNIT_HEALTH", function(_, unit)
@@ -679,4 +777,10 @@ end
 function Mod:OnLogin()
 	Init()
 	Soon()
+	-- sem as placas de nome não há onde pôr o ícone
+	C_Timer.After(6, function()
+		if Mod.active and Mod.db.placas and GetCVar and GetCVar("nameplateShowEnemies") == "0" then
+			M.Print("para ver o ícone nos monstros da missão, ligue as placas de nome (tecla |cffffd100V|r).")
+		end
+	end)
 end

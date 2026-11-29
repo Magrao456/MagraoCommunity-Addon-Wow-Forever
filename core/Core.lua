@@ -416,6 +416,8 @@ SlashCmdList.MAGRAO = function(msg)
 		if M.ToggleBags then M.ToggleBags() end
 	elseif cmd == "mapa" then
 		if M.MapSearchCommand then M.MapSearchCommand(rest) end
+	elseif cmd == "icones" then
+		if M.QuestIconReport then M.QuestIconReport() end
 	elseif cmd == "grupo" or cmd == "lfg" then
 		if M.byKey.grupo and M.byKey.grupo.Toggle then M.byKey.grupo.Toggle() end
 	elseif cmd == "tutorial" or cmd == "ajuda" or cmd == "help" then

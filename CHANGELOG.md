@@ -3,6 +3,34 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.1
+
+### Missões
+- **Ícone em cima dos monstros da missão**: mais confiável; usa também o que o próprio jogo informa, vale para missões novas e atualiza assim que você pega a missão.
+- Aviso quando as placas de nome (tecla V) estão desligadas, e `/magrao icones` para conferir.
+
+### Guias
+- **Guias novas da Horda do 22 ao 60**, só do WoW Forever, com Sendas do Rio, Shen'dralas e Monte Hyjal, e **Ilha de Zefras 1-15** (Skyborne). Feitas e adaptadas pela Magrão Community.
+- **Próxima guia automática**: ao terminar uma guia, a próxima começa sozinha, certa para a sua raça, classe e nível (dá para desligar).
+- **Guia recomendada no topo da lista**, seguida da próxima; as concluídas ficam marcadas.
+- **Sem nível para aprender uma magia ou aceitar uma missão**: a guia volta para a parte de upar, com a seta no lugar de caça e quanto falta de XP, e retorna sozinha quando você alcança o nível.
+- Avisa quando **falta dinheiro** para a magia do passo.
+- **Passos de treino por nível** estavam invertidos (apareciam para quem não tinha o nível e sumiam para quem tinha). Corrigido.
+- **Janela da guia**: não fica mais com os textos por cima dos botões quando o passo muda em combate.
+- **Voltar / Shift + clique**: o passo aberto assim agora avança sozinho quando você termina.
+- A guia 17-22 agora continua na 22-23.
+- **Destinos das guias corrigidos**: muitos passos (todos os de Mulgore) ficavam sem destino, com a mensagem "o passo não tem destino no mapa". Agora a seta, a linha e o marcador vão para o lugar certo.
+- **Passos sem lugar anotado** usam o banco de missões: quem dá, onde entregar ou onde fica o objetivo.
+- **Rotas de caça** começam pelo ponto mais perto de você, e a seta não fica mais presa no marcador da área.
+- **Passos que dependem de outro** não são mais pulados sem querer.
+- "Entre em/saia de" uma zona funciona com o jogo em português ou espanhol.
+- A seta de um passo marcado some quando você termina o passo.
+
+### Correções
+- **Mapa da masmorra**: não cobre mais a tela de preto quando o jogo não tem a imagem.
+- **Masmorras com alas** (Scarlet Monastery, Dire Maul, Stratholme): botão para escolher a ala no mapa.
+- O mapa respeita o modo RPG do DungeonJournal.
+
 ## v1.3.0
 
 ### Tutoriais
@@ -80,7 +108,7 @@ Comunidade: https://discord.gg/BwWEpDnJC7
 - Marcadores de cor das guias passaram a usar o formato interno do addon (`|cMC_`), sem identificadores de outros projetos.
 
 ### Geral
-- **Créditos e licenças de terceiros removidos**: agora apenas a Magrão Community aparece nos arquivos, nas traduções e na janela de configurações.
+- **Créditos centralizados na Magrão Community**: agora apenas a Magrão Community aparece nos arquivos, nas traduções e na janela de configurações.
 - Removida a seção "Addons substituídos" (e suas traduções), que listava projetos externos.
 - Cabeçalhos e textos com acentuação corrompida corrigidos.
 

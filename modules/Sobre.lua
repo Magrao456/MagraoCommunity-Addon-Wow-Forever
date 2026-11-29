@@ -45,6 +45,14 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.1" },
+	{ "t", "· Guias novas da Horda do 22 ao 60 e Ilha de Zefras (Skyborne), só do WoW Forever." },
+	{ "t", "· Guias: a próxima começa sozinha quando você termina, e a recomendada fica no topo da lista." },
+	{ "t", "· Guias: sem nível para aprender ou aceitar algo, a guia volta para a parte de upar e retorna sozinha." },
+	{ "t", "· Ícone nos monstros da missão: voltou a aparecer de forma confiável, também em missões novas." },
+	{ "t", "· Guias: destinos corrigidos em todas as guias (Mulgore inteira estava sem) e passos que não se perdem mais." },
+	{ "t", "· Mapa da masmorra: sem tela preta e com botão para escolher a ala." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.0" },
 	{ "t", "· Tutoriais passo a passo: o do addon abre depois das boas-vindas e cada aba das configurações tem o seu." },
 	{ "t", "· Masmorras: cronômetro, chefes com X quando derrotados, mapa da masmorra lá dentro e \"você está perto de...\"." },
@@ -67,7 +75,7 @@ local NOVIDADES = {
 	{ "t", "· Clique nos ícones do mapa (loja, banco, mestre de voo) marca a seta até lá." },
 	{ "t", "· Correção: a bolsa de herbalismo, mineração ou reagentes abre a janela unificada." },
 	{ "t", "· Bolsas de profissão e reagentes agora aparecem com as outras; só os baús do banco abrem a janela do banco." },
-	{ "t", "· Créditos e licenças de terceiros removidos: tudo é da Magrão Community." },
+	{ "t", "· Créditos centralizados: apenas a Magrão Community aparece nos arquivos, nas traduções e na janela de configurações." },
 	{ "t", "· Guias e textos atualizados, sem menções a outros projetos." },
 	{ "t", " " },
 	{ "h", "Versão 1.2.0" },

@@ -2567,7 +2567,7 @@ MagraoRegisterGuide("pt", [[
 #version 11
 #group Guia da Magrão Community (H)
 #subgroup Guia de Progressão Rápida 1-22
-#next 22-24 Eira dos montes
+#next 22-24 Eira dos montes;P:horde/05-stonetalon-mountains
 
 
 step

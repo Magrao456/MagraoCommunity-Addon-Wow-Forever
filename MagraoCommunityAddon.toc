@@ -62,14 +62,17 @@ guias\pt\Horda-01-12_Durotar.lua
 guias\pt\Horda-01-14_Tirisfal.lua
 guias\pt\Horda-01-12_Mulgore.lua
 guias\pt\Horda-12-22_Sertoes.lua
+guias\pt\Horda-22-60.lua
 guias\pt\Horda-20-38_SendasDoRio.lua
 guias\en\Horda-01-12_Durotar.lua
 guias\en\Horda-01-14_Tirisfal.lua
 guias\en\Horda-01-12_Mulgore.lua
 guias\en\Horda-12-22_Sertoes.lua
+guias\en\Horda-22-60.lua
 guias\en\Horda-20-38_SendasDoRio.lua
 guias\es\Horda-01-12_Durotar.lua
 guias\es\Horda-01-14_Tirisfal.lua
 guias\es\Horda-01-12_Mulgore.lua
 guias\es\Horda-12-22_Sertoes.lua
+guias\es\Horda-22-60.lua
 guias\es\Horda-20-38_SendasDoRio.lua

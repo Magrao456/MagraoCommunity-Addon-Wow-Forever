@@ -3,7 +3,7 @@
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
 -- Todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Magrão Community Addon - Guias de upar (Horda 1-38)
+-- Magrão Community Addon - Guias de upar (Horda 1-60)
 local _, M = ...
 local T = M.T
 
@@ -11,9 +11,9 @@ local Mod = M:NewModule("guias", T("Guias"), {
 	enabled = true,
 	pinoMapa = true,
 	autoMissao = true, hardcore = false, casaLeiloes = false,
-	escala = 1, travar = false, mostrarAoEntrar = true,
+	escala = 1, travar = false, mostrarAoEntrar = true, autoProxima = true,
 }, { ativa = nil, progresso = {} })
-Mod.description = T("Guias de upar da Horda do nível 1 ao 38. Escolha uma guia e siga os passos.")
+Mod.description = T("Guias de upar da Horda do nível 1 ao 60. Escolha uma guia e siga os passos.")
 
 Mod.options = {
 	{ type = "button", label = "Escolher guia", func = function() M.ShowGuideList() end },
@@ -24,6 +24,7 @@ Mod.options = {
 	{ type = "text", text = "Aceitar/entregar missões e voar sozinho ficam no módulo Missões." },
 	{ type = "check", key = "hardcore", label = "Modo hardcore (rota mais segura)", tip = "Usa os passos marcados como hardcore em vez dos normais." },
 	{ type = "check", key = "casaLeiloes", label = "Incluir passos de compra na casa de leilões" },
+	{ type = "check", key = "autoProxima", label = "Ao terminar uma guia, começar a próxima sozinho", tip = "Segue a rota certa para a sua raça, classe e nível; pula guias que o seu nível já passou." },
 	{ type = "header", text = "Janela" },
 	{ type = "slider", key = "escala", label = "Escala da janela", min = 0.6, max = 1.5, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "check", key = "travar", label = "Travar posição da janela" },
@@ -43,6 +44,7 @@ local function Token(t)
 	if t == (CLASS or ""):lower() then return true end
 	local race = (RACE or ""):lower()
 	if t == race or (t == "undead" and race == "scourge") or (t == "scourge" and race == "undead") then return true end
+	if t == "skyborne" and race:find("skyborne", 1, true) then return true end
 	if t == (FACTION or ""):lower() then return true end
 	return false
 end
@@ -73,6 +75,23 @@ function MagraoRegisterGuide(lang, text)
 	if type(text) == "string" then pending[#pending + 1] = { lang, text } end
 end
 
+-- {zone:1413=The Barrens}, {area:380=...}, {spell:...}: nome no idioma do jogo
+local function Resolve(s)
+	return (s:gsub("{(%a+):(%d+)=([^}]*)}", function(kind, id, name)
+		id = tonumber(id)
+		local v
+		if kind == "zone" then
+			local info = C_Map.GetMapInfo(id)
+			v = info and info.name
+		elseif kind == "area" then v = C_Map.GetAreaInfo(id)
+		elseif kind == "spell" then
+			local ok, n = pcall(M.SpellInfo, id)
+			v = ok and n
+		end
+		return v and v ~= "" and v or name
+	end))
+end
+
 local function RegisterGuide(text)
 	local g = { text = text, next = {}, order = #registry + 1 }
 	for raw in text:gmatch("[^\r\n]+") do
@@ -80,6 +99,10 @@ local function RegisterGuide(text)
 		if line:match("^step") then break end
 		local tag, val = line:match("^#(%w+)%s*(.*)$")
 		if tag == "name" then g.name = val
+		elseif tag == "key" then g.key = val
+		elseif tag == "levels" then
+			local a, b = val:match("(%d+)%-(%d+)")
+			g.lo, g.hi = tonumber(a), tonumber(b)
 		elseif tag == "group" then g.group = val
 		elseif tag == "subgroup" then g.subgroup = val
 		elseif tag == "defaultfor" then g.defaultfor = val
@@ -87,9 +110,18 @@ local function RegisterGuide(text)
 		elseif line:match("^<<") then g.filter = line:match("^<<%s*(.-)$")
 		end
 	end
-	if not g.name or byName[g.name] then return end
+	if not g.name then return end
+	g.name = Resolve(g.name)
+	if byName[g.name] then return end
 	if g.filter and not Pass(g.filter) then return end
-	g.section = (g.group and (g.group:find("Sendas do Rio") or g.group:find("Riverglades") or g.group:find("Clarofluvial"))) and M.T(T("Sendas do Rio · 20-38")) or M.T("Guias · 1-22")
+	if not g.lo then
+		local a, b = g.name:gsub("^%d%d (%d)", "%1"):match("(%d+)%D+(%d+)")
+		g.lo, g.hi = tonumber(a) or 1, tonumber(b) or 60
+	end
+	if g.key then byName[g.key] = g end
+	g.alt = g.group and (g.group:find("Sendas do Rio") or g.group:find("Riverglades") or g.group:find("Clarofluvial")) and true or false
+	g.rank = g.alt and 3 or (g.key and g.lo >= 20) and 2 or 1
+	g.section = g.rank == 2 and T("Guias · 22-60") or (g.group and (g.group:find("Sendas do Rio") or g.group:find("Riverglades") or g.group:find("Clarofluvial"))) and M.T(T("Sendas do Rio · 20-38")) or M.T("Guias · 1-22")
 	registry[#registry + 1] = g
 	byName[g.name] = g
 end
@@ -150,7 +182,7 @@ local function MapRect(mapID)
 	if ok and ok2 and tl and br then
 		r = { left = tl.y, top = tl.x, right = br.y, bottom = br.x, cont = cont }
 	end
-	rectCache[mapID] = r
+	if r then rectCache[mapID] = r end -- mapa ainda não carregado: tenta de novo depois
 	return r
 end
 
@@ -166,8 +198,17 @@ local function WorldToMap(wx, wy, mapID)
 	end
 end
 
+-- as guias citam as zonas em inglês; o jogo pode estar em outro idioma
+local ZONES = {
+	["durotar"] = 1411, ["mulgore"] = 1412, ["the barrens"] = 1413, ["tirisfal glades"] = 1420,
+	["silverpine forest"] = 1421, ["hillsbrad foothills"] = 1424, ["ashenvale"] = 1440,
+	["thousand needles"] = 1441, ["stonetalon mountains"] = 1442, ["moonglade"] = 1450,
+	["stranglethorn vale"] = 1434, ["orgrimmar"] = 1454, ["thunder bluff"] = 1456, ["undercity"] = 1458,
+}
 local nameToMap
 local function MapByName(name)
+	local known = ZONES[M.Norm(name)]
+	if known then return known end
 	if not nameToMap then
 		nameToMap = {}
 		for id = 1, 4000 do
@@ -178,15 +219,17 @@ local function MapByName(name)
 	return nameToMap[M.Norm(name)]
 end
 
-local function MakeWaypoint(args, lastMap)
+-- cx, cy: posição na zona anotada na guia ("--c:Mulgore,44.92,77.12"), usada se a conta falhar
+local function MakeWaypoint(args, lastMap, cx, cy)
 	local map, a, b, radius, flag = args[1], tonumber(args[2]), tonumber(args[3]), tonumber(args[4]), tonumber(args[5])
 	if not (a and b) then return nil end
-	local wp = { radius = radius and math.abs(radius) or nil, intermediate = flag == 0 }
+	-- raio 0: só um marcador da área (a seta não vai até ele); negativo: raio padrão
+	local wp = { radius = radius and radius > 0 and radius or nil, pinOnly = radius == 0, intermediate = flag == 0 }
 	local mapID, inst = (map or ""):match("^(%d+)/(%d+)$")
 	if mapID then
 		wp.wx, wp.wy, wp.inst = a, b, tonumber(inst)
 		local id, x, y = WorldToMap(a, b, tonumber(mapID))
-		wp.mapID, wp.x, wp.y = id or tonumber(mapID), x, y
+		wp.mapID, wp.x, wp.y = id or tonumber(mapID), x or (cx and cx / 100), y or (cy and cy / 100)
 	else
 		mapID = tonumber(map) or MapByName(map or "") or lastMap
 		if not mapID then return nil end
@@ -203,6 +246,7 @@ end
 local COLORS = { FRIENDLY = "40ff70", ENEMY = "ff5a5a", WARN = "ffc040", PICK = "d8a8ff", BUY = "ffe066", LOOT = "66ccff" }
 local function Colorize(s)
 	if not s then return nil end
+	s = Resolve(s)
 	s = s:gsub("|cMC_(%u+)_", function(k) return "|cff" .. (COLORS[k] or "ffffff") end)
 	s = s:gsub("::%d+", "")
 	return s
@@ -221,16 +265,21 @@ end
 local function ParseGuide(g)
 	if g.steps then return g.steps end
 	local steps, labels = {}, {}
-	local cur, lastMap
+	local cur, lastMap, pend, lastGoal
 	for raw in g.text:gmatch("[^\r\n]+") do
 		local line = raw:match("^%s*(.-)%s*$")
 		if line:match("^step") then
 			cur = { els = {}, goals = {}, conds = {}, wps = {}, texts = {}, filter = line:match("<<%s*(.-)%s*$") }
 			cur.index = #steps + 1
+			cur.byGoal = g.key and true or nil -- cada objetivo tem os seus destinos
+			pend, lastGoal = 1, nil
 			steps[cur.index] = cur
 			if cur.filter and not Pass(cur.filter) then cur.never = true end
 		elseif cur and line ~= "" and not line:match("^%-%-") then
-			line = line:gsub("%s+%-%-.*$", "")
+			-- "--c:Zona,x,y" vem colado no último número (ou no texto); sem tirar, o destino se perde
+			local cx, cy = line:match("%-%-c:[^,]*,([%d%.]+),([%d%.]+)")
+			cx, cy = tonumber(cx), tonumber(cy)
+			line = line:gsub("%-%-c:[^<]*", " "):gsub("%s+%-%-.*$", ""):gsub("(<<[^>]-)%-%-.*$", "%1"):gsub("%s+$", "")
 			local body, filt = line:match("^(.-)%s*<<%s*(.-)$")
 			if not body then body = line end
 			if not filt or Pass(filt) then
@@ -241,7 +290,7 @@ local function ParseGuide(g)
 					elseif tag == "label" then cur.label = val; labels[val] = cur.index
 					elseif tag == "optional" then cur.optional = true
 					elseif tag == "hardcore" then cur.hardcore = true
-					elseif tag == "softcore" then cur.softcore = true
+					elseif tag == "softcore" or tag == "sofcore" then cur.softcore = true
 					elseif tag == "ah" then cur.ah = true
 					elseif tag == "ssf" then cur.ssf = true
 					elseif tag == "requires" then cur.requires = val
@@ -262,7 +311,7 @@ local function ParseGuide(g)
 					if NEVER[cmd] then cur.never = true
 					elseif cmd == "skill" and tonumber(a[3]) then cur.never = true
 					elseif cmd == "goto" then
-						local wp = MakeWaypoint(a, lastMap)
+						local wp = MakeWaypoint(a, lastMap, cx, cy)
 						if wp then
 							wp.text = el.text
 							cur.wps[#cur.wps + 1] = wp
@@ -274,6 +323,9 @@ local function ParseGuide(g)
 						el.level, el.extra, el.reverse = tonumber(lvl), tonumber(extra) or 0, op == "<"
 						el.skipstep = tonumber(a[2])
 						if el.reverse or el.skipstep then cur.conds[#cur.conds + 1] = el else cur.goals[#cur.goals + 1] = el end
+					elseif cmd == "train" and tonumber(a[2]) and tonumber(a[2]) % 2 == 1 then
+						el.id, el.flag = tonumber(a[1]), tonumber(a[2])
+						cur.conds[#cur.conds + 1] = el
 					elseif GOALS[cmd] then
 						local id = tonumber(a[1])
 						if id and id < 0 then el.id, el.soft = -id, true else el.id = id end
@@ -284,15 +336,30 @@ local function ParseGuide(g)
 						or cmd == "isQuestAvailable" or cmd == "isQuestComplete" or cmd == "isQuestNotComplete" or cmd == "zoneskip"
 						or cmd == "subzoneskip" or cmd == "bindlocation" or cmd == "maxlevel" or cmd == "itemcount" then
 						cur.conds[#cur.conds + 1] = el
+					elseif cmd == "se" then
+						el.step = cur.index
+						cur.conds[#cur.conds + 1] = el
+					elseif cmd == "pular" then
+						cur.jumps = cur.jumps or {}
+						local to = table.remove(a, 1)
+						cur.jumps[#cur.jumps + 1] = { to = to, args = a }
+					elseif cmd == "req" and lastGoal then
+						lastGoal.req = {}
+						for k, v in args:gmatch("(%w+)=([^;]*)") do lastGoal.req[k] = v end
 					elseif cmd == "use" then
 						cur.useItem = tonumber(a[1])
 					end
 					cur.els[#cur.els + 1] = el
+					if cur.byGoal and GOALS[cmd] and not el.reverse and not el.skipstep and not el.flag then
+						if #cur.wps >= pend then el.w1, el.w2 = pend, #cur.wps end
+						pend, lastGoal = #cur.wps + 1, el
+					end
 				end
 			end
 		end
 	end
 	for _, s in ipairs(steps) do
+		if s.byGoal and not s.with and #s.goals == 0 and #s.wps == 0 then s.never = true end
 		if (s.hardcore and not Mod.db.hardcore) or (s.softcore and Mod.db.hardcore) then s.never = true end
 		if (s.ah and not Mod.db.casaLeiloes) or (s.ssf and Mod.db.casaLeiloes) then s.never = true end
 		if #s.goals == 0 then
@@ -327,8 +394,104 @@ local function CountItem(ids)
 	return n
 end
 
+local guide, steps, prog
+local Status
+
+local MAXGAP = 3 -- só manda upar se faltarem até 3 níveis
+
+local function AnyID(list, fn)
+	for p in (list or ""):gmatch("%d+") do if fn(tonumber(p)) then return true end end
+	return false
+end
+local function AllID(list, fn)
+	for p in (list or ""):gmatch("%d+") do if not fn(tonumber(p)) then return false end end
+	return true
+end
+local function Skill(id) return M.SkillRank and M.SkillRank(tonumber(id) or 0) or 0 end
+-- a missão pode ser pega agora? (nível, pré-requisitos, exclusivas)
+local function QuestOpen(level, any, all, closed, parent)
+	if UnitLevel("player") < (tonumber(level) or 0) then return false end
+	if any and any ~= "" and not AnyID(any, TurnedIn) then return false end
+	if all and not AllID(all, TurnedIn) then return false end
+	if AnyID(closed, function(q) return TurnedIn(q) or OnQuest(q) end) then return false end
+	if parent and not OnQuest(tonumber(parent)) then return false end
+	return true
+end
+-- objetivo que não vale para você agora conta como feito (não trava a guia)
+local function ReqOK(el)
+	local q = el.req
+	if q.prof then
+		local id, rank = q.prof:match("^(%d+):(%d+)")
+		if Skill(id) < (tonumber(rank) or 1) then return false end
+	end
+	-- missão que começa num item: só conta se o item caiu para você
+	if q.item and (M.GetItemCount(tonumber(q.item)) or 0) == 0 then return false end
+	if el.cmd == "accept" then
+		-- falta pouco nível: o passo espera (a guia manda upar); falta muito: ignora
+		local n = tonumber(q.nivel) or 0
+		if n - (UnitLevel("player") or 1) <= MAXGAP then n = 0 end
+		return QuestOpen(n, q.pre, q.todas, q.fechada, q.pai)
+	end
+	if q.pronta and el.id and OnQuest(el.id) and not QuestComplete(el.id) then return false end
+	return true
+end
+
+-- voos conhecidos (gravados quando o mapa de voo abre)
+local function KnowsTaxi(node)
+	local v = Mod.cdb and Mod.cdb.voos
+	if not v or not next(v) then return true end
+	return v[tonumber(node)] == true
+end
+local function InArea(id)
+	local area = C_Map.GetAreaInfo(tonumber(id) or 0)
+	return area and (GetZoneText() == area or GetSubZoneText() == area) and true or false
+end
+
+-- condições das guias 22-60: ".se onquest,123+456", ".se !taxi,40"...
+local function Cond(a, from)
+	local kind = a[1] or ""
+	local neg = kind:sub(1, 1) == "!"
+	if neg then kind = kind:sub(2) end
+	local b, x = a[2], a[3]
+	local v = false
+	if kind == "onquest" then v = AnyID(b, OnQuest)
+	elseif kind == "complete" then v = OnQuest(tonumber(b)) and QuestComplete(tonumber(b)) and true or false
+	elseif kind == "turnedin" then v = TurnedIn(tonumber(b)) and true or false
+	elseif kind == "available" then
+		local q = tonumber(b)
+		v = not OnQuest(q) and not TurnedIn(q) and QuestOpen(x, a[4], a[5], a[6])
+	elseif kind == "group" then v = IsInGroup and IsInGroup() and true or false
+	elseif kind == "level" or kind == "money" then
+		local n = kind == "money" and GetMoney() or UnitLevel("player")
+		local m = tonumber(x) or 0
+		if kind == "level" and (UnitXPMax("player") or 0) > 0 then n = n + UnitXP("player") / UnitXPMax("player") end
+		if b == "<" then v = n < m elseif b == ">" then v = n > m elseif b == "<=" then v = n <= m else v = n >= m end
+	elseif kind == "has" then v = (M.GetItemCount(tonumber(b)) or 0) >= (tonumber(x) or 1)
+	elseif kind == "skill" then v = Skill(b) >= (tonumber(x) or 1)
+	elseif kind == "taxi" then v = KnowsTaxi(b)
+	elseif kind == "zone" then v = InArea(b)
+	elseif kind == "done" then
+		local k = guide.labels[b]
+		v = k ~= nil and k ~= from and (prog.done[k] or Status(k) == "done") and true or false
+	elseif kind == "rep" then
+		local st
+		if C_Reputation and C_Reputation.GetFactionDataByID then
+			local ok, i = pcall(C_Reputation.GetFactionDataByID, tonumber(b))
+			st = ok and i and i.reaction
+		elseif GetFactionInfoByID then
+			local ok, _, _, sid = pcall(GetFactionInfoByID, tonumber(b))
+			st = ok and sid
+		end
+		v = (tonumber(st) or 0) >= (tonumber(x) or 0)
+	elseif kind == "knows" then v = M.IsSpellKnown(tonumber(b))
+	end
+	if neg then return not v end
+	return v
+end
+
 local function GoalDone(el)
 	local c, id = el.cmd, el.id
+	if el.req and not ReqOK(el) then return true end
 	if c == "accept" then return id and (OnQuest(id) or TurnedIn(id))
 	elseif c == "turnin" then return id and (TurnedIn(id) or (el.soft and not OnQuest(id)))
 	elseif c == "complete" then
@@ -351,11 +514,27 @@ local function GoalDone(el)
 		local area = C_Map.GetAreaInfo(tonumber(el.args[1]) or 0)
 		return area and GetSubZoneText() == area
 	end
-	return flags[el] == true
+	if flags[el] then return true end
+	if c == "fly" and tonumber(el.args[2]) then return InArea(el.args[2]) end
+	if c == "fp" and tonumber(el.args[2]) then
+		return Mod.cdb.voos ~= nil and Mod.cdb.voos[tonumber(el.args[2])] == true
+	end
+	if c == "home" and tonumber(el.args[1]) then
+		local area = C_Map.GetAreaInfo(tonumber(el.args[1]))
+		return area ~= nil and GetBindLocation() == area
+	end
+	return false
 end
 
 local function CondSkip(el)
 	local c, a = el.cmd, el.args
+	if c == "train" then
+		-- ",1" pula se já sabe; ",3" pula se não sabe
+		local known = el.id and M.IsSpellKnown(el.id) and true or false
+		if el.flag >= 2 then return not known end
+		return known
+	end
+	if c == "se" then return not Cond(a, el.step) end
 	if c == "money" then
 		local op, val = (a[1] or ""):match("^([<>])(.+)$")
 		local v = tonumber(val or "")
@@ -410,7 +589,8 @@ local function CondSkip(el)
 		else ok = n >= total end
 		return not ok
 	elseif c == "xp" then
-		if el.reverse then return UnitLevel("player") >= el.level end
+		-- "<8": pula o passo enquanto você está ABAIXO do nível 8
+		if el.reverse then return not HasXP(el) end
 		local reached = HasXP(el)
 		if el.skipstep and el.skipstep < 0 then return not reached end
 		return reached
@@ -418,17 +598,21 @@ local function CondSkip(el)
 	return false
 end
 
-local guide, steps, prog
+-- passo exigido (#requires) que ainda está em andamento
+local function PendingReq(s)
+	local k = s.requires and guide.labels[s.requires]
+	if k and k ~= s.index and Status(k) == "active" then return k end
+end
 
-local function Status(i)
+Status = function(i)
 	local s = steps[i]
 	if not s then return "end" end
 	if prog.done[i] then return "done" end
 	if s.never then return "skip" end
 	for _, c in ipairs(s.conds) do if CondSkip(c) then return "skip" end end
-	if s.requires and guide.labels[s.requires] and not prog.done[guide.labels[s.requires]] and Status(guide.labels[s.requires]) ~= "done" then
-		return "skip"
-	end
+	-- companheiro some até o passo exigido terminar; passo normal espera por ele
+	-- (antes era pulado e nunca mais aparecia)
+	if s.with and PendingReq(s) then return "skip" end
 	if s.optional then
 		for _, g in ipairs(s.goals) do
 			if (g.cmd == "turnin" or g.cmd == "complete") and g.id and not OnQuest(g.id) and not TurnedIn(g.id) then return "skip" end
@@ -441,6 +625,77 @@ local function Status(i)
 	if s.arrive and s.arrived then return "done" end
 	return "active"
 end
+
+---------------------------------------------------------------------------
+-- Sem nível para aprender/aceitar: volta para a parte de upar
+---------------------------------------------------------------------------
+local spellInfo
+local function SpellData(id)
+	if not spellInfo then
+		spellInfo = {}
+		local data = M.ClassData[CLASS or ""]
+		for level, list in pairs(data and data.spellsByLevel or {}) do
+			for _, sp in ipairs(list) do
+				local o = spellInfo[sp.id]
+				if not o or level < o.level then spellInfo[sp.id] = { level = level, cost = sp.cost or 0 } end
+			end
+		end
+	end
+	return spellInfo[id]
+end
+
+-- nível que falta para o passo: só quando nada do passo dá para fazer agora
+-- retorna nível, objetivo
+local function NeedLevel(s)
+	if not s or s.with or #s.goals == 0 then return nil end
+	local lvl = UnitLevel("player") or 1
+	local need, goal
+	for _, g in ipairs(s.goals) do
+		if not GoalDone(g) then
+			local n
+			if g.cmd == "train" and g.id then
+				local d = SpellData(g.id)
+				n = d and d.level
+			elseif g.cmd == "accept" and g.id then
+				local q = M.QuestDB and M.QuestDB[g.id]
+				n = (g.req and tonumber(g.req.nivel)) or (q and q[2])
+			end
+			if not n or n <= lvl or n - lvl > MAXGAP then return nil end
+			if not need or n < need then need, goal = n, g end
+		end
+	end
+	return need, goal
+end
+Mod.NeedLevel = NeedLevel
+
+-- passo de upar antes de i: "alcance o nível" recente; senão o último de matar monstros
+-- (no começo da guia, sem caça antes: a próxima área de caça à frente)
+local function IsHunt(s)
+	if s.never or s.with or #s.wps == 0 then return false end
+	for _, g in ipairs(s.goals) do
+		if g.cmd == "xp" then return true, true end
+		if g.cmd == "complete" then
+			for _, el in ipairs(s.els) do
+				if el.cmd == "mob" or (s.byGoal and el == g and (el.text or ""):find(COLORS.ENEMY, 1, true)) then return true end
+			end
+		end
+	end
+	return false
+end
+local function GrindStep(i)
+	local kill
+	for j = i - 1, 1, -1 do
+		local hunt, xp = IsHunt(steps[j])
+		if xp and i - j <= 60 then return j end
+		if hunt and not kill then kill = j end
+		if kill and i - j > 60 then break end
+	end
+	if kill then return kill end
+	for j = i + 1, #steps do
+		if IsHunt(steps[j]) then return j end
+	end
+end
+Mod.GrindStep = GrindStep
 
 local function CompanionTarget(j)
 	local s = steps[j]
@@ -461,6 +716,7 @@ local win, list, itemButton
 local lines = {}
 local shown = {} -- passos visíveis agora (companheiros + atual)
 local target -- waypoint atual
+local detour -- upando: { step = passo que espera, grind = passo de upar, level, goal }
 
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
 local DOT = "|cffffd100•|r "
@@ -494,7 +750,7 @@ end
 local function StepLines(s, out, companion)
 	for _, t in ipairs(s.texts) do out[#out + 1] = (companion and "|cff9a9a9a" or "") .. t .. (companion and "|r" or "") end
 	for _, el in ipairs(s.els) do
-		if GOALS[el.cmd] or ((el.cmd == "mob" or el.cmd == "unitscan" or el.cmd == "goto" or el.cmd == "vendor" or el.cmd == "trainer") and el.text) then
+		if (GOALS[el.cmd] and not el.flag) or ((el.cmd == "mob" or el.cmd == "unitscan" or el.cmd == "goto" or el.cmd == "vendor" or el.cmd == "trainer") and el.text) then
 			local txt = ElementText(el)
 			if txt and txt ~= "" then
 				local done = GOALS[el.cmd] and el.cmd ~= "vendor" and el.cmd ~= "trainer" and GoalDone(el)
@@ -514,8 +770,23 @@ local function Line(i)
 	return fs
 end
 
+-- botão seguro solto da janela (filho ou preso a ela, o jogo protege a janela e
+-- não deixa mudar o tamanho em combate): a posição é calculada
+local function PlaceItemButton()
+	if not itemButton or InCombatLockdown() then return end
+	local x, y = win:GetLeft(), win:GetTop()
+	if type(x) ~= "number" or type(y) ~= "number" or M.IsSecret(x) or M.IsSecret(y) then return end
+	local sc = win:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	itemButton:ClearAllPoints()
+	itemButton:SetScale(Mod.db.escala or 1)
+	local k = sc / (Mod.db.escala or 1)
+	itemButton:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x * k - 4, y * k - 4)
+end
+
 local function UpdateItemButton(itemID)
 	if not itemButton or InCombatLockdown() then return end
+	if itemID and not win:IsShown() then itemID = nil end
+	PlaceItemButton()
 	if itemID then
 		itemButton:SetAttribute("type", "item")
 		itemButton:SetAttribute("item", "item:" .. itemID)
@@ -527,17 +798,108 @@ local function UpdateItemButton(itemID)
 	end
 end
 
+-- passo sem coordenada própria: usa o banco de missões (quem dá, onde entregar, objetivo)
+local function AutoWaypoint(s)
+	for _, g in ipairs(s and s.goals or {}) do
+		if g.id and not GoalDone(g) then
+			local fn = (g.cmd == "accept" and M.QuestStartPoint) or (g.cmd == "turnin" and M.QuestTurnInPoint)
+				or (g.cmd == "complete" and M.QuestGoalPoint)
+			if fn then
+				if s.auto and s.autoGoal == g then return s.auto end
+				local p = fn(g.id, g.cmd == "complete" and g.obj or nil)
+				if p and p.mapID and p.x and p.y then
+					local wp = { mapID = p.mapID, x = p.x, y = p.y, text = p.label }
+					local ok, cont, v = pcall(C_Map.GetWorldPosFromMapPos, p.mapID, CreateVector2D(p.x, p.y))
+					if ok and v then wp.wx, wp.wy, wp.inst = v.y, v.x, cont end
+					s.auto, s.autoGoal = wp, g
+					return wp
+				end
+			end
+		end
+	end
+end
+
+-- ponto de caça mais perto do passo de upar, dando a volta sem parar
+local function GrindTarget(s)
+	s.upVisto = s.upVisto or {}
+	local function Pick()
+		local best, bd
+		for k, wp in ipairs(s.wps) do
+			if not wp.pinOnly and not s.upVisto[k] then
+				local d = Mod.Distance(wp) or (1e6 + k)
+				if not bd or d < bd then best, bd = k, d end
+			end
+		end
+		return best
+	end
+	local k = s.upPick
+	if not k or s.upVisto[k] then
+		k = Pick()
+		if not k then
+			wipe(s.upVisto)
+			k = Pick()
+		end
+		s.upPick = k
+	end
+	return k and s.wps[k] or s.wps[1]
+end
+
 local function ChooseTarget(s)
 	if not s or #s.wps == 0 then return nil end
 	s.reached = s.reached or {}
-	for k, wp in ipairs(s.wps) do
-		if not s.reached[k] then return wp, k end
+	if s.byGoal then
+		-- primeiro objetivo que falta; numa área, o ponto mais perto ainda não visitado
+		for _, g in ipairs(s.goals) do
+			if not GoalDone(g) then
+				if not g.w1 then return nil end
+				local function Pick()
+					local best, bd
+					for k = g.w1, g.w2 do
+						if not s.reached[k] then
+							local d = Mod.Distance(s.wps[k]) or (1e6 + k)
+							if not bd or d < bd then best, bd = k, d end
+						end
+					end
+					return best
+				end
+				-- mantém o ponto escolhido até chegar (a seta não fica pulando)
+				local k = s.pick
+				if not (k and k >= g.w1 and k <= g.w2 and not s.reached[k]) then
+					k = Pick()
+					if not k then
+						for n = g.w1, g.w2 do s.reached[n] = nil end
+						k = Pick()
+					end
+					s.pick = k
+				end
+				return s.wps[k], k
+			end
+		end
+	end
+	local route = {}
+	for k, wp in ipairs(s.wps) do if not wp.pinOnly then route[#route + 1] = k end end
+	if #route == 0 then return s.wps[1], 1 end
+	if s.loop and not s.looped then
+		-- volta numa área: começa pelo ponto mais perto
+		local best, bd
+		for n, k in ipairs(route) do
+			local d = Mod.Distance(s.wps[k])
+			if d and (not bd or d < bd) then best, bd = n, d end
+		end
+		if best then
+			s.looped = true
+			for n = 1, best - 1 do s.reached[route[n]] = true end
+		end
+	end
+	for _, k in ipairs(route) do
+		if not s.reached[k] then return s.wps[k], k end
 	end
 	if s.loop then
 		wipe(s.reached)
-		return s.wps[1], 1
+		return s.wps[route[1]], route[1]
 	end
-	return s.wps[#s.wps], #s.wps
+	local last = route[#route]
+	return s.wps[last], last
 end
 
 ---------------------------------------------------------------------------
@@ -567,12 +929,25 @@ local function StepSummary(j)
 end
 
 -- destino do passo sem mexer no progresso: primeiro não alcançado, senão o último
+-- sem destino próprio: banco de missões; companheiro ("enquanto isso..."): o passo que ele acompanha
 local function StepWaypoint(s)
-	if not s or #s.wps == 0 then return nil end
-	for k, wp in ipairs(s.wps) do
-		if not (s.reached and s.reached[k]) then return wp end
+	if not s then return nil end
+	if s.byGoal then
+		local wp = ChooseTarget(s)
+		if wp then return wp end
 	end
-	return s.wps[#s.wps]
+	local first, last
+	for k, wp in ipairs(s.wps) do
+		if not wp.pinOnly then
+			if not first and not (s.reached and s.reached[k]) then first = wp end
+			last = wp
+		end
+	end
+	local wp = first or last or s.wps[1] or AutoWaypoint(s)
+	if wp or not s.with then return wp end
+	local k = CompanionTarget(s.index)
+	local o = k ~= s.index and steps[k]
+	return o and (ChooseTarget(o) or AutoWaypoint(o)) or nil
 end
 
 local function IsMarked(j)
@@ -607,7 +982,7 @@ local function MarkStep(j)
 		M.Print("ative o módulo Navegação para marcar destinos.")
 		return
 	end
-	marked = { guide = guide, step = j, wp = wp }
+	marked = { guide = guide, step = j, wp = wp, wasDone = prog.done[j] or Status(j) == "done" }
 	PlaySound(856)
 	M.Print("destino: %s", label)
 	if UpdateMarks then UpdateMarks() end
@@ -697,7 +1072,7 @@ local function PaintBlock(b)
 	b.isMarked = on
 	b.mark:SetShown(on)
 	b.pin.icon:SetTexture(on and PIN_ON or PIN_OFF)
-	b.pin.icon:SetAlpha(on and 1 or ((b.step and steps and steps[b.step] and #steps[b.step].wps > 0) and 0.7 or 0.25))
+	b.pin.icon:SetAlpha(on and 1 or ((b.step and steps and steps[b.step] and StepWaypoint(steps[b.step])) and 0.7 or 0.25))
 end
 
 UpdateMarks = function()
@@ -705,6 +1080,52 @@ UpdateMarks = function()
 	for _, b in ipairs(blocks) do if b.step then PaintBlock(b) end end
 	if RefreshStepList then RefreshStepList(true) end
 end
+
+-- "aprender Ira" / "aceitar A caçada"
+function Mod.GoalText(g)
+	local n
+	if g.cmd == "train" then
+		n = M.SpellInfo(g.id) or (T("magia #") .. g.id)
+		return (T("aprender %s")):format(n)
+	end
+	local t = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(g.id)
+	local q = M.QuestDB and M.QuestDB[g.id]
+	n = (t and t ~= "" and t) or Plain(g.text or ""):gsub(" %- .*$", ""):gsub("^%S+ ", "")
+	if not n or n == "" then n = q and q[11] or ("#" .. g.id) end
+	return (T("aceitar a missão %s")):format(n)
+end
+
+local function LeftText(level)
+	local lvl = UnitLevel("player") or 1
+	if level - lvl == 1 then
+		local x = (UnitXPMax("player") or 0) - (UnitXP("player") or 0)
+		if x > 0 then return (T("faltam %d de XP")):format(x) end
+	end
+	return (T("faltam %d níveis")):format(level - lvl)
+end
+
+function Mod.DetourText(d)
+	return "|cffffc040" .. (T("Você precisa do nível %d para %s.")):format(d.level, Mod.GoalText(d.goal))
+		.. "|r |cff40ff70" .. (T("Upe até o nível %d (%s).")):format(d.level, LeftText(d.level)) .. "|r"
+end
+
+function Mod.AnnounceDetour(d, was)
+	if was and was.step == d.step and was.level == d.level then return end
+	M.Print("você precisa do nível %d para %s. Upe até o nível %d (%s); depois a guia volta sozinha.", d.level, Mod.GoalText(d.goal), d.level, LeftText(d.level))
+end
+
+-- dinheiro que falta para as magias do passo
+function Mod.MissingMoney(s)
+	local cost, lvl = 0, UnitLevel("player") or 1
+	for _, g in ipairs(s.goals) do
+		if g.cmd == "train" and g.id and not GoalDone(g) then
+			local d = SpellData(g.id)
+			if d and d.level <= lvl then cost = cost + d.cost end
+		end
+	end
+	return math.max(0, cost - (GetMoney() or 0))
+end
+function Mod.GetDetour() return detour end
 
 local function Render()
 	if not win then return end
@@ -732,10 +1153,30 @@ local function Render()
 		StepLines(steps[j], out, companion)
 		for k = first, #out do owner[k] = j end
 	end
+	if detour and detour.step == cur then
+		out[1] = Mod.DetourText(detour)
+		owner[1] = detour.grind or cur
+		local st = detour.grind and steps[detour.grind]
+		if st then
+			local any
+			for _, t in ipairs(st.texts) do out[#out + 1] = t; owner[#out] = detour.grind; any = true end
+			for _, g in ipairs(st.goals) do
+				if st.byGoal and g.cmd == "complete" and g.text then out[#out + 1] = DOT .. g.text; owner[#out] = detour.grind; any = true end
+			end
+			if not any then out[#out + 1] = DOT .. T("Mate os inimigos em volta da seta."); owner[#out] = detour.grind end
+		end
+	end
 	for _, j in ipairs(shown) do
 		if j ~= cur then Add(j, true) end
 	end
-	if steps[cur] then Add(cur, false) end
+	if steps[cur] then
+		Add(cur, false)
+		local miss = Mod.MissingMoney(steps[cur])
+		if miss > 0 and not detour then
+			out[#out + 1] = "|cffffc040" .. (T("Falta dinheiro para aprender: %s")):format(M.Money(miss)) .. "|r"
+			owner[#out] = cur
+		end
+	end
 	if cur > #steps then
 		local nextName = Mod:NextGuide()
 		out[#out + 1] = nextName and (T("Próxima guia: |cffffd100") .. nextName .. T("|r (clique em Próximo)")) or T("Fim da rota. Escolha outra guia em |cffffd100Guias|r.")
@@ -773,7 +1214,7 @@ local function Render()
 	end
 	for k = nb + 1, #blocks do blocks[k].step = nil; blocks[k]:Hide() end
 	win:SetHeight(math.max(90, y + 70))
-	win.next:SetText(cur > #steps and T("Próxima guia") or ((steps[cur] and (steps[cur].manual or (#steps[cur].goals == 0 and not steps[cur].arrive))) and T("Concluir") or T("Pular")))
+	win.next:SetText(cur > #steps and T("Próxima guia") or ((steps[cur] and (steps[cur].manual or (Mod.hold == cur and Status(cur) == "done") or (#steps[cur].goals == 0 and not steps[cur].arrive))) and T("Concluir") or T("Pular")))
 	UpdateItemButton(steps[cur] and steps[cur].useItem)
 end
 
@@ -804,10 +1245,20 @@ function Mod:Update()
 	local guard = 0
 	while i <= #steps and guard < 2000 do
 		guard = guard + 1
-		if i == Mod.hold then break end
-		local st = Status(i)
+		if i == Mod.hold then
+			-- passo que você abriu com Voltar/Shift + clique: segura, mas solta ao terminar
+			if Status(i) ~= "done" then Mod.holdOpen = i
+			elseif Mod.holdOpen == i then Mod.hold, Mod.holdOpen = nil, nil end
+			if Mod.hold then break end
+		end
+		local jump
+		for _, j in ipairs(steps[i].jumps or {}) do
+			local to = guide.labels[j.to]
+			if to and to > i and Cond(j.args, i) then jump = to; break end
+		end
+		local st = jump and "skip" or Status(i)
 		if st == "active" and not steps[i].with then break end
-		i = i + 1
+		i = jump or (i + 1)
 	end
 	prog.step = i
 	wipe(shown)
@@ -820,19 +1271,36 @@ function Mod:Update()
 			end
 		end
 	end
+	local was = detour
+	detour = nil
+	local need, goal = NeedLevel(steps[i])
+	if need then
+		detour = { step = i, grind = GrindStep(i), level = need, goal = goal }
+		Mod.AnnounceDetour(detour, was)
+	elseif was and was.step == i and UnitLevel("player") >= was.level then
+		M.Print("nível %d alcançado! Agora: %s", was.level, Mod.GoalText(was.goal))
+	end
 	if i <= #steps then shown[#shown + 1] = i end
 	-- destino da seta: passo atual, senão o último companheiro com waypoint
 	local wp
-	if steps[i] then wp = ChooseTarget(steps[i]) end
+	if steps[i] then
+		local req = PendingReq(steps[i])
+		wp = (req and ChooseTarget(steps[req])) or ChooseTarget(steps[i])
+	end
 	if not wp then
 		for k = #shown, 1, -1 do
 			wp = ChooseTarget(steps[shown[k]])
 			if wp then break end
 		end
 	end
+	if not wp and steps[i] then wp = AutoWaypoint(steps[i]) end
+	if detour and detour.grind then wp = GrindTarget(steps[detour.grind]) end
+	-- passo marcado que já terminou: a seta laranja não fica para trás
+	if marked and marked.guide == guide and not marked.wasDone and (prog.done[marked.step] or Status(marked.step) == "done") then Mod.ClearMark(true) end
 	if wp ~= target then SetTarget(wp) end
 	Render()
 	if RefreshStepList then RefreshStepList() end
+	if i > #steps and #steps > 0 then Mod.FinishGuide() end
 end
 
 local function RequestUpdate()
@@ -842,30 +1310,105 @@ local function RequestUpdate()
 end
 Mod.RequestUpdate = RequestUpdate
 
-function Mod:NextGuide()
-	if not guide then return end
-	for _, n in ipairs(guide.next) do
+-- próxima guia escrita na rota (#next), conforme raça e classe
+local function NextOf(g)
+	for _, n in ipairs(g.next) do
 		local name, filt = n:match("^(.-)%s*<<%s*(.-)$")
 		if not name then name = n end
 		if not filt or Pass(filt) then
 			for alt in name:gmatch("[^;]+") do
-				alt = alt:match("^%s*(.-)%s*$")
-				if byName[alt] then return alt end
+				local o = byName[alt:match("^%s*(.-)%s*$")]
+				if o and o ~= g and (not o.defaultfor or Pass(o.defaultfor)) then return o end
 			end
 		end
 	end
 end
+
+local function Finished(g)
+	local p = Mod.cdb.progresso[g.name]
+	return p and p.fim and true or false
+end
+
+-- guia certa para a sua raça, classe e nível (a de menor nota)
+local function BestGuide(except)
+	local lvl = UnitLevel("player") or 1
+	local best, bn
+	for _, g in ipairs(registry) do
+		if g ~= except and not Finished(g) and (not g.defaultfor or Pass(g.defaultfor)) then
+			local n
+			if lvl >= g.lo and lvl < g.hi then n = 0
+			elseif lvl == g.hi then n = 2
+			elseif lvl < g.lo then n = 3 + (g.lo - lvl)
+			else n = 100 + (lvl - g.hi) end
+			if g.alt then n = n + 2.5 end
+			if g.defaultfor then n = n - 0.5 end
+			if not bn or n < bn then best, bn = g, n end
+		end
+	end
+	return best, bn
+end
+
+function Mod:NextGuide()
+	if not guide then return end
+	local lvl = UnitLevel("player") or 1
+	local g, seen = NextOf(guide), { [guide] = true }
+	-- pula as que já foram feitas ou que o seu nível passou
+	while g and not seen[g] and (Finished(g) or lvl > g.hi + 1) do
+		seen[g] = true
+		g = NextOf(g)
+	end
+	if g and not seen[g] then return g.name end
+	-- rota sem continuação: a melhor para o seu nível
+	if lvl < 60 then
+		local o, n = BestGuide(guide)
+		if o and n < 100 then return o.name end
+	end
+end
+
+-- a que você está fazendo, se serve para o seu nível, raça e classe; senão a melhor
+function Mod:RecommendedGuide()
+	if guide then
+		if Finished(guide) then
+			local n = self:NextGuide()
+			if n then return n end
+		else
+			local lvl = UnitLevel("player") or 1
+			if lvl >= guide.lo - 1 and lvl <= guide.hi + 1 and (not guide.defaultfor or Pass(guide.defaultfor)) then return guide.name end
+		end
+	end
+	local g = BestGuide()
+	return g and g.name
+end
+
+-- terminou a guia: avisa e começa a próxima
+local function FinishGuide()
+	if prog.fim then return end
+	prog.fim = true
+	local done = guide
+	local nextName = Mod:NextGuide()
+	M.Print("guia concluída: %s", done.name)
+	if not nextName then return end
+	M.Print("próxima guia: %s", nextName)
+	if Mod.db.autoProxima then
+		C_Timer.After(2, function()
+			if guide == done and prog.fim and Mod.active and prog.step > #steps then Mod:Start(nextName) end
+		end)
+	end
+end
+Mod.FinishGuide = FinishGuide
 
 function Mod:Start(name)
 	local g = byName[name]
 	if not g then M.Print("guia não encontrada: %s", tostring(name)); return end
 	guide = g
 	steps = ParseGuide(g)
+	name = g.name
 	self.cdb.ativa = name
 	self.cdb.progresso[name] = self.cdb.progresso[name] or { step = 1, done = {} }
 	prog = self.cdb.progresso[name]
 	prog.done = prog.done or {}
 	wipe(flags)
+	detour = nil
 	SetTarget(nil)
 	Mod.hold = nil
 	Mod:BuildQuestSet()
@@ -892,10 +1435,11 @@ local function GuideBack()
 	while i >= 1 and (steps[i].never or steps[i].with) do i = i - 1 end
 	if i < 1 then return end
 	prog.done[i] = nil
+	prog.fim = nil
 	steps[i].arrived, steps[i].reached = nil, nil
 	prog.step = i
 	-- segura este passo na tela até o jogador clicar em Pular/Concluir
-	Mod.hold = i
+	Mod.hold, Mod.holdOpen = i, nil
 	Mod:Update()
 end
 
@@ -903,9 +1447,10 @@ end
 local function GoToStep(i)
 	if not guide or not steps or not steps[i] or steps[i].never then return end
 	prog.done[i] = nil
+	prog.fim = nil
 	steps[i].arrived, steps[i].reached = nil, nil
 	prog.step = i
-	Mod.hold = i
+	Mod.hold, Mod.holdOpen = i, nil
 	Mod:Update()
 	M.Print("agora no passo %d.", i)
 end
@@ -1069,6 +1614,7 @@ local function CreateWindow()
 		self:StopMovingOrSizing()
 		local p, _, rp, x, y = self:GetPoint()
 		Mod.db.pos = { p, rp, x, y }
+		PlaceItemButton()
 	end)
 	if Mod.db.pos then
 		win:ClearAllPoints()
@@ -1111,9 +1657,10 @@ local function CreateWindow()
 	win.next = Btn(T("Pular"), 90, "BOTTOMRIGHT", -10)
 	win.next:SetScript("OnClick", M.GuideSkip)
 	-- botão de item (usar item do passo)
-	itemButton = CreateFrame("Button", "MagraoGuideItemButton", win, "SecureActionButtonTemplate")
+	itemButton = CreateFrame("Button", "MagraoGuideItemButton", UIParent, "SecureActionButtonTemplate")
 	itemButton:SetSize(32, 32)
-	itemButton:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, -4)
+	itemButton:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	itemButton:SetFrameStrata("MEDIUM")
 	itemButton:RegisterForClicks("AnyUp", "AnyDown")
 	itemButton.icon = itemButton:CreateTexture(nil, "ARTWORK")
 	itemButton.icon:SetAllPoints()
@@ -1126,6 +1673,11 @@ local function CreateWindow()
 	itemButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	itemButton:Hide()
 	win:Hide()
+	local function Sync()
+		UpdateItemButton(guide and steps and steps[prog.step] and steps[prog.step].useItem)
+	end
+	win:SetScript("OnShow", Sync)
+	win:SetScript("OnHide", Sync)
 end
 
 function M.ToggleGuideWindow()
@@ -1137,8 +1689,94 @@ end
 ---------------------------------------------------------------------------
 -- Lista de guias
 ---------------------------------------------------------------------------
-local function Recommended(g)
-	return g.defaultfor and Pass(g.defaultfor)
+local listRows, listHeads = {}, {}
+local function ListRow(n)
+	if listRows[n] then return listRows[n] end
+	local b = CreateFrame("Button", nil, list.content)
+	b:SetSize(366, 22)
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints()
+	b.bg:SetColorTexture(0.2, 0.8, 0.3, 0.18)
+	b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	b.text:SetPoint("LEFT", 10, 0)
+	b.text:SetWidth(270)
+	b.text:SetJustifyH("LEFT")
+	if b.text.SetWordWrap then b.text:SetWordWrap(false) end
+	b.info = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	b.info:SetPoint("RIGHT", -6, 0)
+	b:SetScript("OnClick", function(self)
+		PlaySound(856)
+		list:Hide()
+		if not win then Mod.CreateWindow() end
+		Mod:Start(self.guideName)
+	end)
+	listRows[n] = b
+	return b
+end
+
+-- ordem da lista: recomendada, próxima e depois todas por nível
+function Mod.GuideOrder()
+	local out, used = {}, {}
+	local rec = byName[Mod:RecommendedGuide() or ""]
+	local nxt = rec and (rec == guide and byName[Mod:NextGuide() or ""] or NextOf(rec))
+	local top = T("Recomendada para você")
+	if rec then out[1] = { g = rec, section = top, kind = "rec" }; used[rec] = true end
+	if nxt and not used[nxt] then out[#out + 1] = { g = nxt, section = top, kind = "next" }; used[nxt] = true end
+	local rest = {}
+	for _, g in ipairs(registry) do if not used[g] then rest[#rest + 1] = g end end
+	table.sort(rest, function(x, y)
+		if x.rank ~= y.rank then return x.rank < y.rank end
+		return x.order < y.order
+	end)
+	for _, g in ipairs(rest) do out[#out + 1] = { g = g, section = g.section } end
+	return out
+end
+
+local function FillGuideList()
+	local y, n, h, lastSection = 0, 0, 0, nil
+	for _, e in ipairs(Mod.GuideOrder()) do
+		local g = e.g
+		if e.section ~= lastSection then
+			lastSection = e.section
+			h = h + 1
+			local fs = listHeads[h]
+			if not fs then
+				fs = list.content:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+				listHeads[h] = fs
+			end
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", 4, -y - 6)
+			fs:SetText(e.section)
+			fs:Show()
+			y = y + 30
+		end
+		n = n + 1
+		local b = ListRow(n)
+		b.guideName = g.name
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", 0, -y)
+		b.bg:SetShown(e.kind == "rec")
+		local name = g.name
+		if e.kind == "rec" then name = "|cff40ff40" .. name .. "|r"
+		elseif Finished(g) then name = CHECK .. "|cff808080" .. name .. "|r" end
+		b.text:SetText(name)
+		local p = Mod.cdb.progresso[g.name]
+		if Finished(g) then b.info:SetText(T("concluída"))
+		elseif e.kind == "next" then b.info:SetText(T("próxima"))
+		elseif p then b.info:SetText(T("passo ") .. (p.step or 1))
+		else b.info:SetText(e.kind == "rec" and T("comece aqui") or "") end
+		b:Show()
+		y = y + 22
+	end
+	for k = n + 1, #listRows do listRows[k]:Hide() end
+	for k = h + 1, #listHeads do listHeads[k]:Hide() end
+	if n == 0 and not list.empty then
+		list.empty = list.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+		list.empty:SetPoint("TOPLEFT", 6, -6)
+		list.empty:SetText(T("Nenhuma guia disponível para este personagem (as guias são da Horda)."))
+	end
+	list.content:SetHeight(y + 10)
 end
 
 function M.ShowGuideList()
@@ -1168,55 +1806,18 @@ function M.ShowGuideList()
 		local content = CreateFrame("Frame", nil, scroll)
 		content:SetSize(370, 10)
 		scroll:SetScrollChild(content)
-		local y, lastSection = 0, nil
-		local sorted = {}
-		for _, g in ipairs(registry) do sorted[#sorted + 1] = g end
-		table.sort(sorted, function(a, b)
-			if a.section ~= b.section then return a.section > b.section end
-			return a.order < b.order
-		end)
-		for _, g in ipairs(sorted) do
-			if g.section ~= lastSection then
-				lastSection = g.section
-				local h = content:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-				h:SetPoint("TOPLEFT", 4, -y - 6)
-				h:SetText(g.section)
-				y = y + 30
-			end
-			local b = CreateFrame("Button", nil, content)
-			b:SetSize(366, 22)
-			b:SetPoint("TOPLEFT", 0, -y)
-			b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-			local t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-			t:SetPoint("LEFT", 10, 0)
-			t:SetText(g.name .. (Recommended(g) and T("  |cff40ff40(recomendada para você)|r") or ""))
-			local p = Mod.cdb.progresso[g.name]
-			local s = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			s:SetPoint("RIGHT", -6, 0)
-			s:SetText(p and (T("passo ") .. (p.step or 1)) or "")
-			b:SetScript("OnClick", function()
-				PlaySound(856)
-				list:Hide()
-				if not win then CreateWindow() end
-				Mod:Start(g.name)
-			end)
-			y = y + 22
-		end
-		if #sorted == 0 then
-			local t = content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-			t:SetPoint("TOPLEFT", 6, -6)
-			t:SetText(T("Nenhuma guia disponível para este personagem (as guias são da Horda)."))
-		end
+		list.content, list.scroll = content, scroll
 		local reset = CreateFrame("Button", nil, list, "UIPanelButtonTemplate")
 		reset:SetSize(180, 20)
 		reset:SetPoint("BOTTOM", 0, -24)
 		reset:SetText(T("Recomeçar guia ativa"))
 		reset:SetScript("OnClick", function()
-			if guide then Mod.cdb.progresso[guide.name] = nil; Mod:Start(guide.name) end
+			if guide then Mod.cdb.progresso[guide.name] = nil; guide.steps = nil; Mod:Start(guide.name); list:Hide() end
 		end)
-		content:SetHeight(y + 10)
 		tinsert(UISpecialFrames, "MagraoGuideList")
 	end
+	FillGuideList()
+	if list.scroll.SetVerticalScroll then list.scroll:SetVerticalScroll(0) end
 	list:Show()
 end
 
@@ -1225,6 +1826,8 @@ end
 ---------------------------------------------------------------------------
 -- A seta agora é do módulo Navegação, mas o avanço da guia ao chegar num
 -- waypoint continua aqui (funciona mesmo com a Navegação desligada).
+function Mod.GetSteps() return steps end
+Mod.StepWaypoint = StepWaypoint
 function Mod.GetTarget() return target end
 
 local function Distance(wp)
@@ -1240,20 +1843,36 @@ local function CheckArrival()
 	local wp = target
 	if not wp or not guide or not steps then return end
 	local d = Distance(wp)
+	if detour and detour.grind then
+		local st = steps[detour.grind]
+		for k, w in ipairs(st.wps) do
+			if w == wp and d and d <= math.max(w.radius or 0, 15) and not (st.upVisto and st.upVisto[k]) then
+				st.upVisto = st.upVisto or {}
+				st.upVisto[k] = true
+				RequestUpdate()
+				return
+			end
+		end
+	end
 	if not d or d > (wp.radius or 5) then return end
-	for _, j in ipairs(shown) do
+	local changed
+	-- o passo exigido (#requires) também conta, mesmo se não estiver na janela
+	local list = { PendingReq(steps[prog.step] or {}) }
+	for _, j in ipairs(shown) do list[#list + 1] = j end
+	for _, j in ipairs(list) do
 		local st = steps[j]
 		for k, w in ipairs(st.wps) do
 			if w == wp then
 				st.reached = st.reached or {}
-				st.reached[k] = true
-				if not w.intermediate and w.radius and st.arrive then st.arrived = true end
+				if not st.reached[k] and not (st.byGoal and not w.intermediate and #st.goals > 0) then st.reached[k] = true; changed = true end
+				if not w.intermediate and w.radius and st.arrive and not st.arrived and (not st.byGoal or k == #st.wps) then st.arrived = true; changed = true end
 			end
 		end
 	end
-	RequestUpdate()
+	if changed then RequestUpdate() end
 end
 Mod.CheckArrival = CheckArrival
+Mod.CreateWindow = CreateWindow
 
 local function CreateArrivalWatcher()
 	local f = CreateFrame("Frame")
@@ -1335,7 +1954,20 @@ function Mod:OnLoad()
 		if id then recent.turnin[id] = true end
 		RequestUpdate()
 	end)
-	M:On("TAXIMAP_OPENED", function() FlagCurrent("fp") end)
+	M:On("TAXIMAP_OPENED", function()
+		-- grava os voos que você conhece (as guias escolhem entre voar e ir a pé)
+		pcall(function()
+			local map = GetTaxiMapID and GetTaxiMapID()
+			local nodes = map and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and C_TaxiMap.GetAllTaxiNodes(map)
+			for _, n in ipairs(nodes or {}) do
+				if n.nodeID and (n.state == 0 or n.state == 1) then
+					Mod.cdb.voos = Mod.cdb.voos or {}
+					Mod.cdb.voos[n.nodeID] = true
+				end
+			end
+		end)
+		FlagCurrent("fp")
+	end)
 	M:On("HEARTHSTONE_BOUND", function() FlagCurrent("home") end)
 	M:On("MERCHANT_SHOW", function() FlagCurrent("vendor") end)
 	M:On("TRAINER_SHOW", function() FlagCurrent("trainer") end)
@@ -1354,7 +1986,7 @@ function Mod:OnLoad()
 end
 
 function Mod:OnOptionChanged(key)
-	if key == "escala" and win then win:SetScale(self.db.escala) end
+	if key == "escala" and win then win:SetScale(self.db.escala); PlaceItemButton() end
 	if key == "hardcore" or key == "casaLeiloes" then
 		if guide then guide.steps = nil; self:Start(guide.name) end
 	end
@@ -1366,9 +1998,18 @@ function Mod:OnLogin()
 	if name and byName[name] then
 		self:Start(name)
 		if not self.db.mostrarAoEntrar then win:Hide() end
+		-- terminou antes de sair do jogo: segue para a próxima
+		if prog.fim and prog.step > #steps and self.db.autoProxima then
+			C_Timer.After(3, function()
+				local n = guide and prog.fim and prog.step > #steps and Mod:NextGuide()
+				if n then M.Print("próxima guia: %s", n); Mod:Start(n) end
+			end)
+		end
 	elseif #registry > 0 then
 		C_Timer.After(5, function()
 			M.Print("guias da Horda prontas! Clique com o botão direito no ícone do minimapa ou digite |cffffd100/magrao guia|r.")
+			local rec = Mod:RecommendedGuide()
+			if rec then M.Print("guia recomendada para você: %s", rec) end
 		end)
 	end
 end

@@ -2567,7 +2567,7 @@ MagraoRegisterGuide("es", [[
 #version 11
 #group Guía de la Magrão Community (H)
 #subgroup Guía de subida rápida de nivel (Speedrun) 1-22
-#next 22-24 Laderas de Trabalomas
+#next 22-24 Laderas de Trabalomas;P:horde/05-stonetalon-mountains
 
 
 step
