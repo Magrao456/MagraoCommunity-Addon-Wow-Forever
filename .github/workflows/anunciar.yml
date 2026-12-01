@@ -1,0 +1,31 @@
+# Anuncia no Discord uma versão já publicada, sem publicar nada de novo.
+# Para usar: GitHub > Actions > "Anunciar no Discord" > Run workflow.
+name: Anunciar no Discord
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão (ex.: v1.3.4)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  anunciar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # pelo ambiente, e não colada no comando: o texto digitado não vira comando
+      - name: Anunciar
+        env:
+          VERSAO: ${{ inputs.versao }}
+          DISCORD_WEBHOOK_ATUALIZACOES: ${{ secrets.DISCORD_WEBHOOK_ATUALIZACOES }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          git rev-parse -q --verify "refs/tags/${VERSAO}" >/dev/null || { echo "A versão ${VERSAO} ainda não foi publicada."; exit 1; }
+          python3 .github/scripts/discord.py "${VERSAO}"

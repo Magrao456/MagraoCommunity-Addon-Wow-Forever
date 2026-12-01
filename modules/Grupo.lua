@@ -14,15 +14,12 @@ local T = M.T
 local Mod = M:NewModule("grupo", T("Procurar grupo"), {
 	enabled = true,
 	gritos = false, minutos = 15, soMeuNivel = true, funcao = "todas", avisarNovo = false,
-	pedido = "", marcarCaveira = false, marcarTroca = true,
+	pedido = "",
 })
 Mod.description = T("Junta numa janela os pedidos de grupo do chat (masmorra, função que falta, quem pediu), com filtros e botões para sussurrar, pedir convite e convidar. Digite /grupo.")
 
 Mod.options = {
 	{ type = "button", label = "Abrir a janela (/grupo)", func = function() Mod.Toggle(true) end },
-	{ type = "header", text = "Marcar o alvo do grupo" },
-	{ type = "check", key = "marcarCaveira", label = "Em grupo, pôr a caveira no monstro que eu bater", tip = "Vale para monstros e animais, nunca para jogadores. Se ele já tem uma marca de alguém, não mexe. Em raide só funciona se você for líder ou assistente." },
-	{ type = "check", key = "marcarTroca", label = "Mudar a caveira quando eu bater em outro", indent = 20, tip = "Desligado: a caveira fica no primeiro até ele morrer ou a luta acabar.", requires = function() return Mod.db.marcarCaveira end },
 	{ type = "header", text = "O que ler" },
 	{ type = "check", key = "gritos", label = "Ler também os gritos (/gritar) e o /dizer" },
 	{ type = "slider", key = "minutos", label = "Esconder pedidos com mais de (minutos)", min = 5, max = 60, step = 5 },
@@ -172,7 +169,7 @@ Mod.Sorted = Sorted
 local ROLE_TEXT = { tank = "Tanque", heal = "Cura", dps = "Dano" }
 
 local function OpenChat(text)
-	if ChatFrame_OpenChat then ChatFrame_OpenChat(text) end
+	M.OpenChat(text)
 end
 
 function Mod.Whisper(p) OpenChat("/w " .. p.name .. " ") end
@@ -415,6 +412,9 @@ function Mod.Toggle(show)
 end
 
 function Mod:OnLoad()
+	-- a marcação de alvo saiu (o jogo não deixa addon marcar): apaga o que ela guardou
+	for _, key in ipairs({ "marcarCaveira", "marcarTroca", "marcarBarra", "teclaCaveira", "marcaIcone", "tmForma", "tmOk" }) do self.db[key] = nil end
+	if MagraoCharDB and type(MagraoCharDB.grupo) == "table" then MagraoCharDB.grupo.golpes = nil end
 	M:On("CHAT_MSG_CHANNEL", function(_, text, author, _, _, _, _, _, _, _, _, _, guid) OnChat(text, author, guid) end)
 	for _, ev in ipairs({ "CHAT_MSG_YELL", "CHAT_MSG_SAY" }) do
 		M:On(ev, function(_, text, author, _, _, _, _, _, _, _, _, _, guid) if Mod.db.gritos then OnChat(text, author, guid) end end)

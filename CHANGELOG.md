@@ -3,6 +3,35 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.4
+
+### Chat (novo)
+- **Aparência**: hora nas mensagens, nome na cor da classe, tamanho da letra, rodinha e se o texto some. Começa em "Como está no jogo": nada muda até você escolher.
+- **Falar sem comandos**: botões em cima do chat para Região, Comércio, LFG, Guilda, Grupo, Dizer e Gritar. Clique, escreva e aperte Enter. Escolha quais aparecem na aba Chat.
+- **Copiar** por cima do próprio chat, com os links no fim: botãozinho no canto do chat ou `/copiar`.
+- **Aviso quando falam de você**: o seu nome ou palavras que você escolher, com som (desligado por padrão).
+
+### Anúncio (novo)
+- **Anunciar com um clique**: escreva a mensagem na aba Chat, escolha o canal (procurar grupo, geral, comércio, guilda ou grupo) e o addon lembra na hora certa. Aparece em cima do chat; `/anuncio` mostra na hora.
+- **Seguro**: nada é enviado sozinho. Limite de 5 minutos por canal, 1 minuto entre canais e 6 por hora, somando todos os personagens. Não aparece em combate, em masmorra nem ausente.
+
+### Guilda (novo)
+- **A janela da guilda do jogo melhorada** (tecla J, aba de membros): busca por nome, nota, zona ou patente; filtros de online, sumidos, classe e função; ordena clicando na coluna; notas, sussurrar e convidar ali mesmo.
+- A função (tanque, cura, dano) vem da nota pública.
+- O botão embaixo da janela volta para a lista do jogo, para promover, expulsar e mudar notas. Para desligar: aba Guilda.
+
+### Seta e guias
+- **Destino em outro continente**: em vez de sumir e dizer só "outro continente", a seta leva até o **zepelim ou navio certo** e diz qual pegar e para onde. Perto dele, avisa para esperar e mostra o tempo, se o horário já foi aprendido.
+- O chat avisa uma vez, a guia mostra "Primeiro: pegue o zepelim em...", e a linha do mapa vai até a torre. Escolhe o caminho mais curto da sua facção, com baldeação se precisar.
+
+### Correções
+- **Retirada a caveira automática em grupo**: o WoW Forever não deixa addon marcar o alvo, e ela abria a janela "ação bloqueada" ao bater num monstro. As opções dela saíram da aba Procurar grupo.
+- Os botões de sussurrar e pedir convite (Procurar grupo) e o link da missão na guia usam a caixa de digitar do jeito deste cliente.
+
+### Novidades
+- **Aviso de versão nova** no chat ao entrar no jogo, no idioma escolhido. O addon fica sabendo pelos outros jogadores que o usam (da 1.3.4 em diante). Para desligar: aba Sobre.
+- **Mensagem ao entrar**: agora diz "Magrão Community Tools carregado". O número da versão fica no título das janelas.
+
 ## v1.3.3
 
 ### Leilão (novo)

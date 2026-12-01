@@ -18,6 +18,8 @@ M.VERSION = GetMeta and GetMeta(ADDON, "Version") or "1.0"
 if type(M.VERSION) ~= "string" or M.VERSION:find("@", 1, true) then M.VERSION = "dev" end
 -- a tag já vem com "v" (v1.3.1): tira, para não aparecer "vv1.3.1"
 M.VERSION = M.VERSION:gsub("^[vV]", "")
+-- para mostrar nas janelas: a cópia de desenvolvimento não tem número
+M.VERSION_TEXT = M.VERSION == "dev" and "" or "v" .. M.VERSION
 
 ---------------------------------------------------------------------------
 -- Aparência: fundo das janelas e textos que não ficam um em cima do outro
@@ -148,6 +150,14 @@ function M.GetItemLevel(link)
 	if C_Item and C_Item.GetDetailedItemLevelInfo then return C_Item.GetDetailedItemLevelInfo(link) end
 	if GetDetailedItemLevelInfo then return GetDetailedItemLevelInfo(link) end
 	return select(4, M.GetItemInfo(link))
+end
+
+-- abre a caixa de digitar do jogo com um texto (neste cliente a função mudou de
+-- lugar). Só chamar a partir de um clique
+function M.OpenChat(text)
+	local fn = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+	if not fn then return false end
+	return (pcall(fn, text))
 end
 
 function M.SpellInfo(id)
@@ -370,7 +380,7 @@ M:On("PLAYER_LOGIN", function()
 		if mod.active then M:Call(mod, "OnLogin") end
 	end
 	if M.CreateMinimapButton then M:CreateMinimapButton() end
-	M.Print("v%s carregado. Digite |cffffd100/magrao|r para configurar.", M.VERSION)
+	DEFAULT_CHAT_FRAME:AddMessage(M.COLOR .. "Magrão Community Tools|r " .. T("carregado. Digite |cffffd100/magrao|r para configurar."))
 end)
 
 ---------------------------------------------------------------------------
@@ -451,7 +461,7 @@ end
 function MagraoCommunity_OnCompartmentEnter(_, frame)
 	local owner = type(frame) == "table" and frame or (MinimapCluster or UIParent)
 	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
-	GameTooltip:AddLine(M.COLOR .. "Magrão|r Community Addon  |cff888888v" .. M.VERSION .. "|r")
+	GameTooltip:AddLine(M.COLOR .. "Magrão|r Community Addon  |cff888888" .. M.VERSION_TEXT .. "|r")
 	GameTooltip:AddLine(" ")
 	for _, mod in ipairs(M.modules) do
 		local on = mod.db and mod.db.enabled ~= false
@@ -517,6 +527,8 @@ SlashCmdList.MAGRAO = function(msg)
 		if M.ShowAbandon then M.ShowAbandon() end
 	elseif cmd == "partiu" then
 		if M.byKey.transportes and M.byKey.transportes.active then M.byKey.transportes.ManualDeparture() end
+	elseif cmd == "chat" then
+		if M.byKey.chat and M.byKey.chat.active then M.byKey.chat.Report() end
 	elseif cmd == "icones" then
 		if M.QuestIconReport then M.QuestIconReport() end
 	elseif cmd == "grupo" or cmd == "lfg" then

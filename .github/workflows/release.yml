@@ -33,5 +33,6 @@ jobs:
       - name: Anunciar no Discord
         continue-on-error: true # se o Discord falhar, a versão continua publicada
         env:
+          DISCORD_WEBHOOK_ATUALIZACOES: ${{ secrets.DISCORD_WEBHOOK_ATUALIZACOES }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: bash .github/scripts/discord.sh "${GITHUB_REF_NAME}"
+        run: python3 .github/scripts/discord.py "${GITHUB_REF_NAME}"

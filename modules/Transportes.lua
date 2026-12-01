@@ -75,7 +75,13 @@ local function BuildRoutes()
 	end
 	return routes
 end
-function Mod.Routes() return routes or BuildRoutes() end
+function Mod.Routes()
+	if routes then return routes end
+	local r = BuildRoutes()
+	-- cedo demais, o jogo ainda não disse a facção: não guarda a lista pela metade
+	if not UnitFactionGroup("player") then routes = nil end
+	return r
+end
 
 local function MapToWorld(map, x, y)
 	if not C_Map.GetWorldPosFromMapPos then return nil end
@@ -93,6 +99,52 @@ local function SidePos(side)
 	return side.wx, side.wy, side.inst
 end
 local function SideName(side) return M.PlaceName and M.PlaceName(side.name) or side.name or "?" end
+
+-- caminho mais curto por zepelim ou navio de um continente a outro, com baldeação se
+-- precisar. Vale mesmo com o módulo desligado: são só os portos do mapa.
+-- Devolve o primeiro trecho { kind, from, to, wx, wy, inst, key, side, hops } ou nil
+function M.TransportRoute(inst, px, py, toInst, tx, ty)
+	if not (inst and toInst) or inst == toInst then return nil end
+	local best
+	local function Go(at, x, y, cost, hops, first, used)
+		if hops >= 3 or (best and cost >= best.cost) then return end
+		for key, r in pairs(Mod.Routes()) do
+			if not used[key] then
+				for i = 1, 2 do
+					local ax, ay, ai = SidePos(r.sides[i])
+					local bx, by, bi = SidePos(r.sides[3 - i])
+					if ax and bx and ai == at and bi ~= at then
+						local c = cost + math.sqrt((ax - x) ^ 2 + (ay - y) ^ 2) + 500 -- cada viagem custa tempo
+						local leg = first or { kind = r.kind, from = SideName(r.sides[i]), to = SideName(r.sides[3 - i]), map = r.sides[i].map, wx = ax, wy = ay, inst = ai, key = key, side = i }
+						if bi == toInst then
+							local total = c + (tx and math.sqrt((bx - tx) ^ 2 + (by - ty) ^ 2) or 0)
+							if not best or total < best.cost then best = { cost = total, leg = leg, hops = hops + 1 } end
+						else
+							used[key] = true
+							Go(bi, bx, by, c, hops + 1, leg, used)
+							used[key] = nil
+						end
+					end
+				end
+			end
+		end
+	end
+	Go(inst, px, py, 0, 0, nil, {})
+	if not best then return nil end
+	best.leg.hops = best.hops
+	return best.leg
+end
+
+-- este lugar do mundo tem zepelim ou navio? (masmorra e afins não)
+function M.IsTransportLand(inst)
+	for _, r in pairs(Mod.Routes()) do
+		for i = 1, 2 do
+			local _, _, si = SidePos(r.sides[i])
+			if si ~= nil and si == inst then return true end
+		end
+	end
+	return false
+end
 
 ---------------------------------------------------------------------------
 -- O que foi aprendido: MagraoDB.transportes[reino][rota]
@@ -491,6 +543,17 @@ local function Icon(key)
 	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	icons[key] = f
 	return f
+end
+
+-- para a seta: está na torre?, segundos até chegar ou partir, horário certo? (nil = não sei)
+function M.TransportWait(key, side)
+	if not Mod.active then return nil end
+	local s = Best(key)
+	if not s then return nil end
+	local now = FineNow()
+	local leave, arrive = NextAt(s, side, now)
+	local here = Phase(s, now).at == side
+	return here, here and leave or arrive, s.exact
 end
 
 -- linhas a mais na dica da torre ou do porto

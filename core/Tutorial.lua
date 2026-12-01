@@ -74,6 +74,7 @@ local TUTORIALS = {
 		{ title = "Marcar num ícone", text = "Num ícone do mapa basta um clique para marcar; outro clique no mesmo ícone desmarca. O botão direito na marcação também apaga." },
 		{ title = "Ir até...", text = "O botão |cffffd100Ir até...|r, no alto do mapa, segue alguém do grupo. A linha pontilhada mostra o caminho." },
 		{ title = "Comandos", text = "|cffffd100/caminho 45 60|r marca coordenadas da zona atual. |cffffd100/caminho missao|r vai até a entrega da missão selecionada. |cffffd100/caminho limpar|r apaga." },
+		{ title = "Outro continente", text = "Se o destino for em outro continente, a seta leva até o zepelim ou navio certo e diz qual pegar." },
 		{ title = "Ao morrer", text = "A seta amarela aponta para o seu corpo. Ao reviver, ela volta para o destino de antes." },
 		{ title = "Mortes do grupo", text = "Se alguém do seu grupo morrer, uma caveira com o nome dele fica no lugar, no mapa e no minimapa (longe, ela fica na borda do minimapa apontando a direção). Clique na caveira do mapa para pôr a seta até o corpo." },
 	} },
@@ -95,7 +96,6 @@ local TUTORIALS = {
 		{ title = "Cada linha", text = "Cada linha mostra há quanto tempo foi o pedido, se é um |cffffd100Grupo|r procurando gente ou um |cff80c0ffJogador|r procurando grupo, a masmorra (verde = do seu nível), a função que falta e quem pediu." },
 		{ title = "Botões", text = "|cffffd100Sussurrar|r e |cffffd100Pedir convite|r abrem o chat com o texto pronto: você confere e aperta Enter. |cffffd100Convidar|r chama o jogador para o seu grupo." },
 		{ title = "Filtros", text = "Busque por palavra, mostre só as masmorras do seu nível e escolha a sua função: aparecem só os grupos que precisam de você." },
-		{ title = "Caveira no alvo", text = "Ligue |cffffd100Em grupo, pôr a caveira no monstro que eu bater|r nesta aba: ele fica marcado para todo o grupo." },
 		{ title = "Seu pedido", text = "Escreva o seu pedido embaixo e clique em |cffffd100Publicar no canal|r para mandar no canal de procurar grupo (você precisa estar nele)." },
 	} },
 	mapaMissoes = { title = "Tutorial: Missões no mapa", steps = {
@@ -110,6 +110,18 @@ local TUTORIALS = {
 		{ title = "No mapa", text = "Depois disso o ícone anda pela rota no mapa. Com o mouse na torre você vê em quanto tempo chega o próximo. Ícone apagado: horário só estimado.", action = A.map },
 		{ title = "Acertar o horário", text = "Se desacertar (reinício do servidor, outra camada), a próxima viagem corrige. Ou digite |cffffd100/magrao partiu|r na torre, na hora em que ele sair." },
 		{ title = "Compartilhar", text = "Ligue a troca de horários com o grupo e a guilda: um viaja e todos que usam o addon veem." },
+	} },
+	guilda = { title = "Tutorial: Guilda", steps = {
+		{ title = "Abrir", text = "Abra a janela da guilda do jogo (tecla |cffffd100J|r), na aba de membros: a lista melhorada fica dentro dela." },
+		{ title = "Filtros", text = "Busque por nome, nota, zona ou patente. Mostre só quem está online, os sumidos, uma classe ou uma função. Clique no título de uma coluna para ordenar." },
+		{ title = "Lista do jogo", text = "O botão embaixo da janela volta para a lista do jogo, para promover, expulsar e mudar notas." },
+	} },
+	chat = { title = "Tutorial: Chat", steps = {
+		{ title = "Falar sem comandos", text = "Em cima do chat há um botão para cada canal. Clique em |cffffd100Região|r, escreva e aperte Enter: todos da zona leem. Botão apagado: esse canal não está disponível agora." },
+		{ title = "Aparência", text = "Hora nas mensagens, cor da classe, tamanho da letra e se o texto some. Enquanto estiver em |cffffd100Como está no jogo|r, o addon não mexe." },
+		{ title = "Copiar", text = "|cffffd100/copiar|r (ou o botãozinho no canto do chat) mostra o texto por cima do chat, com os links no fim, para copiar com Ctrl + C." },
+		{ title = "Quando falam de você", text = "O addon avisa, com som, quando escrevem o seu nome ou as palavras que você escolher." },
+		{ title = "Anúncio", text = "Escreva a mensagem e escolha o canal. Na hora certa aparece, em cima do chat, o botão |cffffd100Anunciar|r. Nada é enviado sozinho, e os limites protegem você de spam." },
 	} },
 	vendas = { title = "Tutorial: Vendas", steps = {
 		{ title = "Vendas automáticas", text = "Ao abrir um vendedor, o addon vende o lixo e conserta o equipamento sozinho." },

@@ -89,6 +89,37 @@ local function PlayerWorld()
 	if x and (x ~= 0 or y ~= 0) and not Secret(x) then return MapToWorld(mapID, x, y) end
 end
 
+-- destino em outro continente: o trecho de zepelim ou navio para chegar lá, ou nil.
+-- Guarda por 1 segundo (a seta pergunta a cada quadro)
+local routeCache = setmetatable({}, { __mode = "k" })
+local function Route(wp)
+	local c = routeCache[wp]
+	if c and GetTime() - c.t < 1 then return c.leg, c.land end
+	c = { t = GetTime() }
+	local px, py, inst = PlayerWorld()
+	local wx, wy, winst = wp.wx, wp.wy, wp.inst
+	if wp.unit then wx, wy, winst = UnitWorld(wp.unit) end
+	if px and wx and winst and inst and winst ~= inst and M.TransportRoute then
+		c.leg = M.TransportRoute(inst, px, py, winst, wx, wy)
+		c.land = M.IsTransportLand(inst) -- dentro de masmorra não há o que sugerir
+		if c.leg then c.leg.label, c.leg.source = wp.label, wp.source end
+	end
+	routeCache[wp] = c
+	return c.leg, c.land
+end
+Mod.Route = Route
+
+local function RouteText(leg)
+	return (leg.kind == "zeppelin" and T("Pegue o zepelim em %s para %s") or T("Pegue o navio em %s para %s")):format(leg.from, leg.to)
+end
+
+-- a guia usa para mostrar o aviso na janela dela
+function M.NavRouteText(source)
+	local e = source and M.NavGetEntry(source)
+	local leg = e and Route(e)
+	return leg and RouteText(leg) or nil
+end
+
 local function Compute(wp)
 	local px, py, inst = PlayerWorld()
 	if not px then return nil, nil, "nopos" end
@@ -317,6 +348,39 @@ local function UpdateArrow(self, wp)
 	local label = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
 	if self == personal then label = T("|cffffd100Minha marcação|r") .. (label ~= "" and ("\n" .. label) or "") end
 	self.label:SetText(label)
+	-- outro continente: a seta leva até o zepelim ou navio certo
+	local leg, land
+	if why == "far" then leg, land = Route(wp) end
+	if why == "far" and (leg or land) and self.told ~= wp then
+		self.told = wp
+		local name = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
+		if M.IsSecret(name) then name = "" end
+		name = name:gsub("\n", " ")
+		if leg then
+			M.Print("%s fica em outro continente. %s.", name ~= "" and name or T("O destino"), RouteText(leg))
+			if leg.hops > 1 then M.Print("São %d viagens; a seta mostra uma de cada vez.", leg.hops) end
+		else
+			M.Print("%s fica em outro continente, e não conheço zepelim ou navio daqui até lá.", name ~= "" and name or T("O destino"))
+		end
+	elseif d then
+		self.told = nil
+	end
+	if leg then
+		local ld, lrot = Compute(leg)
+		local near = ld and ld <= 60
+		local text = near and ((leg.kind == "zeppelin" and T("Espere aqui o zepelim para %s") or T("Espere aqui o navio para %s")):format(leg.to)) or RouteText(leg)
+		if M.TransportWait then
+			local here, sec, exact = M.TransportWait(leg.key, leg.side)
+			if sec then
+				local clock = (exact and "" or "~") .. ("%d:%02d"):format(math.floor(sec / 60), math.floor(sec % 60))
+				text = text .. "\n" .. (here and T("está na torre, parte em %s") or T("chega em %s")):format(clock)
+			end
+		end
+		self.label:SetText("|cffff9020" .. text .. "|r" .. (label ~= "" and ("\n" .. label) or ""))
+		if lrot then self.tex:SetRotation(lrot); self.tex:Show() else self.tex:Hide() end
+		self.dist:SetText(ld and ("|cffff9020" .. M.FormatDistance(ld) .. "|r") or T("|cffff9020outro continente|r"))
+		return
+	end
 	if not d then
 		self.tex:Hide()
 		self.dist:SetText(why == "far" and T("|cffff9020outro continente|r") or T("|cff999999sem posição aqui|r"))
@@ -384,7 +448,7 @@ local function BuildArrow(name, posKey, isPersonal)
 	a.label = a:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	a.label:SetPoint("TOP", a.dist, "BOTTOM", 0, -2)
 	a.label:SetWidth(220)
-	if a.label.SetMaxLines then a.label:SetMaxLines(isPersonal and 3 or 2) end
+	if a.label.SetMaxLines then a.label:SetMaxLines(5) end
 	a:Hide()
 	return a
 end
@@ -488,7 +552,14 @@ local function HideDots() HideLine(lines.main); HideLine(lines.pessoal) end
 local function DrawOne(L, e)
 	local c = Child()
 	local px, py, tx, ty
-	if Mod.db.linha and e then px, py, tx, ty = LinePoints(Map:GetMapID(), e) end
+	if Mod.db.linha and e then
+		px, py, tx, ty = LinePoints(Map:GetMapID(), e)
+		-- destino em outro continente: a linha vai até a torre ou o porto
+		if not px then
+			local leg = Route(e)
+			if leg then px, py, tx, ty = LinePoints(Map:GetMapID(), leg) end
+		end
+	end
 	if not px then HideLine(L); return 0 end
 	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
 	if not s or s <= 0 then s = 1 end

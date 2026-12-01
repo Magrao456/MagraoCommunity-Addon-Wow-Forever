@@ -46,7 +46,8 @@ modules\Navegacao.lua
 modules\Masmorras.lua
 modules\Raros.lua
 modules\Grupo.lua
-modules\Marca.lua
+modules\Chat.lua
+modules\Guilda.lua
 modules\MapaMissoes.lua
 modules\DetalhesMissao.lua
 modules\Transportes.lua
@@ -64,6 +65,7 @@ modules\Experiencia.lua
 modules\Tempo.lua
 modules\Guias.lua
 modules\Sobre.lua
+modules\Versao.lua
 
 guias\pt\Horda-01-12_Durotar.lua
 guias\pt\Horda-01-14_Tirisfal.lua

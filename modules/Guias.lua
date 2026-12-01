@@ -1011,7 +1011,7 @@ local function LinkQuest(id)
 		link = ("|cffffff00|Hquest:%d:%d|h[%s]|h|r"):format(id, UnitLevel("player") or 1, QuestTitle(id))
 	end
 	if ChatEdit_InsertLink and ChatEdit_InsertLink(link) then return true end
-	if ChatFrame_OpenChat then ChatFrame_OpenChat(link); return true end
+	if M.OpenChat(link) then return true end
 	return false
 end
 Mod.LinkQuest = LinkQuest
@@ -1166,6 +1166,12 @@ local function Render()
 			end
 			if not any then out[#out + 1] = DOT .. T("Mate os inimigos em volta da seta."); owner[#out] = detour.grind end
 		end
+	end
+	-- passo em outro continente: primeiro o zepelim ou navio
+	local travel = steps[cur] and M.NavRouteText and M.NavRouteText("guia")
+	if travel then
+		out[#out + 1] = "|cffff9020" .. T("Primeiro:") .. " " .. travel .. ".|r"
+		owner[#out] = cur
 	end
 	for _, j in ipairs(shown) do
 		if j ~= cur then Add(j, true) end

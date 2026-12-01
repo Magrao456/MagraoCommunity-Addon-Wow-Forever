@@ -10,13 +10,14 @@ local T = M.T
 
 local Mod = M:NewModule("sobre", T("Sobre"), {
 	enabled = true,
-	mostrarAoEntrar = true, novidadesAoAtualizar = true,
+	mostrarAoEntrar = true, novidadesAoAtualizar = true, avisarVersao = true,
 })
 Mod.description = T("Janela de boas-vindas com quem criou o addon, o Discord da comunidade, as novidades de cada versão e um resumo de tudo que o addon tem.")
 
 Mod.options = {
 	{ type = "check", key = "mostrarAoEntrar", label = "Mostrar a janela de boas-vindas ao entrar no jogo" },
 	{ type = "check", key = "novidadesAoAtualizar", label = "Mostrar as novidades quando o addon atualizar", tip = "Uma telinha com o resumo do que mudou, uma vez só a cada versão nova." },
+	{ type = "check", key = "avisarVersao", label = "Avisar no chat quando houver versão nova", tip = "Ao entrar no jogo. O addon fica sabendo pelos outros jogadores que o usam (guilda, grupo ou por perto)." },
 	{ type = "button", label = "Ver as novidades desta versão", func = function() M.ShowNews() end },
 	{ type = "button", label = "Abrir agora", func = function() M.ShowWelcome() end },
 }
@@ -44,6 +45,15 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.4" },
+	{ "t", "· Chat (novo): no próprio chat, aparência, copiar texto e links, e aviso quando falam de você." },
+	{ "t", "· Falar sem comandos (novo): botões em cima do chat para Região, Comércio, LFG, Guilda, Grupo e Dizer." },
+	{ "t", "· Anúncio (novo): escreva a mensagem, o addon lembra e você dá um clique. Com proteção contra spam. Comando /anuncio." },
+	{ "t", "· Guilda (novo): a janela da guilda do jogo ganhou busca, filtros, ordenação, função pela nota e quem está sumido." },
+	{ "t", "· Retirada a caveira automática em grupo: o jogo não deixa addon marcar o alvo, e ela abria a janela \"ação bloqueada\"." },
+	{ "t", "· Aviso no chat, no seu idioma, quando houver uma versão nova do addon." },
+	{ "t", "· Destino em outro continente: a seta leva até o zepelim ou navio certo e diz qual pegar, com o tempo quando ela souber." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.3" },
 	{ "t", "· Leilão (novo): o preço de cada item aparece na dica, e a bolsa é consultada sozinha com o leilão aberto." },
 	{ "t", "· \"Vender meus itens\": no leilão, anuncia a bolsa pelo menor preço, um clique por item." },
@@ -162,6 +172,8 @@ local TUDO = {
 	{ "t", "· |cffffd100/grupo|r: pedidos de grupo do chat numa janela, com filtros." },
 	{ "t", "· Caveira no mapa e no minimapa onde alguém do grupo morreu." },
 	{ "t", "· Zepelins e navios andando no mapa, depois de uma viagem. |cffffd100/magrao partiu|r acerta o horário." },
+	{ "t", "· Chat: aparência, copiar (|cffffd100/copiar|r), aviso quando falam de você e anúncio com lembrete (|cffffd100/anuncio|r)." },
+	{ "t", "· Guilda: a janela da guilda do jogo com busca, filtros, notas e quem está sumido." },
 	{ "h", "Tutoriais" },
 	{ "t", "· |cffffd100/magrao tutorial|r e o botão Tutorial de cada aba das configurações." },
 	{ "h", "Comandos" },
@@ -225,7 +237,7 @@ local function CreateWelcome()
 	win:SetScript("OnDragStop", win.StopMovingOrSizing)
 	local title = win.TitleText or win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	if not win.TitleText then title:SetPoint("TOP", 0, -5) end
-	title:SetText("|cffff8000Magrão|r Community Addon  v" .. (M.VERSION or ""))
+	title:SetText("|cffff8000Magrão|r Community Addon  " .. M.VERSION_TEXT)
 
 	-- abas
 	win.tabs = {}
@@ -334,6 +346,7 @@ end
 -- o primeiro bloco de NOVIDADES é sempre a versão atual; o título dele diz se
 -- esta versão já foi vista (conta inteira, todos os personagens)
 local function NewsKey() return NOVIDADES[1] and NOVIDADES[1][2] or "" end
+function M.NewsVersion() return NewsKey():match("%d+%.%d+%.%d+") end
 function NewsSeen()
 	MagraoDB.novidadesVista = NewsKey()
 	if M.UpdateNewsIcon then M.UpdateNewsIcon() end -- apaga o "!" da janela de opções

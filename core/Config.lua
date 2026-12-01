@@ -7,7 +7,7 @@
 local _, M = ...
 local T = M.T
 
-local WIDTH, HEIGHT = 780, 630
+local WIDTH, HEIGHT = 780, 670
 local CW = 520 -- largura útil do conteúdo
 local frame, scroll, reloadBar, credit
 local pages, catButtons = {}, {}
@@ -338,6 +338,36 @@ function Build.itemlist(page, opt)
 	return f
 end
 
+-- Caixa de texto: Enter ou clicar fora salva, Esc cancela
+function Build.input(page, opt)
+	local f = CreateFrame("Frame", nil, page)
+	f:SetSize(CW, 46)
+	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	label:SetPoint("TOPLEFT", 4, 0)
+	label:SetText(opt.label)
+	local e = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+	e:SetSize(CW - 40, 20)
+	e:SetPoint("TOPLEFT", 10, -18)
+	e:SetAutoFocus(false)
+	e:SetMaxLetters(opt.max or 255)
+	e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	e:SetScript("OnEscapePressed", function(self)
+		self:SetText(GetValue(opt) or "")
+		self:ClearFocus()
+	end)
+	e:SetScript("OnEditFocusLost", function(self)
+		local v = self:GetText() or ""
+		if v ~= (GetValue(opt) or "") then SetValue(opt, v) end
+	end)
+	Tooltip(e, opt)
+	f.box = e
+	f.Refresh = function()
+		-- não troca o texto enquanto o jogador escreve
+		if not (e.HasFocus and e:HasFocus()) then e:SetText(GetValue(opt) or "") end
+	end
+	return f
+end
+
 ---------------------------------------------------------------------------
 -- Páginas
 ---------------------------------------------------------------------------
@@ -468,7 +498,7 @@ local GROUPS = {
 	{ keys = { "geral" } },
 	{ title = "Mapa e caminho", keys = { "mapa", "mapaMissoes", "navegacao", "raros", "transportes" } },
 	{ title = "Missões e nível", keys = { "guias", "missoes", "experiencia", "tempo", "treino" } },
-	{ title = "Grupo e masmorras", keys = { "masmorra", "grupo" } },
+	{ title = "Grupo e masmorras", keys = { "masmorra", "grupo", "guilda", "chat" } },
 	{ title = "Itens e ouro", keys = { "bolsas", "saque", "melhorias", "vendas", "destruir", "leilao" } },
 }
 local ICONS = {
@@ -476,7 +506,7 @@ local ICONS = {
 	raros = "INV_Misc_Head_Dragon_01", guias = "INV_Misc_Book_09", missoes = "INV_Scroll_03", experiencia = "Spell_ChargePositive",
 	tempo = "INV_Misc_PocketWatch_01", treino = "INV_Misc_Book_11", masmorra = "INV_Misc_Key_03", grupo = "INV_Misc_GroupLooking",
 	bolsas = "INV_Misc_Bag_08", saque = "INV_Misc_Bag_10", vendas = "INV_Misc_Coin_01", destruir = "INV_Misc_Bone_HumanSkull_01",
-	leilao = "INV_Hammer_15", melhorias = "INV_Chest_Plate06", transportes = "INV_Misc_EngGizmos_03", sobre = "INV_Misc_QuestionMark",
+	leilao = "INV_Hammer_15", melhorias = "INV_Chest_Plate06", transportes = "INV_Misc_EngGizmos_03", chat = "INV_Misc_Note_04", guilda = "INV_Shirt_GuildTabard_01", sobre = "INV_Misc_QuestionMark",
 }
 local function Icon(key) return "Interface\\Icons\\" .. (ICONS[key] or "INV_Misc_Gear_01") end
 
@@ -685,7 +715,7 @@ local function CreateConfig()
 	tinsert(UISpecialFrames, "MagraoConfigFrame")
 	local title = frame.TitleText or frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	if not frame.TitleText then title:SetPoint("TOP", 0, -5) end
-	title:SetText(M.COLOR .. "Magrão|r Community Addon  |cff888888v" .. M.VERSION .. "|r")
+	title:SetText(M.COLOR .. "Magrão|r Community Addon  |cff888888" .. M.VERSION_TEXT .. "|r")
 
 	-- menu lateral
 	local side = CreateFrame("Frame", nil, frame, "BackdropTemplate")
