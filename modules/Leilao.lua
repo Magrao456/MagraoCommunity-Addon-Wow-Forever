@@ -80,6 +80,8 @@ local function Decode(s)
 	end
 	return t
 end
+-- avisa quem mostra valores (janela do personagem, Inspecionar)
+local function Changed() if M.AuctionPricesChanged then M.AuctionPricesChanged() end end
 local function Encode(t)
 	local out = {}
 	for sub, e in pairs(t) do out[#out + 1] = ("%d,%.0f,%d,%d"):format(sub, e.price, e.seen, e.gone) end
@@ -103,6 +105,7 @@ local function SaveGone(id, sub)
 	e.gone = Now()
 	t[sub] = e
 	place[id] = Encode(t)
+	Changed()
 end
 local function Put(seen, id, sub, price)
 	local s = seen[id]
@@ -112,6 +115,7 @@ end
 local function SaveAll(seen, part)
 	local n = 0
 	for id, subs in pairs(seen) do Save(id, subs, part); n = n + 1 end
+	if n > 0 then Changed() end
 	return n
 end
 
@@ -166,8 +170,8 @@ end
 -- preço por unidade para outros módulos (nil = não sabe)
 function M.AuctionPrice(id, link)
 	if not Mod.data then return nil end
-	local price, seen = Lookup(id, link)
-	if price and price > 0 then return price, seen * 60 + EPOCH end
+	local price, seen, _, from = Lookup(id, link)
+	if price and price > 0 then return price, seen * 60 + EPOCH, from end
 end
 
 function Mod.Clear()
@@ -175,6 +179,7 @@ function Mod.Clear()
 	wipe(Mod.data)
 	wipe(Mod.alias)
 	place = Store(MyFaction(), true)
+	Changed()
 	M.Print("preços do leilão apagados.")
 end
 

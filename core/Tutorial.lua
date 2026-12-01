@@ -160,7 +160,8 @@ local TUTORIALS = {
 		{ title = "Bolsas unificadas", text = "Aperte |cffffd100B|r: todas as bolsas, inclusive as de profissão, numa janela só.", action = A.bags },
 		{ title = "Buscar e organizar", text = "Digite na busca para achar um item. Os botões do topo organizam as bolsas." },
 		{ title = "Banco", text = "No banco, os baús também aparecem numa janela única." },
-		{ title = "Valores", text = "O rodapé mostra quanto o inventário vale no vendedor, e a moedinha marca o que será vendido como lixo. A janela do personagem mostra o valor do equipamento." },
+		{ title = "Valores", text = "O rodapé mostra quanto o inventário vale no vendedor, e a moedinha marca o que será vendido como lixo." },
+		{ title = "GS e valor do equipamento", text = "No pé do personagem (e no Inspecionar), uma plaquinha mostra o GS, o nível médio dos itens e quanto o equipamento vale pelo leilão. O valor se atualiza sozinho ao escanear o leilão. Passe o mouse em cima para os detalhes." },
 		{ title = "Ajustes", text = "Colunas, escala, borda pela qualidade e nível dos equipamentos: tudo nesta aba." },
 	} },
 	treino = { title = "Tutorial: Treino", steps = {

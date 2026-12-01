@@ -10,7 +10,7 @@ local Mod = M:NewModule("bolsas", T("Bolsas"), {
 	enabled = true, banco = true,
 	colunas = 10, colunasBanco = 14, escala = 1,
 	bordaQualidade = true, nivelItem = true, iconeLixo = true, contagemTooltip = true,
-	valorBolsas = true, valorEquipado = true,
+	valorBolsas = true, valorEquipado = true, valorLeilao = true, gs = true,
 	pos = {},
 })
 Mod.description = T("Junta todas as bolsas (e o banco) numa janela única, com busca e organização.")
@@ -26,10 +26,12 @@ Mod.options = {
 	{ type = "check", key = "nivelItem", label = "Mostrar nível do item em equipamentos" },
 	{ type = "check", key = "iconeLixo", label = "Moedinha nos itens que serão vendidos (lixo)" },
 	{ type = "check", key = "contagemTooltip", label = "Tooltip mostra quantos itens seus outros personagens têm" },
-	{ type = "header", text = "Valor dos itens (preço de venda ao NPC)" },
-	{ type = "check", key = "valorBolsas", label = "Mostrar quanto vale o inventário (rodapé das bolsas e do banco)" },
+	{ type = "header", text = "Valor dos itens e GearScore" },
+	{ type = "check", key = "valorBolsas", label = "Mostrar quanto vale o inventário no vendedor (rodapé das bolsas e do banco)" },
 	{ type = "check", key = "valorEquipado", label = "Mostrar quanto vale o equipamento (janela do personagem e Inspecionar)" },
-	{ type = "text", text = "Só informativo: soma o preço que um vendedor pagaria. Digite |cffffd100/magrao valor|r para ver no chat." },
+	{ type = "check", key = "valorLeilao", label = "Valor do equipamento pelo preço do leilão", tip = "Usa o menor preço que o addon viu no leilão. Item sem preço lá (ou que vale mais no vendedor) conta pelo vendedor.", requires = function() return Mod.db.valorEquipado end },
+	{ type = "check", key = "gs", label = "Mostrar o GS (GearScore) seu e de quem você inspecionar", tip = "O mesmo cálculo do GearScoreLite: nível, qualidade e espaço de cada item. Passe o mouse em cima para ver os detalhes." },
+	{ type = "text", text = "Digite |cffffd100/magrao valor|r para ver os valores e o seu GS no chat." },
 	{ type = "button", label = "Resetar posição das janelas", func = function() wipe(Mod.db.pos); Mod:ApplyPositions() end },
 }
 
@@ -187,16 +189,103 @@ function M.BagsValue(bags)
 end
 
 local FIRST_SLOT, LAST_SLOT = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
+local function SafeLink(unit, slot)
+	local ok, link = pcall(GetInventoryItemLink, unit, slot)
+	if ok and link and not M.IsSecret(link) and type(link) == "string" then return link end
+end
+
+-- valor, itens carregando e detalhes: quanto veio do leilão e quanto do vendedor
 function M.EquippedValue(unit)
 	local total, pending = 0, 0
+	local d = { ah = 0, nAh = 0, npc = 0, nNpc = 0, from = 0 }
 	for slot = FIRST_SLOT, LAST_SLOT do
-		local link = GetInventoryItemLink(unit, slot)
+		local link = SafeLink(unit, slot)
 		if link then
 			if not M.GetItemInfo(link) then pending = pending + 1 end
-			total = total + SellPrice(link)
+			local npc = SellPrice(link)
+			local price, seen, from
+			if Mod.db.valorLeilao and M.AuctionPrice then price, seen, from = M.AuctionPrice(tonumber(link:match("item:(%d+)")), link) end
+			if price and price > npc then
+				total, d.ah, d.nAh = total + price, d.ah + price, d.nAh + 1
+				if from then d.from = d.from + 1 end
+				if seen and (not d.old or seen < d.old) then d.old = seen end
+			else
+				total, d.npc, d.nNpc = total + npc, d.npc + npc, d.nNpc + 1
+			end
 		end
 	end
-	return total, pending
+	return total, pending, d
+end
+
+---------------------------------------------------------------------------
+-- GS (GearScore): fórmula do GearScoreLite, a mais usada, para o número bater com o
+-- dos outros jogadores. Nível do item, qualidade e peso do espaço.
+---------------------------------------------------------------------------
+local GS_SLOT = {
+	INVTYPE_HEAD = 1, INVTYPE_CHEST = 1, INVTYPE_ROBE = 1, INVTYPE_LEGS = 1,
+	INVTYPE_SHOULDER = 0.75, INVTYPE_HAND = 0.75, INVTYPE_WAIST = 0.75, INVTYPE_FEET = 0.75,
+	INVTYPE_WRIST = 0.5625, INVTYPE_NECK = 0.5625, INVTYPE_CLOAK = 0.5625, INVTYPE_FINGER = 0.5625, INVTYPE_TRINKET = 0.5625,
+	INVTYPE_2HWEAPON = 2, INVTYPE_WEAPON = 1, INVTYPE_WEAPONMAINHAND = 1, INVTYPE_WEAPONOFFHAND = 1, INVTYPE_SHIELD = 1, INVTYPE_HOLDABLE = 1,
+	INVTYPE_RANGED = 0.3164, INVTYPE_RANGEDRIGHT = 0.3164, INVTYPE_THROWN = 0.3164, INVTYPE_RELIC = 0.3164,
+}
+local GS_LOW = { { 0, 2.25 }, { 8, 2 }, { 0.75, 1.8 }, { 26, 1.2 } }
+local GS_HIGH = { nil, { 73, 1 }, { 81.375, 0.8125 }, { 91.45, 0.65 } }
+local function Score(quality, level, equipLoc)
+	local mod = GS_SLOT[equipLoc or ""]
+	if not (mod and quality and level) then return nil end
+	local k = 1
+	if quality == 5 then quality, k = 4, 1.3
+	elseif quality <= 1 then quality, k = 2, 0.005
+	elseif quality > 5 then quality = 3 end
+	local f = (level > 120 and GS_HIGH or GS_LOW)[quality]
+	if not f then return 0 end
+	return math.max(0, math.floor((level - f[1]) / f[2] * mod * 1.8618 * k))
+end
+M.ItemScore = Score
+
+-- GS, nível médio dos itens, itens que ainda carregam, quantos itens contaram
+function M.GearScore(unit)
+	local total, levels, n, pending = 0, 0, 0, 0
+	local _, class = UnitClass(unit)
+	if M.IsSecret(class) then class = nil end
+	local function Info(slot)
+		local link = SafeLink(unit, slot)
+		if not link then return nil end
+		local name, _, quality, base, _, _, _, _, loc = M.GetItemInfo(link)
+		if not name then pending = pending + 1; return nil end
+		local ok, level = pcall(M.GetItemLevel, link)
+		if not ok or M.IsSecret(level) or type(level) ~= "number" then level = base end
+		return quality, level, loc
+	end
+	local _, _, mainLoc = Info(16)
+	local _, _, offLoc = Info(17)
+	pending = 0
+	local both = mainLoc == "INVTYPE_2HWEAPON" or offLoc == "INVTYPE_2HWEAPON"
+	for slot = 1, 18 do
+		if slot ~= 4 then -- camisa não conta (tabardo é o 19)
+			local quality, level, loc = Info(slot)
+			local sc = quality and Score(quality, level, loc)
+			if sc then
+				n, levels = n + 1, levels + (level or 0)
+				if class == "HUNTER" then
+					if slot == 16 or slot == 17 then sc = math.floor(sc * 0.3164)
+					elseif slot == 18 then sc = math.floor(sc * 5.3224) end
+				end
+				-- arma de duas mãos numa das mãos e outra coisa na outra: meio peso cada
+				if both and offLoc and mainLoc and (slot == 16 or slot == 17) then sc = math.floor(sc * 0.5) end
+				total = total + sc
+			end
+		end
+	end
+	return total, n > 0 and levels / n or 0, pending, n
+end
+
+local GS_COLOR = { { 200, "9d9d9d" }, { 400, "ffffff" }, { 600, "1eff00" }, { 800, "0070dd" }, { 1000, "a335ee" } }
+local function GSText(gs)
+	for _, c in ipairs(GS_COLOR) do
+		if gs < c[1] then return "|cff" .. c[2] .. gs .. "|r" end
+	end
+	return "|cffff8000" .. gs .. "|r"
 end
 
 local function UpdateFooter(win)
@@ -230,51 +319,151 @@ end
 -- Texto de valor na janela do personagem e na de Inspecionar
 local function ValueLabel(parent, name)
 	local f = CreateFrame("Frame", name, parent)
-	f:SetSize(220, 16)
-	f:SetFrameLevel(parent:GetFrameLevel() + 20)
-	f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	f.text:SetAllPoints()
-	f.text:SetJustifyH("LEFT")
+	f:SetSize(176, 42)
+	-- plaquinha escura com fio dourado em cima e embaixo, sumindo para os lados
+	f.bg = f:CreateTexture(nil, "BACKGROUND")
+	f.bg:SetAllPoints()
+	f.bg:SetColorTexture(0, 0, 0, 0.6)
+	local function Line(point, y)
+		local l = f:CreateTexture(nil, "BORDER")
+		l:SetHeight(1)
+		l:SetPoint(point .. "LEFT", 0, y)
+		l:SetPoint(point .. "RIGHT", 0, y)
+		l:SetColorTexture(0.85, 0.65, 0.2, 0.55)
+		return l
+	end
+	Line("TOP", 0)
+	Line("BOTTOM", 0)
+	f.rows = {}
+	for i = 1, 2 do
+		local r = {}
+		r.left = f:CreateFontString(nil, "OVERLAY", i == 1 and "GameFontNormal" or "GameFontNormalSmall")
+		r.right = f:CreateFontString(nil, "OVERLAY", i == 1 and "GameFontHighlight" or "GameFontHighlightSmall")
+		r.left:SetJustifyH("LEFT")
+		r.right:SetJustifyH("RIGHT")
+		M.OneLine(r.left)
+		M.OneLine(r.right)
+		f.rows[i] = r
+	end
+	f:EnableMouse(true)
+	f:SetScript("OnEnter", function(self)
+		if not self.unit then return end
+		local v, _, d = M.EquippedValue(self.unit)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		if Mod.db.gs then
+			local gs, level, _, n = M.GearScore(self.unit)
+			GameTooltip:AddDoubleLine(T("GS (GearScore)"), GSText(gs), 1, 0.82, 0)
+			GameTooltip:AddDoubleLine((T("Nível médio de %d itens")):format(n), ("%.1f"):format(level), 1, 1, 1, 1, 1, 1)
+		end
+		if Mod.db.valorEquipado then
+			GameTooltip:AddDoubleLine(T("Equipamento"), M.Money(v), 1, 0.82, 0, 1, 1, 1)
+			if d.nAh > 0 then GameTooltip:AddDoubleLine((T("Pelo leilão (%d)")):format(d.nAh), M.Money(d.ah), 1, 1, 1, 1, 1, 1) end
+			if d.nNpc > 0 then GameTooltip:AddDoubleLine((T("Pelo vendedor (%d)")):format(d.nNpc), M.Money(d.npc), 1, 1, 1, 1, 1, 1) end
+			if d.from > 0 then GameTooltip:AddLine((T("%d com o preço de outro sufixo do mesmo item")):format(d.from), 0.7, 0.7, 0.7, true) end
+			if d.old then
+				local min = math.max(0, math.floor((time() - d.old) / 60))
+				local age = min < 60 and (T("há %d min")):format(min) or min < 1440 and (T("há %d h")):format(math.floor(min / 60)) or (T("há %d d")):format(math.floor(min / 1440))
+				GameTooltip:AddLine((T("Preço mais velho: %s")):format(age), 0.7, 0.7, 0.7)
+			elseif Mod.db.valorLeilao then
+				GameTooltip:AddLine(T("Abra o leilão e use Escanear tudo para pegar os preços."), 0.7, 0.7, 0.7, true)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return f
 end
 
-local charLabel, inspectLabel
-local function UpdateCharValue()
-	if not charLabel then return end
-	if not Mod.db.valorEquipado then charLabel:Hide(); return end
-	local v, pending = M.EquippedValue("player")
-	charLabel.text:SetText(T("Equipamento vale: ") .. M.Money(v) .. (pending > 0 and T(" |cff999999(carregando...)|r") or ""))
-	-- com guilda, o nome dela fica embaixo do nível: o valor vai embaixo dos dois
-	local g = CharacterGuildText
-	if CharacterLevelText then
-		charLabel:ClearAllPoints()
-		charLabel:SetPoint("TOP", (g and g:IsShown() and (g:GetText() or "") ~= "") and g or CharacterLevelText, "BOTTOM", 0, -4)
+-- escreve GS e valor; devolve quantos itens ainda carregam (nil = nada a mostrar)
+local function FillLabel(f, unit)
+	f.unit = unit
+	if not (Mod.db.gs or Mod.db.valorEquipado) then f:Hide(); return nil end
+	local lines, pending = {}, 0
+	if Mod.db.gs then
+		local gs, level, p = M.GearScore(unit)
+		pending = p
+		lines[1] = { T("GS") .. " " .. GSText(gs), "|cffaaaaaa" .. T("nível médio") .. "|r " .. math.floor(level + 0.5) }
 	end
-	charLabel:Show()
-	if pending > 0 then C_Timer.After(0.5, UpdateCharValue) end
+	if Mod.db.valorEquipado then
+		local v, p = M.EquippedValue(unit)
+		pending = math.max(pending, p)
+		lines[#lines + 1] = { T("Vale"), M.Money(v) }
+	end
+	if pending > 0 then lines[#lines][2] = "|cff999999" .. T("carregando...") .. "|r" end
+	for i, r in ipairs(f.rows) do
+		local l = lines[i]
+		r.left:SetShown(l ~= nil)
+		r.right:SetShown(l ~= nil)
+		if l then
+			local y = -5 - (i - 1) * 17
+			r.left:ClearAllPoints()
+			r.right:ClearAllPoints()
+			r.left:SetPoint("TOPLEFT", 9, y)
+			r.right:SetPoint("TOPRIGHT", -9, y)
+			r.left:SetText(l[1])
+			r.right:SetText(l[2])
+		end
+	end
+	f:SetHeight(#lines * 17 + 8)
+	f:Show()
+	return pending
+end
+
+-- lugar: no pé do personagem, logo acima das armas. No alto ficava por cima dos botões
+-- de girar e aproximar o modelo, e do nome da guilda.
+local function PlaceLabel(f, models, slots, fallback)
+	local model
+	for _, n in ipairs(models) do
+		local m = _G[n]
+		if type(m) == "table" and m.GetBottom and (not m.IsShown or m:IsShown()) then model = m; break end
+	end
+	f:ClearAllPoints()
+	if not model then
+		f:SetPoint("BOTTOM", fallback, "BOTTOM", 0, 64)
+		return
+	end
+	local dy = 20
+	for _, n in ipairs(slots) do
+		local ok, over = pcall(function()
+			local top, bottom = _G[n]:GetTop(), model:GetBottom()
+			if M.IsSecret(top) or M.IsSecret(bottom) then return nil end
+			return top - bottom
+		end)
+		if ok and type(over) == "number" and over < 80 then dy = math.max(6, over + 6) break end
+	end
+	f:SetPoint("BOTTOM", model, "BOTTOM", 0, dy)
+	-- o modelo é desenhado por cima de quadros mais baixos que ele
+	local ok, lv = pcall(model.GetFrameLevel, model)
+	if ok and type(lv) == "number" then f:SetFrameLevel(math.max(f:GetFrameLevel() or 0, math.min(lv + 60, 9000))) end
+end
+
+local charLabel, inspectLabel
+local charTurn, inspectTurn = 0, 0 -- só a atualização mais nova continua tentando
+local function UpdateCharValue(tries)
+	if not charLabel then return end
+	charTurn = charTurn + 1
+	local mine = charTurn
+	local pending = FillLabel(charLabel, "player")
+	PlaceLabel(charLabel, { "CharacterModelScene", "CharacterModelFrame" }, { "CharacterMainHandSlot", "CharacterSecondaryHandSlot" }, PaperDollFrame or CharacterFrame)
+	tries = type(tries) == "number" and tries or 0
+	if pending and pending > 0 and tries < 20 then
+		C_Timer.After(0.5, function() if mine == charTurn and charLabel:IsVisible() then UpdateCharValue(tries + 1) end end)
+	end
 end
 
 local function SetupCharValue()
 	local parent = PaperDollFrame or CharacterFrame
 	if not parent then return end
 	charLabel = ValueLabel(parent, "MagraoEquipValue")
-	-- logo abaixo de "Classe Nível X", no topo da janela (fica sempre visível,
-	-- por cima do modelo do personagem)
 	charLabel:SetFrameLevel(parent:GetFrameLevel() + 60)
-	charLabel.text:SetJustifyH("CENTER")
-	if CharacterLevelText then
-		charLabel:SetPoint("TOP", CharacterLevelText, "BOTTOM", 0, -4)
-	else
-		charLabel:SetPoint("TOP", CharacterFrame or parent, "TOP", -60, -62)
-	end
-	parent:HookScript("OnShow", UpdateCharValue)
-	if CharacterFrame and CharacterFrame ~= parent then CharacterFrame:HookScript("OnShow", UpdateCharValue) end
+	parent:HookScript("OnShow", function() UpdateCharValue() end)
+	if CharacterFrame and CharacterFrame ~= parent then CharacterFrame:HookScript("OnShow", function() UpdateCharValue() end) end
 	M:On("PLAYER_EQUIPMENT_CHANGED", function() if parent:IsShown() then UpdateCharValue() end end)
 end
 
 local function UpdateInspectValue(tries)
 	local frame = InspectFrame
-	if not frame or not frame:IsShown() or not Mod.db.valorEquipado then
+	if not frame or not frame:IsShown() then
 		if inspectLabel then inspectLabel:Hide() end
 		return
 	end
@@ -282,33 +471,39 @@ local function UpdateInspectValue(tries)
 	if not inspectLabel then
 		local parent = InspectPaperDollFrame or frame
 		inspectLabel = ValueLabel(parent, "MagraoInspectValue")
-		-- no topo, abaixo de "Classe Nível X" (no rodapé ficava escondido atrás do modelo)
 		inspectLabel:SetFrameLevel(parent:GetFrameLevel() + 60)
-		inspectLabel.text:SetJustifyH("CENTER")
-		if InspectLevelText then
-			inspectLabel:SetPoint("TOP", InspectLevelText, "BOTTOM", 0, -4)
-		else
-			inspectLabel:SetPoint("TOP", frame, "TOP", -60, -62)
-		end
 	end
-	local v, pending = M.EquippedValue(unit)
-	inspectLabel.text:SetText(T("Equipamento vale: ") .. M.Money(v) .. (pending > 0 and T(" |cff999999(carregando...)|r") or ""))
-	local g = InspectGuildText
-	local okG, hasGuild = pcall(function() return g and g:IsShown() and (g:GetText() or "") ~= "" end)
-	if InspectLevelText then
-		inspectLabel:ClearAllPoints()
-		inspectLabel:SetPoint("TOP", (okG and hasGuild) and g or InspectLevelText, "BOTTOM", 0, -4)
-	end
-	inspectLabel:Show()
+	inspectTurn = inspectTurn + 1
+	local mine = inspectTurn
+	local pending = FillLabel(inspectLabel, unit)
+	if not pending then return end
+	PlaceLabel(inspectLabel, { "InspectModelFrame", "InspectModelScene" }, { "InspectMainHandSlot", "InspectSecondaryHandSlot" }, InspectPaperDollFrame or frame)
 	-- os itens de outra pessoa chegam aos poucos: confere de novo algumas vezes
 	tries = tries or 0
-	if tries < 6 then C_Timer.After(pending > 0 and 0.5 or 1, function() UpdateInspectValue(tries + 1) end) end
+	if tries < 8 then
+		C_Timer.After(pending > 0 and 0.5 or 1, function() if mine == inspectTurn then UpdateInspectValue(tries + 1) end end)
+	end
 end
+
+-- o leilão trouxe preços novos: atualiza o que está na tela
+local auctionQueued
+function M.AuctionPricesChanged()
+	if auctionQueued or not Mod.active then return end
+	auctionQueued = true
+	C_Timer.After(0.3, function()
+		auctionQueued = nil
+		if charLabel and charLabel:IsVisible() then UpdateCharValue() end
+		if inspectLabel and inspectLabel:IsVisible() then UpdateInspectValue(8) end
+	end)
+end
+Mod.UpdateCharValue, Mod.UpdateInspectValue = UpdateCharValue, UpdateInspectValue
 
 function M.PrintValues()
 	local bags = M.BagsValue(M.BAGS)
 	local eq = M.EquippedValue("player")
-	M.Print("inventário vale %s · equipamento vale %s · total %s (preço de venda ao NPC).", M.Money(bags), M.Money(eq), M.Money(bags + eq))
+	M.Print("inventário vale %s no vendedor · equipamento vale %s · total %s.", M.Money(bags), M.Money(eq), M.Money(bags + eq))
+	local gs, level = M.GearScore("player")
+	M.Print("seu GS: %s · nível médio dos itens %d.", GSText(gs), math.floor(level + 0.5))
 end
 
 local function Layout(win)
@@ -675,6 +870,8 @@ end
 
 function Mod:OnOptionChanged(key)
 	if key == "escala" then self:ApplyPositions() end
+	UpdateCharValue()
+	UpdateInspectValue()
 	for _, win in pairs(windows) do
 		if win:IsShown() then Layout(win); UpdateAll(win) end
 	end

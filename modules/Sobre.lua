@@ -45,6 +45,10 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.8" },
+	{ "t", "· Equipamento: o valor na janela do personagem e no Inspecionar agora é o do leilão, e se atualiza ao escanear." },
+	{ "t", "· GS (GearScore): o seu na janela do personagem e o dos outros ao inspecionar. Ajuste em Bolsas." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.7" },
 	{ "t", "· Leilão: botão Anunciar todos. Clique nele e gire a rodinha em cima da janela: cada toque anuncia um item." },
 	{ "t", "· Mapa: aberto em combate ele não fica mais sem ícones e nomes. Quando o combate acaba, volta sozinho ao continente." },
@@ -180,7 +184,7 @@ local TUDO = {
 	{ "t", "· Vende o lixo e conserta sozinho no vendedor." },
 	{ "t", "· Destruir os itens mais baratos com um clique quando a bolsa enche." },
 	{ "t", "· Saque rápido e tecla para saquear o corpo mais perto." },
-	{ "t", "· Valor do equipamento na janela do personagem e no Inspecionar." },
+	{ "t", "· GS (GearScore), nível médio e valor do equipamento pelo leilão: seus e de quem você inspecionar." },
 	{ "h", "Melhorias" },
 	{ "t", "· Setinha verde nos itens melhores que os seus (bolsas, vendedor, missão e saque) e quanto melhoram, pela sua função." },
 	{ "h", "Leilão" },

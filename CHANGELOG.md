@@ -3,6 +3,15 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.8
+
+### Equipamento e GS
+- **GS (GearScore)**: o seu aparece na janela do personagem e o dos outros jogadores ao **inspecionar**, com o nível médio dos itens. O cálculo é o do GearScoreLite. Para desligar: aba Bolsas, "Mostrar o GS".
+- **Valor do equipamento pelo leilão**: "Equipamento vale" agora usa o menor preço visto no leilão, no seu e no de quem você inspeciona. Item sem preço lá (ou que vale mais no vendedor) conta pelo vendedor. Para voltar ao preço do vendedor: aba Bolsas, "Valor do equipamento pelo preço do leilão".
+- **Atualiza ao escanear**: "Escanear tudo", "Meus itens" e até as suas buscas no leilão mudam o valor na hora, com a janela aberta.
+- Os dois ficam numa **plaquinha no pé do personagem**, logo acima das armas, sem cobrir os botões de girar e aproximar.
+- Passe o mouse em cima para ver quanto vem do leilão, quanto do vendedor e de quando é o preço. `/magrao valor` também mostra o seu GS.
+
 ## v1.3.7
 
 ### Leilão
