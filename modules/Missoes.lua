@@ -176,13 +176,16 @@ end
 ---------------------------------------------------------------------------
 -- Missões
 ---------------------------------------------------------------------------
+-- nil enquanto o jogo não carregou algum dos itens: sem o preço ele valeria 0 e a
+-- escolha, que não tem volta, sairia errada
 local function BestReward(n)
 	local best, bestValue = 1, -1
 	for i = 1, n do
 		local link = GetQuestItemLink("choice", i)
 		local _, _, count = GetQuestItemInfo("choice", i)
-		local price = link and select(11, M.GetItemInfo(link)) or 0
-		local value = (price or 0) * (count or 1)
+		local price = link and select(11, M.GetItemInfo(link))
+		if not price then return nil end
+		local value = price * (count or 1)
 		if value > bestValue then best, bestValue = i, value end
 	end
 	return best
@@ -411,8 +414,25 @@ function Mod:OnLogin()
 	Scan(true)
 end
 
+-- espera os itens carregarem (até 3 segundos); se não vierem, a escolha fica com o jogador
+local rewardOpen = 0
+local function TakeBest(id, tries, token)
+	token = token or rewardOpen
+	if token ~= rewardOpen or Paused() or GetQuestID() ~= id or not ShouldTurnIn(id) or not Mod.db.melhorRecompensa then return end
+	local i = BestReward(GetNumQuestChoices())
+	if i then
+		GetQuestReward(i)
+		Say("missão entregue: %s (recompensa: %s)", GetTitleText() or "", GetQuestItemLink("choice", i) or i)
+	elseif tries > 0 then
+		C_Timer.After(0.3, function() TakeBest(id, tries - 1, token) end)
+	else
+		Say("não deu para ver o valor das recompensas. Escolha você.")
+	end
+end
+
 function Mod:OnLoad()
 	SetupAvisos()
+	M:On("QUEST_FINISHED", function() rewardOpen = rewardOpen + 1 end)
 	M:On("QUEST_DETAIL", function()
 		if Paused() then return end
 		local id = GetQuestID and GetQuestID()
@@ -440,9 +460,7 @@ function Mod:OnLoad()
 			GetQuestReward(n == 1 and 1 or 0)
 			Say("missão entregue: %s", GetTitleText() or "")
 		elseif Mod.db.melhorRecompensa then
-			local i = BestReward(n)
-			GetQuestReward(i)
-			Say("missão entregue: %s (recompensa: %s)", GetTitleText() or "", GetQuestItemLink("choice", i) or i)
+			TakeBest(id, 10)
 		end
 	end)
 	M:On("GOSSIP_SHOW", function()

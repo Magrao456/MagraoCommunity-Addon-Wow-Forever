@@ -373,6 +373,13 @@ local function CreateWindow()
 		if not qid then return end
 		Select(qid)
 		if C_QuestLog.SetAbandonQuest then pcall(C_QuestLog.SetAbandonQuest) elseif SetAbandonQuest then pcall(SetAbandonQuest) end
+		-- o jogo tem que ter marcado exatamente esta missão, senão abandonaria outra
+		local sel = C_QuestLog.GetSelectedQuest and C_QuestLog.GetSelectedQuest()
+		local drop = C_QuestLog.GetAbandonQuest and C_QuestLog.GetAbandonQuest()
+		if (sel and sel ~= qid) or (drop and drop ~= qid) then
+			M.Print("o jogo não marcou a missão certa. Nada foi abandonado.")
+			return
+		end
 		local name = Title(qid, Info(qid))
 		if StaticPopup_Show then StaticPopup_Show("ABANDON_QUEST", name) end
 	end)

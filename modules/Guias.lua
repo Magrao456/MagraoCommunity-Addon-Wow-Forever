@@ -1404,6 +1404,64 @@ local function FinishGuide()
 end
 Mod.FinishGuide = FinishGuide
 
+-- para a análise das guias (GuiaEscolha.lua)
+Mod.TurnedIn, Mod.OnQuest, Mod.MapByName, Mod.IsFinished = TurnedIn, OnQuest, MapByName, Finished
+function Mod.Registry() return registry end
+
+-- guarda a guia ativa e o progresso só da guia que vai mudar (o resto segue andando)
+function Mod.Snapshot(name)
+	local p = Mod.cdb.progresso[name]
+	local o
+	if p then
+		o = { done = {} }
+		for k, v in pairs(p) do if type(v) ~= "table" then o[k] = v end end
+		for k, v in pairs(p.done or {}) do o.done[k] = v end
+	end
+	return { ativa = Mod.cdb.ativa, nome = name, prog = o }
+end
+
+function Mod.Restore(s)
+	Mod.cdb.progresso[s.nome] = s.prog
+	if s.ativa and byName[s.ativa] then
+		Mod:Start(s.ativa)
+	else
+		guide, steps, prog = nil, nil, nil
+		Mod.cdb.ativa = nil
+		Mod:Update()
+	end
+end
+
+-- onde a guia pararia de verdade saindo deste passo (ela tem desvios próprios: ".pular",
+-- ".se"). Só simula: guarda e devolve o que está em andamento.
+function Mod.Landing(g, from)
+	local og, os, op = guide, steps, prog
+	local ok, r = pcall(function()
+		guide, steps, prog = g, ParseGuide(g), { step = from, done = {} }
+		local i, guard = from, 0
+		while i <= #steps and guard < 2000 do
+			guard = guard + 1
+			local jump
+			for _, j in ipairs(steps[i].jumps or {}) do
+				local to = g.labels[j.to]
+				if to and to > i and Cond(j.args, i) then jump = to; break end
+			end
+			if not jump and Status(i) == "active" and not steps[i].with then return i end
+			i = jump or (i + 1)
+		end
+		return i
+	end)
+	guide, steps, prog = og, os, op
+	return ok and r or from
+end
+
+-- começa a guia já num passo, sem marcar nada como feito
+function Mod.EnterAt(name, step)
+	local g = byName[name]
+	if not g then return end
+	Mod.cdb.progresso[g.name] = { step = math.max(1, step or 1), done = {} }
+	Mod:Start(g.name)
+end
+
 function Mod:Start(name)
 	local g = byName[name]
 	if not g then M.Print("guia não encontrada: %s", tostring(name)); return end
@@ -1895,7 +1953,7 @@ Mod.StepWaypoint = StepWaypoint
 function Mod.GetTarget() return target end
 
 local function Distance(wp)
-	local py, px, _, inst = M.SafeUnitPosition("player")
+	local px, py, inst = M.SafeWorld("player")
 	if not px or not wp.wx then return nil end
 	if wp.inst and inst and wp.inst ~= inst then return nil end
 	local dx, dy = wp.wx - px, wp.wy - py

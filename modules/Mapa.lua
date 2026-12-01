@@ -14,7 +14,7 @@ local Mod = M:NewModule("mapa", T("Mapa"), {
 	enabled = true,
 	busca = true, zoomBusca = true,
 	coords = true, niveis = true, nomesZonas = true, nomesVilas = true, botaoEu = true, bussola = true, esconderAreaAzul = true,
-	revelar = true, corRevelar = "AZUL",
+	revelar = true, corRevelar = "AZUL", modoMapa = "TUDO", sombraMapa = 0.65, botaoModo = true,
 	voo = true, voosNomes = true, voosZonas = true, masmorras = true, portos = true, curandeiros = false, pedras = true,
 	servicos = true, learned = {}, tamanhoIcones = 1,
 	servicosTipo = { leilao = true, banco = true, estalagem = true, correio = true, reparo = true,
@@ -103,6 +103,10 @@ Mod.options = {
 	{ type = "check", key = "revelar", label = "Revelar áreas não exploradas" },
 	{ type = "cycle", key = "corRevelar", label = "Cor das áreas reveladas", indent = 20, requires = function() return Mod.db.revelar end,
 		values = { { "AZUL", "|cff9999ffAzul|r" }, { "CINZA", T("Cinza") }, { "ESCURO", "|cff777777Escuro|r" }, { "DOURADO", "|cffffd973Dourado|r" }, { "NORMAL", T("Sem cor") } } },
+	{ type = "cycle", key = "modoMapa", label = "Como mostrar o mapa", tip = "Todo visto: o mapa inteiro claro. Onde passei: os lugares em que este personagem ainda não esteve ficam escurecidos e clareiam conforme você anda.",
+		values = { { "TUDO", T("Todo visto") }, { "PASSEI", T("Onde passei") } } },
+	{ type = "slider", key = "sombraMapa", label = "Quanto escurecer onde não passei", indent = 20, min = 0.1, max = 1, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end, requires = function() return Mod.db.modoMapa == "PASSEI" end, tip = "10%: quase não muda. 100%: o lugar fica todo escondido até você passar por lá." },
+	{ type = "check", key = "botaoModo", label = "Botão no mapa para trocar (tudo visto / onde passei)" },
 	{ type = "header", text = "Janela do mapa" },
 	{ type = "slider", key = "escala", label = "Escala do mapa", min = 0.5, max = 1.5, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "slider", key = "transparenciaAndando", label = "Opacidade do mapa enquanto anda", min = 0.2, max = 1, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
@@ -340,7 +344,7 @@ local function CreateCoordsBar()
 			if pinfo and pinfo.mapType == 2 then pmap = C_Map.GetBestMapForUnit("player") or mapID end
 			local pos = C_Map.GetPlayerMapPosition(pmap, "player")
 			local px, py
-		if pos then px, py = pos:GetXY() end
+		px, py = M.SafeXY(pos)
 			if px and px > 0 then
 				rightText = (T("Você: |cffffd100%.1f, %.1f|r")):format(px * 100, py * 100)
 			end
@@ -427,6 +431,12 @@ local function RefreshReveal(pin)
 	end
 	local info = C_Map.GetMapInfo(mapID)
 	local tint = (info and info.mapType == 3) and (TINTS[Mod.db.corRevelar] or TINTS.AZUL) or TINTS.NORMAL
+	-- se o jogo puser este pino acima da sombra de "onde passei", escurece a própria imagem
+	local fog = Mod.Fog
+	if fog and fog.On() and pin:GetFrameLevel() > fog.Level() then
+		local k = 1 - (Mod.db.sombraMapa or 0.65)
+		tint = { tint[1] * k, tint[2] * k, tint[3] * k, tint[4], tint[5] }
+	end
 	local drawLayer, sub = "ARTWORK", 0
 	if pin.dataProvider and pin.dataProvider.GetDrawLayer then drawLayer, sub = pin.dataProvider:GetDrawLayer() end
 	sub = math.max(-8, (sub or 0) - 1)
@@ -1267,7 +1277,7 @@ Mod.Follow = Follow
 local function PlayerXY(mapID)
 	local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
 	local x, y
-	if pos then x, y = pos:GetXY() end
+	x, y = M.SafeXY(pos)
 	if x and (x ~= 0 or y ~= 0) then return x, y end
 end
 
@@ -1286,7 +1296,8 @@ function Follow.Center(force)
 	local c = Map.ScrollContainer
 	local shown = Map:GetMapID()
 	local x, y = PlayerXY(shown)
-	if force and shown ~= here then
+	-- em combate não troca de mapa: só centraliza no que está aberto
+	if force and shown ~= here and not InCombatLockdown() then
 		Follow.switching = true
 		Map:SetMapID(here)
 		Follow.switching = false
@@ -1364,7 +1375,7 @@ local function Learn(kind, name)
 	local mapID = C_Map.GetBestMapForUnit("player")
 	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
 	local x, y
-		if pos then x, y = pos:GetXY() end
+		x, y = M.SafeXY(pos)
 	if not x or x == 0 then return end
 	local list = Mod.db.learned[mapID] or {}
 	Mod.db.learned[mapID] = list
@@ -1525,6 +1536,7 @@ end
 -- Troca de mapa mantendo exatamente o que está na tela
 -- toChild=true: entra no mapa 'target' (que fica dentro do atual)
 function Zoom.Switch(c, target, toChild)
+	if InCombatLockdown() then return false end
 	local from = Map:GetMapID()
 	local l, r, t, b
 	if toChild then l, r, t, b = Rect(target, from) else l, r, t, b = Rect(from, target) end
@@ -2109,7 +2121,7 @@ end
 -- (que fica pixelada) pelas texturas do minimapa, que são o terreno de
 -- verdade visto de cima. Cada bloco cobre 533 jardas do mundo.
 ---------------------------------------------------------------------------
-local Terrain = { tile = 1600 / 3, parsed = {}, transforms = {}, active = {}, pool = {}, sig = nil,
+local Terrain = { tile = 1600 / 3, parsed = {}, transforms = {}, failed = {}, active = {}, pool = {}, sig = nil,
 	start = 150, finish = 260, maxTiles = 140, maxZoneTiles = 400, sea = { 0.16, 0.31, 0.43 }, desat = 0.35, tint = { 1, 0.93, 0.8 } }
 Mod.Terrain = Terrain
 
@@ -2187,8 +2199,11 @@ end
 
 function Terrain.Transform(mapID)
 	local tr = Terrain.transforms[mapID]
-	if tr ~= nil then return tr or nil end
-	Terrain.transforms[mapID] = false
+	if tr then return tr end
+	-- logo ao entrar o jogo pode ainda não ter os dados: tenta de novo a cada 2 segundos
+	local failed = Terrain.failed[mapID]
+	if failed and GetTime() - failed < 2 then return nil end
+	Terrain.failed[mapID] = GetTime()
 	local cont = ContinentOf(mapID)
 	local base = cont and ContinentTransform(cont)
 	if not base then return nil end
@@ -2203,6 +2218,7 @@ function Terrain.Transform(mapID)
 	tr[7] = tr[3] * tr[6] - tr[4] * tr[5]
 	if tr[7] == 0 then return nil end
 	Terrain.transforms[mapID] = tr
+	Terrain.failed[mapID] = nil
 	return tr
 end
 
@@ -2258,7 +2274,7 @@ end
 function Terrain.Debug()
 	local mapID = Map and Map:GetMapID()
 	if not mapID then M.Print("abra o mapa primeiro."); return end
-	Terrain.transforms[mapID] = nil
+	Terrain.transforms[mapID], Terrain.failed[mapID] = nil, nil
 	local tr = Terrain.Transform(mapID)
 	local tiles = tr and Terrain.Tiles(tr.inst)
 	local n = 0
@@ -2461,7 +2477,7 @@ local function SetupCompass()
 	local last
 	local function Place()
 		local rot = 0
-		if GetCV and GetCV("rotateMinimap") == "1" then rot = -(M.SafeFacing() or 0) end
+		if GetCV and GetCV("rotateMinimap") == "1" then rot = M.SafeFacing() or 0 end
 		local w = Minimap:GetWidth() or 140
 		if last and math.abs(last[1] - rot) < 0.002 and last[2] == w then return end
 		last = { rot, w }
@@ -2549,6 +2565,12 @@ local MINI_OUT = { [0] = 466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 
 local MINI_IN = { [0] = 300, 240, 180, 120, 80, 50 }
 local GetCV = (C_CVar and C_CVar.GetCVar) or GetCVar
 local function Secret(v) return issecretvalue and issecretvalue(v) end
+-- o jogo diz o raio exato quando pode; senão vale a tabela
+local function Diameter(zoom, inside)
+	local ok, r = pcall(C_Minimap and C_Minimap.GetViewRadius or function() end)
+	if ok and not Secret(r) and type(r) == "number" and r > 0 then return r * 2 end
+	return (inside and MINI_IN or MINI_OUT)[zoom] or 466
+end
 
 local function WorldOf(mapID, x, y)
 	if not (C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
@@ -2557,13 +2579,7 @@ local function WorldOf(mapID, x, y)
 end
 
 local function PlayerWorldPos()
-	local ok, py, px, _, inst = pcall(UnitPosition, "player")
-	if ok and px and not Secret(px) and not Secret(py) then return px, py, inst end
-	local m = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-	local pos = m and C_Map.GetPlayerMapPosition(m, "player")
-	local x, y
-	if pos then x, y = pos:GetXY() end
-	if x and (x ~= 0 or y ~= 0) then return WorldOf(m, x, y) end
+	return M.SafeWorld("player")
 end
 
 -- junta os pontos da zona atual (com posição no mundo)
@@ -2607,7 +2623,7 @@ function MiniPins.Update()
 		if px then
 			local zoom = Minimap:GetZoom() or 0
 			local inside = GetCV and tonumber(GetCV("minimapInsideZoom") or "") == zoom and tonumber(GetCV("minimapZoom") or "") ~= zoom
-			local diameter = (inside and MINI_IN or MINI_OUT)[zoom] or 466
+			local diameter = Diameter(zoom, inside)
 			local half = (Minimap:GetWidth() or 140) / 2
 			local scale = half / (diameter / 2)
 			local rot = 0
@@ -2621,7 +2637,7 @@ function MiniPins.Update()
 				if not (e.inst and pinst and e.inst ~= pinst) then
 					-- tela: x para a direita (leste = -oeste), y para cima (norte)
 					local sx, sy = -(e.wx - px) * scale, (e.wy - py) * scale
-					if rot ~= 0 then sx, sy = sx * cs - sy * sn, sx * sn + sy * cs end
+					if rot ~= 0 then sx, sy = sx * cs + sy * sn, sy * cs - sx * sn end
 					if sx * sx + sy * sy <= (half - 5) ^ 2 then
 						shown = shown + 1
 						local p = MiniPin(shown)
@@ -2647,26 +2663,32 @@ end
 
 -- onde um ponto do mundo cai no minimapa (deslocamento do centro), ou nil se
 -- está fora do minimapa. Para os outros módulos (ex.: mortes do grupo).
+M.MapToWorld = WorldOf
 function M.MinimapPoint(mapID, x, y)
 	if not (Minimap and Minimap:IsVisible() and mapID and x) then return nil end
 	local wx, wy, inst = WorldOf(mapID, x, y)
+	local project = wx and M.MinimapProjector()
+	if project then return project(wx, wy, inst) end
+end
+-- a mesma conta para vários pontos: devolve a função que leva do mundo ao minimapa
+function M.MinimapProjector()
+	if not (Minimap and Minimap:IsVisible()) then return nil end
 	local px, py, pinst = PlayerWorldPos()
-	if not (wx and px) or (inst and pinst and inst ~= pinst) then return nil end
+	if not px then return nil end
 	local zoom = Minimap:GetZoom() or 0
 	local inside = GetCV and tonumber(GetCV("minimapInsideZoom") or "") == zoom and tonumber(GetCV("minimapZoom") or "") ~= zoom
-	local diameter = (inside and MINI_IN or MINI_OUT)[zoom] or 466
+	local diameter = Diameter(zoom, inside)
 	local half = (Minimap:GetWidth() or 140) / 2
 	local scale = half / (diameter / 2)
-	local sx, sy = -(wx - px) * scale, (wy - py) * scale
-	if GetCV and GetCV("rotateMinimap") == "1" and GetPlayerFacing then
-		local f = GetPlayerFacing()
-		if f and not Secret(f) then
-			local cs, sn = math.cos(f), math.sin(f)
-			sx, sy = sx * cs - sy * sn, sx * sn + sy * cs
-		end
+	local rot = GetCV and GetCV("rotateMinimap") == "1" and M.SafeFacing() or 0
+	local cs, sn = math.cos(rot), math.sin(rot)
+	return function(wx, wy, inst)
+		if inst and pinst and inst ~= pinst then return nil end
+		local x, y = -(wx - px) * scale, (wy - py) * scale
+		-- o mapa gira com você: a direção cresce para o oeste (sentido anti-horário)
+		x, y = x * cs + y * sn, y * cs - x * sn
+		return x, y, x * x + y * y <= (half - 5) ^ 2, half
 	end
-	local inMap = sx * sx + sy * sy <= (half - 5) ^ 2
-	return sx, sy, inMap, half
 end
 
 local function SetupMinimapPins()
@@ -2706,7 +2728,7 @@ local function SetupMinimapCoords()
 		local mapID = C_Map.GetBestMapForUnit("player")
 		local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
 		local x, y
-		if pos then x, y = pos:GetXY() end
+		x, y = M.SafeXY(pos)
 		if x and x > 0 then t:SetText((T("%.1f, %.1f")):format(x * 100, y * 100)) else t:SetText("") end
 	end)
 end
@@ -2887,7 +2909,7 @@ local function RecordVisit()
 	local mapID = C_Map.GetBestMapForUnit("player")
 	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
 	local x, y
-		if pos then x, y = pos:GetXY() end
+		x, y = M.SafeXY(pos)
 	if not x or x == 0 then return end
 	local k = mapID .. ":" .. sub
 	if not Mod.db.visited[k] then
@@ -3163,6 +3185,7 @@ function Mod:OnOptionChanged(key)
 	MiniPins.zone = nil -- ícones do minimapa refeitos com as opções novas
 	if key == "botaoCompartilhar" and Mod.UpdateShareButton then Mod.UpdateShareButton() end
 	if key == "revelar" or key == "corRevelar" then self:RefreshReveal(); if Map and Map:IsShown() then Detail.Build() end
+	elseif key == "modoMapa" or key == "sombraMapa" or key == "botaoModo" then if Mod.Fog then Mod.Fog.Refresh() end
 	elseif key == "terreno" or key == "terrenoSempre" then Terrain.HideAll(); Terrain.Update()
 	elseif key == "mapaUnico" then if Map and Map:IsShown() then Detail.Build() end; RefreshPOIs()
 	elseif key == "escala" then self:ApplyWindow()
@@ -3235,6 +3258,7 @@ local function InitMap()
 	updater:SetScript("OnUpdate", function(_, e) PositionPOIs(e); PositionLabels(); FadeLabels(e) end)
 	Map:HookScript("OnShow", function() poiFade = GetTime() end)
 	Safe("onde estou", CreateFollowButton)
+	if Mod.Fog then Safe("onde passei", Mod.Fog.Setup) end
 	Safe("compartilhar missoes", function()
 		local sc = Map.ScrollContainer
 		local b = CreateFrame("Button", "MagraoMapaCompartilhar", Map, "UIPanelButtonTemplate")
@@ -3275,7 +3299,7 @@ local function InitMap()
 	-- quando a pessoa volta para a lista (ou fecha o mapa), devolve a vista de antes.
 	local function RestoreView(v, onlyIfMoved)
 		local c = Map.ScrollContainer
-		if Map:GetMapID() ~= v.mapID then
+		if Map:GetMapID() ~= v.mapID and not InCombatLockdown() then
 			Zoom.converting = true
 			pcall(Map.SetMapID, Map, v.mapID)
 			Zoom.converting = false

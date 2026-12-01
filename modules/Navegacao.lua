@@ -71,7 +71,7 @@ local function UnitWorld(unit)
 	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
 	local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, unit)
 	local x, y
-	if pos then x, y = pos:GetXY() end
+	x, y = M.SafeXY(pos)
 	if x and (x ~= 0 or y ~= 0) then return MapToWorld(mapID, x, y) end
 end
 
@@ -86,7 +86,7 @@ local function PlayerWorld()
 	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
 	local x, y
-	if pos then x, y = pos:GetXY() end
+	x, y = M.SafeXY(pos)
 	if x and (x ~= 0 or y ~= 0) and not Secret(x) then return MapToWorld(mapID, x, y) end
 end
 
@@ -181,6 +181,7 @@ local function Normalize(source, wp)
 	}
 	if e.unit then
 		e.name = UnitName(e.unit)
+		if M.IsSecret(e.name) then e.name = nil end
 		e.label = e.label or e.name
 	elseif not e.wx then
 		e.wx, e.wy, e.inst = MapToWorld(e.mapID, e.x, e.y)
@@ -504,7 +505,7 @@ local function TargetOnShown(e, shownID)
 		local wx, wy, inst = UnitWorld(e.unit)
 		local pos = C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(shownID, e.unit)
 		local x, y
-		if pos then x, y = pos:GetXY() end
+		x, y = M.SafeXY(pos)
 		if x and (x ~= 0 or y ~= 0) then return x, y end
 		return WorldToShown(wx, wy, inst, shownID)
 	end
@@ -518,7 +519,7 @@ end
 local function PlayerOnShown(shownID)
 	local pos = C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(shownID, "player")
 	local x, y
-	if pos then x, y = pos:GetXY() end
+	x, y = M.SafeXY(pos)
 	if x and (x ~= 0 or y ~= 0) then return x, y end
 	local py, px, _, inst = M.SafeUnitPosition("player")
 	if px then return WorldToShown(px, py, inst, shownID) end
@@ -865,9 +866,15 @@ local function GroupMembers()
 end
 Mod.GroupMembers = GroupMembers
 
-local function FollowUnit(unit)
+-- o nome pode vir secreto: comparar daria erro
+local function SafeName(unit)
 	local name = UnitName(unit)
-	if not name then return end
+	if M.IsSecret(name) or type(name) ~= "string" then return nil end
+	return name
+end
+
+local function FollowUnit(unit)
+	local name = SafeName(unit) or unit
 	M.NavSet("grupo", { unit = unit, label = name })
 	M.Print("seguindo %s.", name)
 end
@@ -950,9 +957,9 @@ end
 local function OnRoster()
 	local e = entries.grupo
 	if not e then return end
-	if e.unit and UnitExists(e.unit) and UnitName(e.unit) == e.name then return end
+	if e.unit and UnitExists(e.unit) and (not e.name or SafeName(e.unit) == e.name) then return end
 	for _, u in ipairs(GroupMembers()) do
-		if UnitName(u) == e.name then e.unit = u; return end
+		if e.name and SafeName(u) == e.name then e.unit = u; return end
 	end
 	M.NavClear("grupo")
 	M.Print("%s não está mais no grupo.", e.name or "?")
@@ -972,7 +979,7 @@ local function UnitSpot(unit)
 	if not mapID then return nil end
 	local ok, pos = pcall(C_Map.GetPlayerMapPosition, mapID, unit)
 	if not (ok and pos) then return nil end
-	local x, y = pos:GetXY()
+	local x, y = M.SafeXY(pos)
 	if not x or M.IsSecret(x) or M.IsSecret(y) or (x == 0 and y == 0) then return nil end
 	return mapID, x, y
 end
@@ -1340,7 +1347,7 @@ function Mod:OnLoad()
 		local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 		local pos = mapID and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
 		local x, y
-		if pos then x, y = pos:GetXY() end
+		x, y = M.SafeXY(pos)
 		if not (x and (x ~= 0 or y ~= 0)) then return end
 		local before = Personal()
 		if before and before.source ~= "corpo" then Mod.beforeDeath = { source = before.source, wp = before.original } end

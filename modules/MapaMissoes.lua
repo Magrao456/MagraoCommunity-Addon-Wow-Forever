@@ -12,6 +12,7 @@ local T = M.T
 local Mod = M:NewModule("mapaMissoes", T("Missões no mapa"), {
 	enabled = true,
 	objetivos = true, entregas = true, disponiveis = true, baixas = false, soPossiveis = true,
+	minimapa = true, areaAzulMini = true, tamMinimapa = 0.8,
 	placas = true, dicaUnidade = true,
 	tamMonster = 0.7, tamItem = 0.7, tamObject = 0.7, tamTurnin = 1, tamAvailable = 1, agrupar = true, longe = true,
 })
@@ -24,6 +25,10 @@ Mod.options = {
 	{ type = "check", key = "disponiveis", label = "Missões disponíveis para você (!)", tip = "Só as da sua facção, classe e nível, que você já pode pegar." },
 	{ type = "check", key = "soPossiveis", label = "Só as missões que você pode pegar agora", indent = 20, tip = "Esconde missões de NPC inimigo, de evento, de profissão ou reputação que você não tem, de nível máximo passado e as que já não dá para pegar por ter feito outra.", requires = function() return Mod.db.disponiveis end },
 	{ type = "check", key = "baixas", label = "Incluir missões de nível bem baixo (cinzas)", indent = 20, requires = function() return Mod.db.disponiveis end },
+	{ type = "header", text = "Missões no minimapa" },
+	{ type = "check", key = "minimapa", label = "Ícones das missões no minimapa", tip = "Os mesmos ícones do mapa (objetivos, onde entregar e missões novas) aparecem no minimapa, no lugar certo." },
+	{ type = "slider", key = "tamMinimapa", label = "Tamanho dos ícones no minimapa", indent = 20, min = 0.4, max = 1.6, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end, requires = function() return Mod.db.minimapa end },
+	{ type = "check", key = "areaAzulMini", label = "Esconder a área azul do minimapa", reload = true, tip = "O jogo pinta no minimapa a região dos objetivos. Para ela voltar, desmarque e recarregue a interface." },
 	{ type = "header", text = "No mundo" },
 	{ type = "check", key = "placas", label = "Ícone pequeno em cima dos monstros da missão", tip = "Aparece acima da placa de nome (as placas de nome precisam estar ligadas, tecla V). Some quando você completa aquela parte da missão." },
 	{ type = "check", key = "dicaUnidade", label = "Mostrar a missão no tooltip do monstro", tip = "Passando o mouse no monstro aparece de qual missão ele é e o progresso." },
@@ -208,6 +213,16 @@ local function InLogOrDone(list, inLog)
 	return false
 end
 
+-- a raça e a classe podem fazer esta missão?
+function M.QuestMaskOK(q)
+	local race = q[9] or 0
+	local rb = RACE_BITS[select(2, UnitRace("player")) or ""]
+	if race > 0 and rb and band(race % 4294967296, rb) == 0 then return false end
+	local cls = q[10] or 0
+	local cb = CLASS_BITS[select(2, UnitClass("player")) or ""]
+	return not (cls > 0 and cb and band(cls, cb) == 0)
+end
+
 local function Available(qid, inLog, level)
 	local q = M.QuestDB[qid]
 	if not q or inLog[qid] or IsDone(qid) then return false end
@@ -386,11 +401,11 @@ local function Style(p, kind)
 	p.icon:ClearAllPoints()
 	if c then
 		-- só o ícone, sem anel nem borda
-		p.ring:Hide(); p.edge:Hide()
+		if p.ring then p.ring:Hide(); p.edge:Hide() end
 		p.icon:SetAllPoints()
 		if kind == "monster" then p.icon:SetTexCoord(0, 1, 0, 1) else p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 	else
-		p.ring:Hide(); p.edge:Hide()
+		if p.ring then p.ring:Hide(); p.edge:Hide() end
 		p.icon:SetAllPoints()
 		p.icon:SetTexCoord(0, 1, 0, 1)
 	end
@@ -797,11 +812,12 @@ local function UnitTooltip(tip)
 	tip:Show()
 end
 
+local Mini
 local pending = false
 local function Soon()
 	if pending then return end
 	pending = true
-	C_Timer.After(0.3, function() pending = false; BuildWanted(); RefreshPlates(); Refresh() end)
+	C_Timer.After(0.3, function() pending = false; Mini.dirty = true; BuildWanted(); RefreshPlates(); Refresh() end)
 end
 
 local initialized = false
@@ -818,7 +834,179 @@ local function Init()
 	return true
 end
 
-function Mod:OnOptionChanged() BuildWanted(); RefreshPlates(); Refresh() end
+---------------------------------------------------------------------------
+-- Minimapa: os mesmos ícones do mapa, no lugar da área azul do jogo
+---------------------------------------------------------------------------
+Mini = { list = {}, pins = {}, shown = 0, dirty = true }
+Mod.Mini = Mini
+local NEAR = 500 -- jardas: um pouco mais que o minimapa mais aberto
+
+-- posição no mundo de um ponto do banco (guardada: não muda)
+local function WorldPoint(map, pt)
+	if pt.wx == nil then
+		local wx, wy, inst = M.MapToWorld(map, pt[1], pt[2])
+		if not wx then return nil end -- logo ao entrar pode faltar: tenta de novo depois
+		pt.wx, pt.wy, pt.inst = wx, wy, inst
+	end
+	return pt.wx, pt.wy, pt.inst
+end
+
+function Mini.Build(px, py, pinst)
+	Mini.list, Mini.dirty, Mini.x, Mini.y, Mini.inst = {}, false, px, py, pinst
+	local list = Mini.list
+	local function near(wx, wy, inst)
+		return wx and not (inst and pinst and inst ~= pinst) and math.abs(wx - px) <= NEAR and math.abs(wy - py) <= NEAR
+	end
+	-- devolve se o banco conhece algum lugar (mesmo longe)
+	local function add(sp, d)
+		local known = false
+		for map, pts in pairs(sp or {}) do
+			if type(map) == "number" then
+				for _, pt in ipairs(pts) do
+					known = true
+					local wx, wy, inst = WorldPoint(map, pt)
+					if near(wx, wy, inst) then list[#list + 1] = { d = d, wx = wx, wy = wy, inst = inst } end
+				end
+			end
+		end
+		return known
+	end
+	local log = QuestLog()
+	local missing = {} -- missão sem lugar no banco: usa o ponto que o jogo dá
+	for qid, st in pairs(log) do
+		local q = M.QuestDB[qid]
+		local known = false
+		local title = Title(qid)
+		if st.complete then
+			if Mod.db.entregas then
+				for _, ref in ipairs(SplitRefs(q and q[5])) do
+					local sp = Spawns(ref[1], ref[2])
+					if add(sp, { kind = "turnin", qid = qid, title = title, line = T("Pronta para entregar"), sub = sp and sp.name }) then known = true end
+				end
+			else known = true end
+		elseif Mod.db.objetivos then
+			for _, m in ipairs(MissingGoals(qid)) do
+				for _, ref in ipairs(m.goal.refs) do
+					local sp = Spawns(ref[1], ref[2])
+					if add(sp, { kind = m.goal.type, qid = qid, title = title, line = m.obj and m.obj.text, sub = sp and sp.name }) then known = true end
+				end
+			end
+		else known = true end
+		if not known then missing[qid] = st.complete and "turnin" or "object" end
+	end
+	local here = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	if here and next(missing) and C_QuestLog.GetQuestsOnMap then
+		local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, here)
+		for _, e in ipairs(ok and type(quests) == "table" and quests or {}) do
+			local id, x, y = e.questID, e.x, e.y
+			if not M.IsSecret(id) and not M.IsSecret(x) and not M.IsSecret(y) and id and missing[id] and x and y then
+				local wx, wy, inst = M.MapToWorld(here, x, y)
+				if near(wx, wy, inst) then list[#list + 1] = { d = { kind = missing[id], qid = id, title = Title(id) }, wx = wx, wy = wy, inst = inst } end
+			end
+		end
+	end
+	if here and Mod.db.disponiveis then
+		if not startersByMap then BuildStarters() end
+		local level = UnitLevel("player") or 1
+		local letter = UnitFactionGroup("player") == "Horde" and "H" or "A"
+		for _, s in ipairs(startersByMap[here] or {}) do
+			local friendly = not Mod.db.soPossiveis or s[4] ~= "n" or (s[6] or ""):find(letter, 1, true)
+			if friendly then
+				s.pos = s.pos or { s[2], s[3] }
+				local wx, wy, inst = WorldPoint(here, s.pos)
+				if near(wx, wy, inst) and Available(s[1], log, level) then
+					local q, sp = M.QuestDB[s[1]], Spawns(s[4], s[5])
+					list[#list + 1] = { d = { kind = "available", title = Title(s[1]), line = (T("Nível %d")):format(q[1] or 0), sub = sp and sp.name,
+						gray = (q[1] or 0) > 0 and q[1] < level - 6 }, wx = wx, wy = wy, inst = inst }
+				end
+			end
+		end
+	end
+end
+
+local function MiniPin(i)
+	local p = Mini.pins[i]
+	if p then return p end
+	p = CreateFrame("Frame", nil, Minimap)
+	p:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+	p:EnableMouse(true)
+	-- só a dica: o clique continua valendo para o minimapa
+	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
+	p.icon = p:CreateTexture(nil, "OVERLAY")
+	p.icon:SetAllPoints()
+	p:SetScript("OnEnter", function(self)
+		local d = self.d
+		if not d then return end
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine(d.title, 1, 0.82, 0)
+		if d.line then GameTooltip:AddLine(d.line, 1, 1, 1, true) end
+		if d.sub then GameTooltip:AddLine(d.sub, 0.75, 0.75, 0.75, true) end
+		GameTooltip:Show()
+	end)
+	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	Mini.pins[i] = p
+	return p
+end
+
+function Mini.Update()
+	local n = 0
+	local px, py, inst
+	if Mod.active and Mod.db.minimapa and M.QuestDB and Minimap and Minimap:IsVisible() then px, py, inst = M.SafeWorld("player") end
+	if px then
+		-- refaz a lista quando algo mudou ou você andou bastante
+		if Mini.dirty or inst ~= Mini.inst or math.abs(px - Mini.x) > 100 or math.abs(py - Mini.y) > 100 then
+			local ok = pcall(Mini.Build, px, py, inst)
+			-- dado escondido agora: tenta de novo mais tarde, sem insistir a cada quadro
+			if not ok then C_Timer.After(2, function() Mini.dirty = true end) end
+		end
+		local project = M.MinimapProjector()
+		local taken = {}
+		for _, e in ipairs(project and Mini.list or {}) do
+			if n >= 120 then break end
+			local x, y, inMap = project(e.wx, e.wy, e.inst)
+			if inMap then
+				local d = e.d
+				local size = (SIZE[d.kind] or 16) * (Mod.db[OPT[d.kind]] or 1) * (Mod.db.tamMinimapa or 0.8)
+				-- amontoados do mesmo objetivo viram um só, como no mapa
+				local show = true
+				if Mod.db.agrupar and d.kind ~= "turnin" and d.kind ~= "available" then
+					local key = (d.qid or 0) .. d.kind .. (d.sub or "")
+					local t = taken[key]
+					if not t then t = {}; taken[key] = t end
+					for i = 1, #t do
+						if (t[i].x - x) ^ 2 + (t[i].y - y) ^ 2 < (size * 1.1) ^ 2 then show = false; break end
+					end
+					if show then t[#t + 1] = { x = x, y = y } end
+				end
+				if show then
+					n = n + 1
+					local p = MiniPin(n)
+					if p.d ~= d then
+						p.d = d
+						Style(p, d.kind)
+						p.icon:SetDesaturated(d.gray and true or false)
+					end
+					if p.size ~= size then p.size = size; p:SetSize(size, size) end
+					p:ClearAllPoints()
+					p:SetPoint("CENTER", Minimap, "CENTER", x, y)
+					p:Show()
+				end
+			end
+		end
+	end
+	for i = n + 1, Mini.shown do Mini.pins[i]:Hide() end
+	Mini.shown = n
+end
+
+-- a área azul é desenhada pelo próprio minimapa: só dá para deixar transparente
+function Mini.HideBlob()
+	if not (Mod.active and Mod.db.areaAzulMini and Minimap) then return end
+	for _, name in ipairs({ "SetQuestBlobInsideAlpha", "SetQuestBlobOutsideAlpha", "SetQuestBlobRingAlpha", "SetQuestBlobRingScalar" }) do
+		if type(Minimap[name]) == "function" then pcall(Minimap[name], Minimap, 0) end
+	end
+end
+
+function Mod:OnOptionChanged() BuildWanted(); RefreshPlates(); Refresh(); Mini.dirty = true; Mini.HideBlob() end
 
 function Mod:OnLoad()
 	-- o tamanho antigo era um só para todos: leva para os novos
@@ -839,6 +1027,13 @@ function Mod:OnLoad()
 	M:On("QUEST_WATCH_UPDATE", Soon)
 	M:On("UNIT_QUEST_LOG_CHANGED", Soon)
 	M:On("PLAYER_REGEN_ENABLED", Soon)
+	local mAcc = 0
+	CreateFrame("Frame", nil, Minimap):SetScript("OnUpdate", function(_, e)
+		mAcc = mAcc + (e or 0)
+		if mAcc < 0.05 then return end
+		mAcc = 0
+		Mini.Update()
+	end)
 	-- o jogo às vezes só libera os dados do monstro depois que a placa aparece
 	local acc = 0
 	CreateFrame("Frame"):SetScript("OnUpdate", function(_, e)
@@ -872,6 +1067,8 @@ end
 
 function Mod:OnLogin()
 	Init()
+	Mini.HideBlob()
+	M:On("PLAYER_ENTERING_WORLD", function() Mini.dirty = true; Mini.HideBlob() end)
 	Soon()
 	-- sem as placas de nome não há onde pôr o ícone
 	C_Timer.After(6, function()

@@ -78,7 +78,9 @@ local function Place()
 		while moved do
 			moved = false
 			for _, o in ipairs(spots) do
-				if math.abs(o[1] - px) < 46 and math.abs(o[2] - py) < 10 then
+				-- 9.99 e não 10: (y + 10) - y pode dar 9.9999..., e o laço não terminava
+				-- nunca (o jogo congelava)
+				if math.abs(o[1] - px) < 46 and math.abs(o[2] - py) < 9.99 then
 					py = o[2] + 10
 					moved = true
 				end

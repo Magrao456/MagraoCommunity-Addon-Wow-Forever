@@ -42,6 +42,7 @@ dados\treino\Warlock.lua
 dados\treino\Warrior.lua
 
 modules\Mapa.lua
+modules\NaoVisitado.lua
 modules\Navegacao.lua
 modules\NomesGrupo.lua
 modules\Masmorras.lua
@@ -66,6 +67,7 @@ modules\Abandonar.lua
 modules\Experiencia.lua
 modules\Tempo.lua
 modules\Guias.lua
+modules\GuiaEscolha.lua
 modules\Sobre.lua
 modules\Versao.lua
 

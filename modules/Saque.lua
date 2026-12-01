@@ -66,6 +66,15 @@ function Mod:Apply()
 	end
 end
 
+-- módulo desligado: devolve as opções do jogo que ele tinha mudado
+local function RestoreAll()
+	if InCombatLockdown() then return end
+	RestoreCVar("autoLootDefault")
+	RestoreCVar("softTargetInteract")
+end
+M:On("PLAYER_LOGIN", function() if not Mod.active then RestoreAll() end end)
+M:On("PLAYER_REGEN_ENABLED", function() if not Mod.active then RestoreAll() end end)
+
 function Mod:OnOptionChanged() self:Apply() end
 
 local function FastLoot()

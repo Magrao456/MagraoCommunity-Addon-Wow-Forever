@@ -238,7 +238,7 @@ local function CheckVignettes()
 				local x, y
 				if mapID and C_VignetteInfo.GetVignettePosition then
 					local okP, pos = pcall(C_VignetteInfo.GetVignettePosition, guid, mapID)
-					if okP and pos then x, y = pos:GetXY() end
+					if okP then x, y = M.SafeXY(pos) end
 				end
 				Alert({ key = "v" .. tostring(info.vignetteID or info.name), name = info.name, unitName = (not treasure) and info.name or nil,
 					treasure = treasure and true or false, elite = atlas:find("elite") and true or false,

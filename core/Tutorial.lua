@@ -65,6 +65,7 @@ local TUTORIALS = {
 		{ title = "Andar e dar zoom", text = "Arraste com o botão esquerdo para andar. A rodinha aproxima e afasta seguindo o mouse. O botão direito volta para o continente." },
 		{ title = "Busca de locais", text = "Use a caixa |cffffd100Buscar local ou masmorra...|r no canto de baixo do mapa. Escolha o resultado e o mapa vai até lá, com zoom. Alt + arrastar move a caixa." },
 		{ title = "Onde estou", text = "O botão do bonequinho leva o mapa até você e acompanha enquanto você anda. Arrastar o mapa para de seguir." },
+		{ title = "Tudo ou onde passei", text = "O botão |cffffd100Mapa: tudo visto|r, no canto esquerdo do mapa, troca para |cffffd100Mapa: onde passei|r: o que você ainda não visitou fica escurecido. Ajuste quanto nesta aba, em |cffffd100Áreas não exploradas|r." },
 		{ title = "Ícones", text = "Voos, zepelins, navios, masmorras e serviços (banco, leiloeiro, estalagem...) aparecem no mapa e no minimapa. Escolha quais nesta aba, em |cffffd100Ícones no mapa|r." },
 		{ title = "Detalhes da missão", text = "Clicar numa missão abre uma janela própria com objetivos e recompensas, e o mapa não se mexe. O botão |cffffd100Compartilhar missões|r manda todas para o grupo." },
 	} },
@@ -103,6 +104,7 @@ local TUTORIALS = {
 		{ title = "Ver os detalhes", text = "Passe o mouse num ícone para ver o nome da missão, o nível e o que falta." },
 		{ title = "Marcar", text = "Um clique no ícone põe a seta amarela até ele e abre os detalhes da missão. Outro clique no mesmo ícone desmarca." },
 		{ title = "No mundo", text = "Os monstros da missão ganham um ícone pequeno em cima da cabeça, e o tooltip deles mostra o seu progresso." },
+		{ title = "No minimapa", text = "Os mesmos ícones aparecem no minimapa, no lugar da área azul do jogo. Passe o mouse para ver a missão. Ligue, desligue e mude o tamanho nesta aba." },
 		{ title = "Ajustes", text = "Nesta aba você escolhe o que aparece (objetivos, entregas, missões novas, missões cinzas) e o tamanho dos ícones." },
 	} },
 	transportes = { title = "Tutorial: Zepelins e navios", steps = {
@@ -185,6 +187,7 @@ local TUTORIALS = {
 	guias = { title = "Tutorial: Guias", steps = {
 		{ title = "Guias de up", text = "Guias da Horda do 1 ao 38: Durotar, Mulgore, Tirisfal, Sertões e Sendas do Rio." },
 		{ title = "Escolher uma guia", text = "Clique em |cffffd100Escolher guia|r e escolha pela sua raça e nível. |cffffd100/magrao guia|r mostra ou esconde a janela da guia.", action = A.guides },
+		{ title = "Já tem nível?", text = "Digite |cffffd100/magrao guia analisar|r: o addon vê as missões que você já fez e diz qual guia serve e em que passo entrar. |cffffd100/magrao guia entrar|r começa por ela." },
 		{ title = "Seguir os passos", text = "A janela da guia mostra o passo atual. Clique no passo para marcar no mapa: a seta verde aponta para lá." },
 		{ title = "Lista de passos", text = "O botão de passos mostra todos eles: clique e a guia vai para aquele passo; Shift + clique só marca no mapa." },
 		{ title = "Modo hardcore", text = "Liga uma rota mais segura, para quem joga com uma vida só." },

@@ -3,6 +3,32 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.6
+
+### Mapa
+- **Mapa todo visto ou onde passei**: o botão novo no canto esquerdo do mapa troca entre os dois. Em "onde passei", os lugares em que o seu personagem ainda não esteve ficam escurecidos e clareiam conforme você anda. Vale o que o jogo já marcou como explorado, e o caminho que você andar a partir de agora (voo de mestre de voo não conta no caminho).
+- **Você escolhe a opacidade**: em Mapa, Áreas não exploradas, "Quanto escurecer onde não passei" vai de 10% a 100% (tudo escondido). A sombra segue o desenho da costa: o mar continua azul. Começa em "todo visto", como era. No mesmo lugar dá para esconder o botão.
+
+### Minimapa
+- **Ícones das missões no minimapa**: os mesmos do mapa (caveira, bolsa, engrenagem, `?` de entregar e `!` de missão nova), no lugar certo, em vez da área azul. Passe o mouse para ver a missão e o que falta. Se o addon não conhece o lugar de uma missão, usa o ponto que o jogo informa.
+- Em Missões no mapa, "Missões no minimapa": liga e desliga os ícones, muda o tamanho e traz a área azul de volta (pede recarregar).
+
+### Guias
+- **Guia certa para quem já jogou parte do caminho**: `/magrao guia analisar` dá uma nota a cada guia pelo seu nível, raça, classe, missões feitas, missões no diário, XP que falta e onde você está, e mostra o porquê.
+- **Entrar no ponto certo**: `/magrao guia entrar` começa a melhor guia no primeiro trecho que ainda serve, em vez do passo 1. `/magrao guia desfazer` volta ao que estava antes.
+- Até o nível 14, dá preferência à região onde a sua raça nasce.
+
+### Correções
+- **Congelamento em grupo**: com o mapa aberto e dois membros do grupo perto um do outro, o jogo podia travar de vez. Corrigido.
+- **Mapa em combate**: "Onde estou" não troca mais de mapa durante o combate (podia abrir a janela "ação bloqueada"). Ele centraliza no mapa que estiver aberto.
+- **Minimapa que gira**: os ícones e a bússola apareciam espelhados para quem usa o minimapa girando com o personagem.
+- **Guia**: avança ao chegar no lugar mesmo quando o jogo esconde a sua posição exata.
+- **Mapa, seta e coordenadas**: sem erros repetidos quando o jogo esconde a posição ou o nome de alguém.
+- **Melhor recompensa**: espera os itens carregarem antes de escolher. Se não carregarem em 3 segundos, não escolhe nada e avisa você. Liga e desliga na aba Missões.
+- **Saque**: desligar o módulo devolve o saque automático e a tecla de interação do jogo como estavam.
+- **Terreno**: se o jogo ainda não tinha os dados ao entrar, o mapa tenta de novo sozinho, sem precisar de `/reload`.
+- **Abandonar** na janela da missão: confere se o jogo marcou a missão certa antes de pedir a confirmação.
+
 ## v1.3.5
 
 ### Mapa

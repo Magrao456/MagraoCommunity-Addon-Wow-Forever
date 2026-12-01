@@ -120,7 +120,7 @@ function M.LayoutMapButtons()
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if not sc then return end
 	local list, width = {}, 80
-	for _, name in ipairs({ "MagraoMapaEuBotao", "MagraoNavGroupButton", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
+	for _, name in ipairs({ "MagraoMapaEuBotao", "MagraoMapaModo", "MagraoNavGroupButton", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
 		local b = _G[name]
 		if b and b:IsShown() then
 			list[#list + 1] = b
@@ -317,6 +317,26 @@ function M.SafeUnitPosition(unit)
 	if not ok or not px or not py then return nil end
 	if M.IsSecret(px) or M.IsSecret(py) or M.IsSecret(inst) then return nil end
 	return py, px, pz, inst
+end
+-- coordenadas de um ponto do mapa, ou nil: comparar um valor secreto já dá erro,
+-- então a conferência vem antes de qualquer conta
+function M.SafeXY(pos)
+	if not pos then return nil end
+	local ok, x, y = pcall(pos.GetXY, pos)
+	if not ok or M.IsSecret(x) or M.IsSecret(y) or type(x) ~= "number" or type(y) ~= "number" then return nil end
+	return x, y
+end
+-- posição de mundo (oeste, norte, instância): se o jogo esconder a exata, usa a do mapa
+function M.SafeWorld(unit)
+	local py, px, _, inst = M.SafeUnitPosition(unit)
+	if px then return px, py, inst end
+	local mapID = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit(unit)
+	if not mapID or M.IsSecret(mapID) or not (C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos) then return nil end
+	local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, unit)
+	local x, y = M.SafeXY(okP and pos or nil)
+	if not x or (x == 0 and y == 0) then return nil end
+	local ok, cont, v = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(x, y))
+	if ok and v then return v.y, v.x, cont end
 end
 -- direção do jogador (radianos) ou nil
 function M.SafeFacing()
@@ -530,6 +550,8 @@ SlashCmdList.MAGRAO = function(msg)
 	local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	cmd = (cmd or ""):lower()
 	if cmd == "guia" or cmd == "guias" then
+		local a = M.byKey.guias and M.byKey.guias.Analise
+		if a and a.Command(rest:lower()) then return end
 		if M.ToggleGuideWindow then M.ToggleGuideWindow() end
 	elseif cmd == "treino" then
 		if M.ToggleTraining then M.ToggleTraining() end
