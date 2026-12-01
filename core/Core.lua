@@ -97,7 +97,7 @@ function M.LayoutMapButtons()
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if not sc then return end
 	local x, y, max = 248, -8, sc:GetWidth() or 0
-	for _, name in ipairs({ "MagraoNavGroupButton", "MagraoMapaEuBotao", "MagraoMapaCompartilhar" }) do
+	for _, name in ipairs({ "MagraoNavGroupButton", "MagraoMapaEuBotao", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
 		local b = _G[name]
 		if b and b:IsShown() then
 			local w = math.max(80, (b:GetTextWidth() or 60) + (b.icon and 48 or 26))
@@ -384,6 +384,8 @@ function M:UpdateMinimapButton()
 	b:ClearAllPoints()
 	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
 	b:SetShown(not self.db.minimap.hide)
+	local tempo = self.byKey.tempo
+	if tempo and tempo.UpdateClockButton then tempo.UpdateClockButton() end
 end
 
 function M:CreateMinimapButton()
@@ -511,6 +513,10 @@ SlashCmdList.MAGRAO = function(msg)
 		if M.MapSearchCommand then M.MapSearchCommand(rest) end
 	elseif cmd == "tempo" then
 		if M.byKey.tempo and M.byKey.tempo.active then M.byKey.tempo.Slash(rest) end
+	elseif cmd == "abandonar" then
+		if M.ShowAbandon then M.ShowAbandon() end
+	elseif cmd == "partiu" then
+		if M.byKey.transportes and M.byKey.transportes.active then M.byKey.transportes.ManualDeparture() end
 	elseif cmd == "icones" then
 		if M.QuestIconReport then M.QuestIconReport() end
 	elseif cmd == "grupo" or cmd == "lfg" then

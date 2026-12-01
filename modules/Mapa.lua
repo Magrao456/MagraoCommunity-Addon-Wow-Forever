@@ -19,12 +19,22 @@ local Mod = M:NewModule("mapa", T("Mapa"), {
 	servicos = true, learned = {}, tamanhoIcones = 1,
 	servicosTipo = { leilao = true, banco = true, estalagem = true, correio = true, reparo = true,
 		treinadorClasse = true, treinadorProf = false, estabulo = false },
-	rodinha = true, zoomRodinha = true, mapaUnico = true, terreno = true, terrenoSempre = true, trocaRapida = false, subirRodinha = false, arrastarZonas = true, lembrarVista = true, cliqueSeguro = true, mapaContinuo = true, manterNaMissao = true, janelaDetalhes = true, botaoCompartilhar = true, marcarAoClicar = true, cliqueIcones = true,
+	rodinha = true, zoomRodinha = true, mapaUnico = true, terreno = true, terrenoSempre = true, trocaRapida = false, subirRodinha = false, arrastarZonas = true, lembrarVista = true, cliqueSeguro = true, mapaContinuo = true, manterNaMissao = true, janelaDetalhes = true, animar = true, botaoCompartilhar = true, marcarAoClicar = true, cliqueIcones = true,
 	escala = 1, mover = true, transparenciaAndando = 1,
 	coordsMinimapa = true, iconesMinimapa = true,
 	explored = {}, visited = {},
 })
 Mod.description = T("Melhorias no mapa-múndi, sem poluir a tela.")
+
+-- animações (também usadas pelos ícones de missão e pela marcação)
+function M.MapAnim() return Mod.active and Mod.db.animar or false end
+-- aproxima v de goal; sem tempo ou com as animações desligadas, vai direto
+function M.MapEase(v, goal, elapsed, speed)
+	if not elapsed or not M.MapAnim() then return goal end
+	v = v + (goal - v) * (1 - math.exp(-elapsed * (speed or 14)))
+	if math.abs(goal - v) < 0.01 then return goal end
+	return v
+end
 
 local TINTS = {
 	AZUL = { 0.6, 0.6, 1, 1 }, CINZA = { 0.85, 0.85, 0.85, 1, true }, ESCURO = { 0.45, 0.45, 0.45, 1 },
@@ -53,6 +63,8 @@ Mod.options = {
 	{ type = "check", key = "zoomRodinha", label = "Dar zoom antes de trocar de mapa", indent = 20, requires = function() return Mod.db.rodinha end },
 	{ type = "check", key = "subirRodinha", label = "Rodinha para trás também volta ao continente", indent = 20, tip = "Desligado: afastando, o mapa para na zona inteira. Para ver o continente, clique com o botão direito no mapa.", requires = function() return Mod.db.rodinha end },
 	{ type = "check", key = "trocaRapida", label = "Sair para o mapa de cima mais cedo", indent = 40, tip = "Desligado: afastando, o mapa só sobe depois de mostrar a zona inteira e você girar a rodinha de novo. Ligado: sobe assim que a borda da zona aparece.", requires = function() return Mod.db.rodinha and Mod.db.subirRodinha end },
+	{ type = "header", text = "Animações" },
+	{ type = "check", key = "animar", label = "Animações suaves no mapa", tip = "Ao soltar o arraste o mapa desliza um pouco, os ícones e nomes surgem aos poucos, crescem com o mouse em cima e a marcação aparece com um pequeno salto." },
 	{ type = "header", text = "Cliques" },
 	{ type = "check", key = "cliqueSeguro", label = "Clique esquerdo não troca de mapa sem querer", tip = "Clicar no mapa não abre outra zona: com o mapa único, o clique no continente marca a sua seta. No mapa do mundo inteiro, o clique abre o continente como sempre. Botão direito volta para o continente." },
 	{ type = "check", key = "cliqueIcones", label = "Clique nos ícones do mapa marca o destino", tip = "Clique em qualquer ícone (loja, banco, mestre de voo, masmorra etc.) para marcar lá a sua seta amarela. Botão direito no ícone apaga a marcação." },
@@ -63,7 +75,7 @@ Mod.options = {
 	{ type = "check", key = "esconderAreaAzul", label = "Esconder a área azul das missões", tip = "O jogo pinta de azul a região dos objetivos. Desligue se quiser ver essa área (os ícones das missões continuam)." },
 	{ type = "check", key = "botaoCompartilhar", label = "Botão \"Compartilhar missões\" no mapa", tip = "Compartilha com o grupo todas as missões que dá para compartilhar, da de nível mais alto para a mais baixa, sem abrir uma por uma." },
 	{ type = "header", text = "Ícones no mapa" },
-	{ type = "slider", key = "tamanhoIcones", label = "Tamanho dos ícones", min = 0.6, max = 1.8, step = 0.1, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "slider", key = "tamanhoIcones", label = "Tamanho dos ícones", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "check", key = "voo", label = "Mestres de voo no mapa", tip = "Mostra os mestres de voo da sua facção e neutros." },
 	{ type = "check", key = "masmorras", label = "Entradas de masmorras (com faixa de nível)" },
 	{ type = "check", key = "portos", label = "Zepelins e navios (com destino)" },
@@ -569,7 +581,8 @@ local function CollectPOIs(mapID)
 				for _, r in ipairs(e.routes or {}) do dest[#dest + 1] = M.PlaceName(r.dest) end
 				local kind = e.transport or "ship"
 				if e.iconStyle and ICONS[kind .. "_" .. e.iconStyle] then kind = kind .. "_" .. e.iconStyle end
-				return { kind = kind, size = project and 18 or 24, title = M.PlaceName(e.name),
+				local first = e.routes and e.routes[1]
+				return { kind = kind, pierMap = src, pierDest = first and first.mapID, size = project and 18 or 24, title = M.PlaceName(e.name),
 					sub = #dest > 0 and ((kind:find("zeppelin") and T("Zepelim para") or T("Navio para")) .. " " .. table.concat(dest, ", ")) or nil }
 			end)
 		end
@@ -681,12 +694,14 @@ local function AcquirePOI(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.data.title or "")
 		if self.data.sub and self.data.sub ~= self.data.title then GameTooltip:AddLine(self.data.sub, 0.85, 0.85, 0.85, true) end
+		self.hover = true
+		if self.data.pierDest and M.TransportPierLines then pcall(M.TransportPierLines, GameTooltip, self.data.pierMap, self.data.pierDest) end
 		if Mod.db.cliqueIcones and M.NavSet then
 			GameTooltip:AddLine(T("Clique: marcar destino · Botão direito: apagar"), 0.75, 0.9, 1)
 		end
 		GameTooltip:Show()
 	end)
-	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	p:SetScript("OnLeave", function(self) self.hover = nil; GameTooltip:Hide() end)
 	poiPins[i] = p
 	return p
 end
@@ -751,17 +766,23 @@ local function RefreshPOIs()
 end
 Mod.RefreshPOIs = RefreshPOIs
 
-local function PositionPOIs()
+local poiFade = 0 -- hora em que o mapa abriu ou trocou
+local function PositionPOIs(elapsed)
 	local c = Child()
 	if not c then return end
 	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
 	if not s or s <= 0 then s = 1 end
 	local iconScale = Mod.db.tamanhoIcones or 1
+	local anim = M.MapAnim()
+	local fade = anim and math.min(1, (GetTime() - poiFade) / 0.2) or 1
 	for _, p in ipairs(poiPins) do
 		if p:IsShown() then
-			p:SetScale(iconScale / s)
+			p.grow = M.MapEase(p.grow or 1, anim and p.hover and 1.2 or 1, elapsed, 18)
+			local z = iconScale * p.grow
+			p:SetAlpha(fade)
+			p:SetScale(z / s)
 			p:ClearAllPoints()
-			p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s / iconScale, -p.data.y * h * s / iconScale)
+			p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s / z, -p.data.y * h * s / z)
 		end
 	end
 end
@@ -909,6 +930,22 @@ end
 
 Mod.RefreshTowns = function() RefreshTowns() end
 
+-- nome que some ou aparece: aos poucos (o primeiro valor é direto)
+local fading = {}
+local function LabelAlpha(lab, a)
+	lab.goal = a
+	if lab.cur == nil or not M.MapAnim() then lab.cur = a; lab:SetAlpha(a); fading[lab] = nil
+	elseif lab.cur ~= a then fading[lab] = true end
+end
+local function FadeLabels(elapsed)
+	for lab in pairs(fading) do
+		lab.cur = M.MapEase(lab.cur, lab.goal, elapsed, 16)
+		lab:SetAlpha(lab.cur)
+		if lab.cur == lab.goal then fading[lab] = nil end
+	end
+end
+Mod.FadeLabels = FadeLabels
+
 local function PositionLabels()
 	if not labelHolder then return end
 	local c = Child()
@@ -939,11 +976,14 @@ local function PositionLabels()
 			if placer.Add(x, cy, lw, lh) then
 				lab:ClearAllPoints()
 				lab:SetPoint("CENTER", labelHolder, "TOPLEFT", x, cy)
-				lab:SetAlpha(alpha)
+				LabelAlpha(lab, alpha)
 				return
 			end
 		end
-		lab:SetAlpha(0)
+		-- sumindo: acompanha o lugar dele até apagar
+		lab:ClearAllPoints()
+		lab:SetPoint("CENTER", labelHolder, "TOPLEFT", x, y)
+		LabelAlpha(lab, 0)
 	end
 	local function Zones()
 		if not Mod.db.nomesZonas then return end
@@ -1564,7 +1604,52 @@ FlyStep = function(c, elapsed)
 	Zoom.Apply(c, ns, nx, ny)
 end
 
+-- Arraste com inércia: ao soltar, o mapa continua um pouco e para macio
+local Glide = {}
+Mod.Glide = Glide
+function Glide.Stop() Glide.vx, Glide.vy = nil, nil end
+function Glide.Step(c, elapsed)
+	local btn = c.mouseButtonInfo and c.mouseButtonInfo.LeftButton
+	local id = Map:GetMapID()
+	if not M.MapAnim() or not elapsed or elapsed <= 0 or not c:IsVisible() or Mod.db.trocarAoSoltar or Glide.mapID ~= id or Fly or Zoom.anim or Mod.restoreView then
+		Glide.Stop()
+		Glide.mapID, Glide.x, Glide.y, Glide.sx, Glide.sy, Glide.down = id, nil, nil, 0, 0, btn and btn.down
+		return
+	end
+	local x, y = GetScroll(c)
+	if btn and btn.down then
+		Glide.vx, Glide.vy = nil, nil
+		if Glide.down and Glide.x then
+			-- velocidade recente da mão (média curta)
+			local k = 1 - math.exp(-elapsed * 25)
+			Glide.sx = (Glide.sx or 0) + ((x - Glide.x) / elapsed - (Glide.sx or 0)) * k
+			Glide.sy = (Glide.sy or 0) + ((y - Glide.y) / elapsed - (Glide.sy or 0)) * k
+		else
+			Glide.sx, Glide.sy = 0, 0
+		end
+		Glide.down, Glide.x, Glide.y = true, x, y
+		return
+	end
+	if Glide.down then
+		Glide.down = nil
+		local w = (c.Child:GetWidth() or 0) * GetScale(c)
+		local speed = math.sqrt((Glide.sx or 0) ^ 2 + (Glide.sy or 0) ^ 2) * w -- pixels por segundo
+		-- mão parada antes de soltar: não desliza
+		if speed > 60 then
+			local cap = math.min(1, 2500 / speed)
+			Glide.vx, Glide.vy = Glide.sx * cap, Glide.sy * cap
+		end
+	end
+	if not Glide.vx then return end
+	Zoom.Apply(c, GetScale(c), x + Glide.vx * elapsed, y + Glide.vy * elapsed)
+	local keep = math.exp(-elapsed * 9) -- para em cerca de um quarto de segundo
+	Glide.vx, Glide.vy = Glide.vx * keep, Glide.vy * keep
+	local w = (c.Child:GetWidth() or 0) * GetScale(c)
+	if math.sqrt(Glide.vx ^ 2 + Glide.vy ^ 2) * w < 12 then Glide.Stop() end
+end
+
 local function OnWheel(c, delta)
+	Glide.Stop()
 	if not Mod.db.zoomRodinha and not Mod.db.rodinha then return end
 	Fly = nil
 	local mapID = Map:GetMapID()
@@ -1760,6 +1845,7 @@ local function SetupWheel()
 			end
 		end
 		if Fly then FlyStep(c, e) elseif Zoom.anim then Zoom.Step(c, e) end
+		Glide.Step(c, e)
 		Follow.Tick()
 		if Detail and Detail.mapID then Detail.Fade() end
 		Zoom.terrainAcc = (Zoom.terrainAcc or 0) + (e or 0)
@@ -3098,6 +3184,7 @@ local function InitMap()
 					end
 				end
 			end
+			poiFade = GetTime()
 			pcall(HookReveal)
 			Terrain.HideAll()
 			Detail.Build()
@@ -3106,7 +3193,8 @@ local function InitMap()
 		end)
 	end
 	local updater = CreateFrame("Frame", nil, Map.ScrollContainer)
-	updater:SetScript("OnUpdate", function() PositionPOIs(); PositionLabels() end)
+	updater:SetScript("OnUpdate", function(_, e) PositionPOIs(e); PositionLabels(); FadeLabels(e) end)
+	Map:HookScript("OnShow", function() poiFade = GetTime() end)
 	Safe("onde estou", CreateFollowButton)
 	Safe("compartilhar missoes", function()
 		local sc = Map.ScrollContainer
@@ -3132,6 +3220,20 @@ local function InitMap()
 			M.LayoutMapButtons()
 		end
 		Mod.UpdateShareButton = Upd
+		-- abandonar várias missões: só com a opção ligada (aba Missões)
+		local ab = CreateFrame("Button", "MagraoMapaAbandonar", Map, "UIPanelButtonTemplate")
+		ab:SetHeight(22)
+		ab:SetFrameStrata("HIGH")
+		ab:SetFrameLevel(b:GetFrameLevel())
+		ab:SetText(T("Abandonar missões"))
+		ab:SetScript("OnClick", function() if M.ShowAbandon then M.ShowAbandon() end end)
+		function M.UpdateAbandonButton()
+			local q = M.byKey.missoes
+			ab:SetShown(q and q.active and q.db.abandonar and true or false)
+			M.LayoutMapButtons()
+		end
+		Map:HookScript("OnShow", M.UpdateAbandonButton)
+		M.UpdateAbandonButton()
 		M:On("GROUP_ROSTER_UPDATE", Upd)
 		Map:HookScript("OnShow", Upd)
 		Upd()

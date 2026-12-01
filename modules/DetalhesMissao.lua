@@ -496,6 +496,7 @@ function Fill()
 				b.kind, b.index, b.itemID, b.itemName = kind, i, itemID, name
 				b.link = Call(GetQuestLogItemLink, kind, i)
 				b.icon:SetTexture(tex or 134400)
+				if M.PaintUpgrade then M.PaintUpgrade(b, b.link, "missao") end
 				b.count:SetText((num and num > 1) and num or "")
 				local r, g, bl = 1, 1, 1
 				if quality and GetItemQualityColor then r, g, bl = GetItemQualityColor(quality) end

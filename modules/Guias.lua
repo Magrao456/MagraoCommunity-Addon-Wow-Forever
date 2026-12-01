@@ -28,6 +28,7 @@ Mod.options = {
 	{ type = "header", text = "Janela" },
 	{ type = "slider", key = "escala", label = "Escala da janela", min = 0.6, max = 1.5, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "check", key = "travar", label = "Travar posição da janela" },
+	{ type = "button", label = "Resetar posição da janela da guia", func = function() Mod.db.pos = nil; if Mod.PlaceWindow then Mod.PlaceWindow() end end },
 	{ type = "check", key = "mostrarAoEntrar", label = "Abrir a guia ativa ao entrar no jogo" },
 }
 
@@ -1042,7 +1043,7 @@ local function Block(k)
 	local b = CreateFrame("Button", nil, win.body)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
-	b:SetScript("OnDragStart", function() if not Mod.db.travar then win:StartMoving() end end)
+	b:SetScript("OnDragStart", function() if not Mod.db.travar then Mod.dragging = true; win:StartMoving() end end)
 	b:SetScript("OnDragStop", function() local fn = win:GetScript("OnDragStop"); if fn then fn(win) end end)
 	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	b.mark = b:CreateTexture(nil, "BACKGROUND")
@@ -1246,7 +1247,7 @@ function Mod:Update()
 	while i <= #steps and guard < 2000 do
 		guard = guard + 1
 		if i == Mod.hold then
-			-- passo que você abriu com Voltar/Shift + clique: segura, mas solta ao terminar
+			-- passo que você abriu com Voltar ou clicando na lista: segura, mas solta ao terminar
 			if Status(i) ~= "done" then Mod.holdOpen = i
 			elseif Mod.holdOpen == i then Mod.hold, Mod.holdOpen = nil, nil end
 			if Mod.hold then break end
@@ -1443,7 +1444,7 @@ local function GuideBack()
 	Mod:Update()
 end
 
--- pula direto para um passo (lista de passos, Shift + clique)
+-- pula direto para um passo (clique na lista de passos)
 local function GoToStep(i)
 	if not guide or not steps or not steps[i] or steps[i].never then return end
 	prog.done[i] = nil
@@ -1467,7 +1468,10 @@ local function RowClick(self, button)
 	local i = self.step
 	if not i then return end
 	if button == "RightButton" then ClearMark(); return end
-	if IsShiftKeyDown() then GoToStep(i) else MarkStep(i) end
+	if IsShiftKeyDown() then MarkStep(i); return end
+	-- a marcação de outro passo não pode ficar na frente da seta deste
+	ClearMark(true)
+	GoToStep(i)
 end
 
 local function RowTooltip(self)
@@ -1476,8 +1480,8 @@ local function RowTooltip(self)
 	GameTooltip:AddLine((T("Passo %d")):format(self.step))
 	local sum = StepSummary(self.step)
 	if sum ~= "" then GameTooltip:AddLine(sum, 0.9, 0.9, 0.9, true) end
-	GameTooltip:AddLine(T("Clique: marcar este passo no mapa"), 1, 1, 1)
-	GameTooltip:AddLine(T("Shift + clique: ir para este passo"), 1, 1, 1)
+	GameTooltip:AddLine(T("Clique: ir para este passo"), 1, 1, 1)
+	GameTooltip:AddLine(T("Shift + clique: só marcar no mapa"), 1, 1, 1)
 	GameTooltip:AddLine(T("Botão direito: apagar o destino"), 0.7, 0.7, 0.7)
 	GameTooltip:Show()
 end
@@ -1581,7 +1585,7 @@ function M.ShowStepList()
 		stepList.title = title
 		local hint = stepList:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 		hint:SetPoint("TOPLEFT", 12, -30)
-		hint:SetText(T("Clique: marcar no mapa · Shift + clique: ir para o passo"))
+		hint:SetText(T("Clique: ir para o passo · Shift + clique: só marcar no mapa"))
 		local scroll = CreateFrame("ScrollFrame", "MagraoGuideStepsScroll", stepList, "UIPanelScrollFrameTemplate")
 		scroll:SetPoint("TOPLEFT", 10, -46)
 		scroll:SetPoint("BOTTOMRIGHT", -30, 10)
@@ -1599,10 +1603,59 @@ function M.ShowStepList()
 	C_Timer.After(0, ScrollToCurrent)
 end
 
+-- lista de objetivos do jogo: até onde ela desce e onde começa (na tela); nil = fechada
+local function TrackerArea()
+	local f = ObjectiveTrackerFrame
+	if not f or not f:IsShown() then return nil end
+	local collapsed = f.isCollapsed
+	if f.IsCollapsed then collapsed = f:IsCollapsed() end
+	if collapsed then return nil end
+	local s = f:GetEffectiveScale()
+	local left, bottom = f:GetLeft(), nil
+	-- a moldura tem altura fixa: vale o fim da última parte que tem conteúdo
+	if type(f.modules) == "table" then
+		for _, m in ipairs(f.modules) do
+			if m:IsShown() and (m:GetHeight() or 0) > 1 then
+				local b = m:GetBottom()
+				if b then b = b * m:GetEffectiveScale(); bottom = math.min(bottom or b, b) end
+			end
+		end
+	else
+		bottom = f:GetBottom()
+		bottom = bottom and bottom * s
+	end
+	if not left or not bottom then return nil end
+	return left * s, bottom
+end
+
+-- padrão: colada na borda direita, abaixo do minimapa; com a lista de objetivos
+-- aberta até ali, fica à esquerda dela. Presa por cima: cresce para baixo.
+local TOP_SHARE = 0.36
+function Mod.PlaceWindow()
+	if not win then return end
+	local p = Mod.db.pos
+	if p then
+		win:ClearAllPoints()
+		win:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+		return
+	end
+	local scale = Mod.db.escala or 1
+	local y, x = -(UIParent:GetHeight() or 768) * TOP_SHARE, 0
+	local ok, left, bottom = pcall(TrackerArea)
+	if ok and left and not M.IsSecret(left) and not M.IsSecret(bottom) then
+		local us = UIParent:GetEffectiveScale()
+		local sw, sh = (UIParent:GetWidth() or 1365) * us, (UIParent:GetHeight() or 768) * us
+		-- só se a lista estiver no lado direito e chegar até a altura da guia
+		if left > sw * 0.6 and bottom < sh + y * us then x = -(sw - left) / us - 8 end
+	end
+	win:ClearAllPoints()
+	win:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", x / scale, y / scale)
+	if win:IsShown() then PlaceItemButton() end
+end
+
 local function CreateWindow()
 	win = CreateFrame("Frame", "MagraoGuideFrame", UIParent, "BackdropTemplate")
 	win:SetSize(330, 120)
-	win:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -200)
 	win:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	win:SetBackdropColor(0, 0, 0, 0.82)
 	win:SetBackdropBorderColor(0.4, 0.85, 0.4, 0.9)
@@ -1610,18 +1663,21 @@ local function CreateWindow()
 	win:EnableMouse(true)
 	win:SetClampedToScreen(true)
 	win:RegisterForDrag("LeftButton")
-	win:SetScript("OnDragStart", function(self) if not Mod.db.travar then self:StartMoving() end end)
+	win:SetScript("OnDragStart", function(self) if not Mod.db.travar then Mod.dragging = true; self:StartMoving() end end)
 	win:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
 		local p, _, rp, x, y = self:GetPoint()
-		Mod.db.pos = { p, rp, x, y }
+		-- travada: o arraste nem começou, não grava a posição
+		if Mod.dragging then Mod.db.pos = { p, rp, x, y } end
+		Mod.dragging = nil
 		PlaceItemButton()
 	end)
-	if Mod.db.pos then
-		win:ClearAllPoints()
-		win:SetPoint(Mod.db.pos[1], UIParent, Mod.db.pos[2], Mod.db.pos[3], Mod.db.pos[4])
-	end
 	win:SetScale(Mod.db.escala or 1)
+	Mod.PlaceWindow()
+	-- a lista de objetivos abre, fecha e muda de tamanho sozinha
+	C_Timer.NewTicker(2, function()
+		if not Mod.db.pos and not Mod.dragging and win:IsShown() and not InCombatLockdown() then Mod.PlaceWindow() end
+	end)
 	win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	win.title:SetPoint("TOPLEFT", 12, -10)
 	win.title:SetPoint("RIGHT", -30, 0)
@@ -1649,7 +1705,7 @@ local function CreateWindow()
 	stepsB:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:AddLine(T("Lista de passos da guia"))
-		GameTooltip:AddLine(T("Clique: marcar no mapa · Shift + clique: ir para o passo"), 1, 1, 1, true)
+		GameTooltip:AddLine(T("Clique: ir para o passo · Shift + clique: só marcar no mapa"), 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	stepsB:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1988,7 +2044,7 @@ function Mod:OnLoad()
 end
 
 function Mod:OnOptionChanged(key)
-	if key == "escala" and win then win:SetScale(self.db.escala); PlaceItemButton() end
+	if key == "escala" and win then win:SetScale(self.db.escala); if not self.db.pos then Mod.PlaceWindow() end; PlaceItemButton() end
 	if key == "hardcore" or key == "casaLeiloes" then
 		if guide then guide.steps = nil; self:Start(guide.name) end
 	end

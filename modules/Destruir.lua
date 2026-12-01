@@ -40,7 +40,8 @@ local function Candidates()
 			if info and info.itemID and not info.isLocked and not Mod.cdb.ignorados[info.itemID] then
 				local _, _, quality, _, _, _, _, _, _, _, price, classID = M.GetItemInfo(info.hyperlink or info.itemID)
 				quality = info.quality or quality
-				if price and price > 0 and classID ~= 12 and quality and Mod.db.qualidades[quality] and not M.IsQuestItem(bag, slot) then
+				if price and price > 0 and classID ~= 12 and quality and Mod.db.qualidades[quality] and not M.IsQuestItem(bag, slot)
+					and not ((classID == 2 or classID == 4) and M.KeepUpgrade and M.KeepUpgrade(info.hyperlink or ("item:" .. info.itemID))) then
 					local count = info.stackCount or 1
 					list[#list + 1] = { bag = bag, slot = slot, id = info.itemID, link = info.hyperlink, icon = info.iconFileID, count = count, value = price * count }
 				end

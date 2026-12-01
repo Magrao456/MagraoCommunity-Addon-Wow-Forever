@@ -91,6 +91,7 @@ function M.IsJunk(itemID, link, bag, slot, quality, count)
 		junk = price * (count or 1) < (db.preco or 0)
 	end
 	if not junk then return false end
+	if IsEquipment(classID) and M.KeepUpgrade and M.KeepUpgrade(link or ("item:" .. itemID)) then return false end
 	if quality and quality > 0 and IsEquipment(classID) then
 		if db.manterNivel and (M.GetItemLevel(link or itemID) or 0) > (db.nivel or 0) then return false end
 		if db.manterBoE and bag and not IsBound(bag, slot) then return false end

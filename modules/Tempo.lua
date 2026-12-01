@@ -13,6 +13,7 @@ local Mod = M:NewModule("tempo", T("Tempo"), {
 	enabled = true,
 	aberta = false, travar = false, escala = 1,
 	verUp = true,
+	relogio = true, -- ícone do relógio ao lado do minimapa (anguloRelogio = onde)
 	nivelChat = true, nivelTela = true, nivelGrupo = false,
 }, {
 	crono = { acc = 0 }, -- acc = segundos somados; ini = hora em que foi iniciado (nil = pausado)
@@ -23,6 +24,8 @@ Mod.description = T("Cronômetro manual, tempo de up e quanto tempo você levou 
 
 Mod.options = {
 	{ type = "button", label = "Abrir ou fechar a janelinha (/tempo)", func = function() Mod.Toggle() end },
+	{ type = "check", key = "relogio", label = "Ícone do relógio ao lado do minimapa", tip = "Clique abre as opções de tempo, botão direito inicia ou pausa o cronômetro. Arraste para mover." },
+	{ type = "button", label = "Voltar o relógio para o lugar padrão", func = function() Mod.db.anguloRelogio = nil; Mod.UpdateClockButton() end },
 	{ type = "header", text = "Janelinha" },
 	{ type = "check", key = "verUp", label = "Mostrar também o tempo de up", tip = "Tempo no nível, XP por hora, quanto falta para o próximo nível e total jogado." },
 	{ type = "check", key = "travar", label = "Travar posição da janela" },
@@ -263,6 +266,7 @@ local function CreateWindow()
 end
 
 function Mod.Update()
+	if Mod.UpdateMenu then Mod.UpdateMenu() end
 	if not (win and win:IsShown()) then return end
 	local c = Mod.cdb.crono
 	win.time:SetText((c.ini and "|cff40ff40" or "|cffffffff") .. Clock(Elapsed()) .. "|r")
@@ -289,6 +293,200 @@ end
 M.ToggleTime = Mod.Toggle
 
 ---------------------------------------------------------------------------
+-- Ícone do relógio ao lado do minimapa e o menu dele
+---------------------------------------------------------------------------
+local clock, menu
+local GAP = 28 -- graus entre o relógio e o ícone do addon (não ficam um em cima do outro)
+
+local function GoText()
+	local c = Mod.cdb.crono
+	return c.ini and T("Pausar") or (c.acc > 0 and T("Continuar") or T("Iniciar"))
+end
+local function StartStop()
+	if Mod.cdb.crono.ini then Mod.Pause() else Mod.Start() end
+end
+local function TimeText()
+	return (Mod.cdb.crono.ini and "|cff40ff40" or "|cffffffff") .. Clock(Elapsed()) .. "|r"
+end
+
+-- keep = o menu continua aberto depois do clique
+local MENU = {
+	{ text = GoText, func = StartStop, keep = true },
+	{ text = function() return T("Zerar") end, func = function() Mod.Reset() end, keep = true },
+	{ text = function() return win and win:IsShown() and T("Fechar a janelinha") or T("Abrir a janelinha") end, func = function() Mod.Toggle() end },
+	{ text = function() return T("Recomeçar a conta de XP por hora") end, func = function() Mod.ResetXP() end, keep = true },
+	{ text = function() return T("Ver no chat o tempo de cada nível") end, func = function() Mod.PrintLevels() end },
+	{ text = function() return T("Opções de tempo") end, func = function() M:ToggleConfig("tempo") end },
+}
+Mod.MENU = MENU
+
+local function CreateMenu()
+	menu = CreateFrame("Frame", "MagraoTempoMenu", UIParent, "BackdropTemplate")
+	menu:SetFrameStrata("DIALOG")
+	menu:SetClampedToScreen(true)
+	menu:EnableMouse(true)
+	if menu.SetBackdrop then
+		menu:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+	end
+	M.Solid(menu)
+	local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	title:SetPoint("TOPLEFT", 12, -10)
+	title:SetText(T("Tempo"))
+	menu.time = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	menu.time:SetPoint("TOPRIGHT", -12, -10)
+	menu.info, menu.items = {}, {}
+	for i, text in ipairs(ROWS) do
+		local name = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		name:SetPoint("TOPLEFT", 12, -32 - (i - 1) * 15)
+		name:SetText(T(text))
+		local value = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		value:SetPoint("TOPRIGHT", -12, -32 - (i - 1) * 15)
+		menu.info[i] = value
+	end
+	local top = 32 + #ROWS * 15 + 8
+	local line = menu:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 1, 1, 0.15)
+	line:SetPoint("TOPLEFT", 10, -top + 4)
+	line:SetPoint("TOPRIGHT", -10, -top + 4)
+	line:SetHeight(1)
+	for i, item in ipairs(MENU) do
+		local b = CreateFrame("Button", nil, menu)
+		b:SetHeight(20)
+		b:SetPoint("TOPLEFT", 6, -top - (i - 1) * 20)
+		b:SetPoint("TOPRIGHT", -6, -top - (i - 1) * 20)
+		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.text:SetPoint("LEFT", 6, 0)
+		b:SetScript("OnClick", function()
+			PlaySound(856)
+			item.func()
+			if item.keep then Mod.UpdateMenu() else menu:Hide() end
+		end)
+		menu.items[i] = b
+	end
+	menu.height = top + #MENU * 20 + 8
+	local acc = 0
+	menu:SetScript("OnUpdate", function(_, e)
+		acc = acc + (e or 0)
+		if acc < 0.25 then return end
+		acc = 0
+		Mod.UpdateMenu()
+	end)
+	-- clicar fora fecha (o clique no próprio relógio é dele: abre e fecha)
+	pcall(menu.RegisterEvent, menu, "GLOBAL_MOUSE_DOWN")
+	menu:SetScript("OnEvent", function(self)
+		if self:IsShown() and not self:IsMouseOver() and not (clock and clock:IsMouseOver()) then self:Hide() end
+	end)
+	tinsert(UISpecialFrames, "MagraoTempoMenu") -- Esc fecha
+	menu:Hide()
+end
+
+function Mod.UpdateMenu()
+	if not (menu and menu:IsShown()) then return end
+	menu.time:SetText(TimeText())
+	local rate, left = Mod.Rate()
+	local wait = "|cff999999...|r"
+	menu.info[1]:SetText(InLevel() and Long(InLevel()) or wait)
+	menu.info[2]:SetText(rate and tostring(math.floor(rate + 0.5)) or wait)
+	menu.info[3]:SetText(left and Long(left) or wait)
+	menu.info[4]:SetText(Total() and Long(Total()) or wait)
+	local w = 210
+	for i, item in ipairs(MENU) do
+		local fs = menu.items[i].text
+		fs:SetText(item.text())
+		w = math.max(w, (tonumber(fs:GetStringWidth()) or 0) + 28)
+	end
+	menu:SetSize(w, menu.height)
+end
+
+function Mod.ToggleMenu()
+	if not menu then CreateMenu() end
+	if menu:IsShown() then menu:Hide(); return end
+	-- abre para o lado de dentro da tela
+	local x, y = clock:GetCenter()
+	local right = (x or 0) * (clock:GetEffectiveScale() or 1) > (UIParent:GetWidth() or 0) * (UIParent:GetEffectiveScale() or 1) / 2
+	local upper = (y or 0) * (clock:GetEffectiveScale() or 1) > (UIParent:GetHeight() or 0) * (UIParent:GetEffectiveScale() or 1) / 2
+	menu:ClearAllPoints()
+	menu:SetPoint((upper and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT"), clock, right and "LEFT" or "RIGHT", 0, upper and 10 or -10)
+	menu:Show()
+	Mod.UpdateMenu()
+	GameTooltip:Hide()
+end
+
+local function Tooltip(self)
+	if menu and menu:IsShown() then return end
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	GameTooltip:AddDoubleLine(T("Cronômetro"), TimeText())
+	local rate, left = Mod.Rate()
+	local values = { InLevel() and Long(InLevel()) or false, rate and tostring(math.floor(rate + 0.5)) or false, left and Long(left) or false, Total() and Long(Total()) or false }
+	for i, text in ipairs(ROWS) do
+		if values[i] then GameTooltip:AddDoubleLine(T(text), values[i], 0.8, 0.8, 0.8, 1, 1, 1) end
+	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(T("Clique: opções de tempo"), 1, 1, 1)
+	GameTooltip:AddLine(T("Botão direito: iniciar ou pausar"), 1, 1, 1)
+	GameTooltip:AddLine(T("Arraste para mover"), 0.7, 0.7, 0.7)
+	GameTooltip:Show()
+end
+
+function Mod.UpdateClockButton()
+	if not clock then return end
+	-- sem lugar escolhido: logo acima do ícone do addon, se ele estiver aparecendo
+	local base = M.db.minimap.angle or 200
+	local angle = math.rad(Mod.db.anguloRelogio or (M.db.minimap.hide and base or base - GAP))
+	local r = (Minimap:GetWidth() or 140) / 2 + 5
+	clock:ClearAllPoints()
+	clock:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+	clock:SetShown(Mod.db.relogio)
+	if not Mod.db.relogio and menu then menu:Hide() end
+end
+
+local function CreateClock()
+	if clock or not Minimap then return end
+	clock = CreateFrame("Button", "MagraoTempoRelogio", Minimap)
+	clock:SetSize(31, 31)
+	clock:SetFrameStrata("MEDIUM")
+	clock:SetFrameLevel(8)
+	clock:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	clock:RegisterForDrag("LeftButton")
+	clock:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	local icon = clock:CreateTexture(nil, "BACKGROUND")
+	icon:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetSize(20, 20)
+	icon:SetPoint("CENTER", 0, 1)
+	local border = clock:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(53, 53)
+	border:SetPoint("TOPLEFT")
+	clock:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			PlaySound(856)
+			StartStop()
+			Tooltip(self)
+		else
+			Mod.ToggleMenu()
+		end
+	end)
+	clock:SetScript("OnDragStart", function(self)
+		if menu then menu:Hide() end
+		GameTooltip:Hide()
+		self:SetScript("OnUpdate", function()
+			local mx, my = Minimap:GetCenter()
+			local cx, cy = GetCursorPosition()
+			local s = Minimap:GetEffectiveScale()
+			Mod.db.anguloRelogio = math.deg(math.atan2(cy / s - my, cx / s - mx))
+			Mod.UpdateClockButton()
+		end)
+	end)
+	clock:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	clock:SetScript("OnEnter", Tooltip)
+	clock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	Mod.clock = clock
+	Mod.UpdateClockButton()
+end
+
+---------------------------------------------------------------------------
 -- Comando e eventos
 ---------------------------------------------------------------------------
 function Mod.Slash(msg)
@@ -302,6 +500,7 @@ end
 
 function Mod:OnOptionChanged()
 	Mod.ApplyPos()
+	Mod.UpdateClockButton()
 	Mod.Update()
 end
 
@@ -340,5 +539,6 @@ end
 
 function Mod:OnLogin()
 	C_Timer.After(3, AskPlayed)
+	CreateClock()
 	if Mod.db.aberta then Mod.Toggle(true) end
 end

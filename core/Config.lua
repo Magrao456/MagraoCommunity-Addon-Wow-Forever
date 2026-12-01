@@ -7,8 +7,9 @@
 local _, M = ...
 local T = M.T
 
-local WIDTH, HEIGHT = 720, 560
-local frame, scroll, reloadBar
+local WIDTH, HEIGHT = 780, 630
+local CW = 520 -- largura útil do conteúdo
+local frame, scroll, reloadBar, credit
 local pages, catButtons = {}, {}
 local current
 
@@ -41,6 +42,7 @@ local function SetValue(opt, value)
 	end
 	if opt.reload then
 		reloadBar:Show()
+		credit:Hide()
 	end
 	if opt.onChange then pcall(opt.onChange, value) end
 	if opt.mod and opt.mod.OnOptionChanged then pcall(opt.mod.OnOptionChanged, opt.mod, opt.key, value) end
@@ -63,26 +65,35 @@ end
 ---------------------------------------------------------------------------
 local Build = {}
 
+-- Título de seção: clique para abrir ou fechar
 function Build.header(page, opt)
-	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(470, 30)
-	local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	t:SetPoint("BOTTOMLEFT", 0, 6)
+	local f = CreateFrame("Button", nil, page)
+	f:SetSize(CW, 26)
+	f.spaceBefore = 8
+	local bg = f:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(1, 1, 1, 0.05)
+	local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	t:SetPoint("LEFT", page.collapsible and 26 or 8, 0)
+	t:SetPoint("RIGHT", -8, 0)
+	t:SetJustifyH("LEFT")
+	M.OneLine(t)
 	t:SetText(opt.text)
-	local line = f:CreateTexture(nil, "ARTWORK")
-	line:SetColorTexture(1, 0.82, 0, 0.35)
-	line:SetHeight(1)
-	line:SetPoint("BOTTOMLEFT", 0, 2)
-	line:SetPoint("BOTTOMRIGHT", 0, 2)
-	f.spaceBefore = 10
-	if opt.tutorial then
-		f.spaceBefore = 0
-		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-		b:SetText(T("Tutorial"))
-		b:SetSize(100, 22)
-		b:SetPoint("BOTTOMRIGHT", 0, 6)
-		b:SetScript("OnClick", function() M.ShowTutorial(opt.tutorial) end)
-		Tooltip(b, { label = T("Tutorial: passo a passo desta aba"), tip = T("Explica, passo a passo, tudo que esta aba tem e como usar.") })
+	if page.collapsible then
+		local hl = f:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 0.5, 0, 0.12)
+		local sign = f:CreateTexture(nil, "ARTWORK")
+		sign:SetSize(14, 14)
+		sign:SetPoint("LEFT", 7, 0)
+		f.Refresh = function()
+			sign:SetTexture(page:IsOpen(f) and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+		end
+		f:SetScript("OnClick", function()
+			PlaySound(856)
+			page:SetOpen(f, not page:IsOpen(f))
+			page:Layout()
+		end)
 	end
 	return f
 end
@@ -91,10 +102,10 @@ function Build.text(page, opt)
 	local f = CreateFrame("Frame", nil, page)
 	local t = f:CreateFontString(nil, "OVERLAY", opt.font or "GameFontHighlightSmall")
 	t:SetPoint("TOPLEFT")
-	t:SetWidth(460 - (opt.indent or 0))
+	t:SetWidth(CW - 10 - (opt.indent or 0))
 	t:SetJustifyH("LEFT")
 	t:SetText(opt.text)
-	f:SetSize(460, math.max(14, t:GetStringHeight() + 4))
+	f:SetSize(CW, math.max(14, t:GetStringHeight() + 4))
 	f.Refresh = function()
 		if opt.dynamic then t:SetText(opt.dynamic()) end
 		f:SetHeight(math.max(14, t:GetStringHeight() + 4))
@@ -104,18 +115,19 @@ end
 
 function Build.check(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 26)
+	f:SetSize(opt.half and CW / 2 or CW, 26)
 	local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
 	cb:SetSize(24, 24)
 	cb:SetPoint("LEFT")
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("LEFT", cb, "RIGHT", 4, 1)
 	-- texto comprido quebra em duas linhas em vez de passar da borda
-	label:SetWidth(426 - (opt.indent or 0))
+	local lw = (opt.half and CW / 2 or CW) - 34 - (opt.indent or 0)
+	label:SetWidth(lw)
 	label:SetJustifyH("LEFT")
 	label:SetText(opt.label .. (opt.reload and " |cffff6060*|r" or ""))
 	-- clicar no texto também marca
-	if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -math.min(label:GetStringWidth() + 8, 426), 0, 0) end
+	if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -math.min(label:GetStringWidth() + 8, lw), 0, 0) end
 	cb:SetScript("OnClick", function(self)
 		PlaySound(self:GetChecked() and 856 or 857)
 		SetValue(opt, self:GetChecked() and true or false)
@@ -134,7 +146,7 @@ end
 
 function Build.slider(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 42)
+	f:SetSize(CW, 42)
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("TOPLEFT", 4, 0)
 	label:SetText(opt.label)
@@ -180,7 +192,7 @@ end
 -- Botão que alterna entre valores (substitui menus suspensos)
 function Build.cycle(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 28)
+	f:SetSize(CW, 28)
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("LEFT", 4, 0)
 	label:SetText(opt.label)
@@ -206,7 +218,7 @@ end
 
 function Build.money(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 28)
+	f:SetSize(CW, 28)
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("LEFT", 4, 0)
 	label:SetText(opt.label)
@@ -247,7 +259,7 @@ end
 
 function Build.button(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 28)
+	f:SetSize(CW, 28)
 	local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	b:SetText(opt.label)
 	b:SetSize(math.max(140, b:GetFontString():GetStringWidth() + 30), 22)
@@ -260,7 +272,7 @@ end
 -- Lista de itens (arraste um item para adicionar)
 function Build.itemlist(page, opt)
 	local f = CreateFrame("Frame", nil, page)
-	f:SetSize(460, 60)
+	f:SetSize(CW, 60)
 	local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	label:SetPoint("TOPLEFT", 4, 0)
 	label:SetText(opt.label)
@@ -331,11 +343,17 @@ end
 ---------------------------------------------------------------------------
 local function CreatePage(cat)
 	local page = CreateFrame("Frame", nil, scroll)
-	page:SetSize(480, 10)
+	page:SetSize(CW, 10)
 	page.widgets = {}
+	local sections = 0
+	for _, opt in ipairs(cat.options) do if opt.type == "header" then sections = sections + 1 end end
+	-- aba com muitas seções: abre só a primeira, o resto fica a um clique
+	page.collapsible = sections >= 4
+	local section
 	for _, opt in ipairs(cat.options) do
 		if not opt.translated then
 			opt.translated = true
+			opt.id = opt.text or opt.label -- texto original: não muda com o idioma
 			opt.label, opt.text, opt.tip = T(opt.label), T(opt.text), T(opt.tip)
 			for _, v in ipairs(opt.values or {}) do if not opt.keepValues then v[2] = T(v[2]) end end
 		end
@@ -345,26 +363,50 @@ local function CreatePage(cat)
 		if builder then
 			local w = builder(page, opt)
 			w.opt = opt
+			if opt.type == "header" then
+				w.first = section == nil
+				section = w
+			else
+				w.section = section
+			end
 			page.widgets[#page.widgets + 1] = w
 		end
+	end
+	-- seções abertas e fechadas ficam salvas
+	function page:IsOpen(header)
+		if not self.collapsible or not header then return true end
+		local saved = (M.db.secoes or {})[(cat.key or "") .. ":" .. (header.opt.id or "")]
+		if saved == nil then return header.first end
+		return saved
+	end
+	function page:SetOpen(header, open)
+		M.db.secoes = M.db.secoes or {}
+		M.db.secoes[(cat.key or "") .. ":" .. (header.opt.id or "")] = open
 	end
 	function page:RefreshAll()
 		for _, w in ipairs(self.widgets) do
 			if w.Refresh then w.Refresh() end
 			-- opção que depende de outra desligada não aparece: menos coisa na tela
-			local show = (not w.opt.visible or w.opt.visible()) and (not w.opt.requires or w.opt.requires())
+			local show = (not w.opt.visible or w.opt.visible()) and (not w.opt.requires or w.opt.requires()) and self:IsOpen(w.section)
 			w:SetShown(show)
 		end
 	end
 	function page:Layout()
 		self:RefreshAll()
-		local y = -8
+		local y = -2
+		local left -- meia linha já ocupada, esperando o par
 		for _, w in ipairs(self.widgets) do
 			if w:IsShown() then
-				y = y - (w.spaceBefore or 0)
 				w:ClearAllPoints()
-				w:SetPoint("TOPLEFT", 12 + (w.opt.indent or 0), y)
-				y = y - w:GetHeight() - 4
+				if w.opt.half and left then
+					w:SetPoint("TOPLEFT", CW / 2, left)
+					left = nil
+				else
+					y = y - (w.spaceBefore or 0)
+					left = w.opt.half and y or nil
+					w:SetPoint("TOPLEFT", (w.opt.type == "header" and 0 or 8) + (w.opt.indent or 0), y)
+					y = y - w:GetHeight() - 4
+				end
 			end
 		end
 		self:SetHeight(-y + 10)
@@ -373,15 +415,38 @@ local function CreatePage(cat)
 	return page
 end
 
+-- marca a aba escolhida (nil = nenhuma); módulo desligado fica apagado no menu
+local function MarkMenu(index)
+	for i, b in ipairs(catButtons) do
+		local mod = M.configCategories[i].mod
+		local off = mod and mod.db.enabled == false
+		b.sel:SetShown(i == index)
+		b.bar:SetShown(i == index)
+		b.text:SetFontObject(i == index and "GameFontHighlight" or off and "GameFontDisable" or "GameFontNormal")
+		b.icon:SetDesaturated(off and true or false)
+		b.icon:SetAlpha(off and 0.5 or 1)
+	end
+end
+
+-- cabeçalho fixo: ícone, nome e descrição da aba
+local function SetHead(icon, title, desc, tutorial)
+	local h = frame.head
+	h.icon:SetTexture(icon)
+	h.title:SetText(title)
+	h.desc:SetText(desc or "")
+	h.tutorialKey = tutorial
+	h.tutorial:SetShown(tutorial ~= nil)
+	h:SetHeight(36 + (desc and (h.desc:GetStringHeight() or 12) + 8 or 0))
+end
+
 local function Select(index)
 	current = index
-	for i, b in ipairs(catButtons) do
-		if i == index then b:LockHighlight() else b:UnlockHighlight() end
-	end
+	MarkMenu(index)
 	for _, p in pairs(pages) do p:Hide() end
 	local cat = M.configCategories[index]
 	if not pages[index] then pages[index] = CreatePage(cat) end
 	local page = pages[index]
+	SetHead(cat.icon, cat.title, cat.desc, cat.tutorial)
 	scroll:SetScrollChild(page)
 	page:Show()
 	page:Layout()
@@ -398,22 +463,29 @@ end
 ---------------------------------------------------------------------------
 -- Categorias
 ---------------------------------------------------------------------------
+-- menu em grupos, na ordem em que aparecem
+local GROUPS = {
+	{ keys = { "geral" } },
+	{ title = "Mapa e caminho", keys = { "mapa", "mapaMissoes", "navegacao", "raros", "transportes" } },
+	{ title = "Missões e nível", keys = { "guias", "missoes", "experiencia", "tempo", "treino" } },
+	{ title = "Grupo e masmorras", keys = { "masmorra", "grupo" } },
+	{ title = "Itens e ouro", keys = { "bolsas", "saque", "melhorias", "vendas", "destruir", "leilao" } },
+}
+local ICONS = {
+	geral = "INV_Misc_Gear_01", mapa = "INV_Misc_Map_01", mapaMissoes = "INV_Misc_Note_02", navegacao = "Ability_Hunter_Pathfinding",
+	raros = "INV_Misc_Head_Dragon_01", guias = "INV_Misc_Book_09", missoes = "INV_Scroll_03", experiencia = "Spell_ChargePositive",
+	tempo = "INV_Misc_PocketWatch_01", treino = "INV_Misc_Book_11", masmorra = "INV_Misc_Key_03", grupo = "INV_Misc_GroupLooking",
+	bolsas = "INV_Misc_Bag_08", saque = "INV_Misc_Bag_10", vendas = "INV_Misc_Coin_01", destruir = "INV_Misc_Bone_HumanSkull_01",
+	leilao = "INV_Hammer_15", melhorias = "INV_Chest_Plate06", transportes = "INV_Misc_EngGizmos_03", sobre = "INV_Misc_QuestionMark",
+}
+local function Icon(key) return "Interface\\Icons\\" .. (ICONS[key] or "INV_Misc_Gear_01") end
+
 local function BuildCategories()
 	local cats = {}
 	local general = {
-		title = T("Geral"), key = "geral",
+		title = T("Geral"), key = "geral", icon = Icon("geral"), tutorial = TutorialKey("geral"),
+		desc = T("Idioma, botão do minimapa, módulos e tutoriais. Escolha uma categoria à esquerda."),
 		options = {
-			{ type = "header", text = M.NAME, tutorial = TutorialKey("geral") },
-			{ type = "text", font = "GameFontHighlight", text = "Tudo em um só addon: mapa, vendas, destruir itens, bolsas, treino, missões e guias da Horda. Escolha uma categoria à esquerda." },
-			{ type = "header", text = "Tutoriais" },
-			{ type = "button", label = "Ver o tutorial do addon (tudo que ele tem)", func = function() if M.ShowTutorial then M.ShowTutorial("inicio") end end,
-				tip = "Passo a passo de tudo que o addon faz. Também: /magrao tutorial." },
-			{ type = "check", label = "Abrir os tutoriais sozinhos na primeira vez",
-				tip = "Ligado: o tutorial do addon abre na primeira vez que você entra no jogo, e o de cada aba na primeira vez que você abre a aba.",
-				get = function() return not M.TutorialAuto or M.TutorialAuto() end,
-				set = function(v) if M.SetTutorialAuto then M.SetTutorialAuto(v) end end },
-			{ type = "button", label = "Mostrar todos os tutoriais de novo", func = function() if M.ResetTutorials then M.ResetTutorials() end end,
-				tip = "Cada tutorial volta a abrir sozinho na primeira vez de cada aba." },
 			{ type = "header", text = "Idioma e botão" },
 			{ type = "cycle", label = "Idioma / Language", reload = true, keepValues = true, values = M.LANGS,
 				tip = "Idioma de todo o addon, das configurações e das guias.",
@@ -426,26 +498,57 @@ local function BuildCategories()
 		},
 	}
 	for _, mod in ipairs(M.modules) do
-		table.insert(general.options, { type = "check", label = T(mod.title), reload = true,
+		table.insert(general.options, { type = "check", label = T(mod.title), reload = true, half = true,
 			get = function() return mod.db.enabled ~= false end,
 			set = function(v) mod.db.enabled = v end })
 	end
-	table.insert(general.options, { type = "header", text = "Créditos" })
-	table.insert(general.options, { type = "text", text = "Criado pela Magrão Community. Todos os direitos reservados." })
+	for _, opt in ipairs({
+			{ type = "header", text = "Tutoriais" },
+			{ type = "button", label = "Ver o tutorial do addon (tudo que ele tem)", func = function() if M.ShowTutorial then M.ShowTutorial("inicio") end end,
+				tip = "Passo a passo de tudo que o addon faz. Também: /magrao tutorial." },
+			{ type = "check", label = "Abrir os tutoriais sozinhos na primeira vez",
+				tip = "Ligado: o tutorial do addon abre na primeira vez que você entra no jogo, e o de cada aba na primeira vez que você abre a aba.",
+				get = function() return not M.TutorialAuto or M.TutorialAuto() end,
+				set = function(v) if M.SetTutorialAuto then M.SetTutorialAuto(v) end end },
+			{ type = "button", label = "Mostrar todos os tutoriais de novo", func = function() if M.ResetTutorials then M.ResetTutorials() end end,
+				tip = "Cada tutorial volta a abrir sozinho na primeira vez de cada aba." },
+	}) do table.insert(general.options, opt) end
 	cats[1] = general
 	for _, mod in ipairs(M.modules) do
 		if mod.options then
-			local opts = { { type = "header", text = T(mod.title), tutorial = TutorialKey(mod.key) } }
-			if mod.description then opts[#opts + 1] = { type = "text", font = "GameFontHighlight", text = T(mod.description) } end
+			local opts = {}
 			-- ligar e desligar fica em Geral > Módulos; aqui só aparece se estiver desligado
 			local wasOff = mod.db.enabled == false
 			opts[#opts + 1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled",
 				visible = function() return wasOff or mod.db.enabled == false end }
 			for _, o in ipairs(mod.options) do opts[#opts + 1] = o end
-			cats[#cats + 1] = { title = T(mod.title), key = mod.key, mod = mod, options = opts }
+			cats[#cats + 1] = { title = T(mod.title), key = mod.key, mod = mod, options = opts,
+				icon = Icon(mod.key), desc = mod.description and T(mod.description), tutorial = TutorialKey(mod.key) }
 		end
 	end
-	return cats
+	-- arruma na ordem do menu; o que não está em grupo nenhum (Sobre) vai para o fim
+	local byKey, sorted = {}, {}
+	for _, cat in ipairs(cats) do byKey[cat.key] = cat end
+	for _, g in ipairs(GROUPS) do
+		local first = true
+		for _, key in ipairs(g.keys) do
+			local cat = byKey[key]
+			if cat then
+				cat.group = first and g.title and T(g.title) or nil
+				first = false
+				sorted[#sorted + 1] = cat
+				byKey[key] = nil
+			end
+		end
+	end
+	local gap = true
+	for _, cat in ipairs(cats) do
+		if byKey[cat.key] then
+			cat.gap, gap = gap, false
+			sorted[#sorted + 1] = cat
+		end
+	end
+	return sorted
 end
 
 ---------------------------------------------------------------------------
@@ -464,7 +567,13 @@ local function GoTo(index, opt)
 	local page = pages[index]
 	if not (page and opt) then return end
 	for _, w in ipairs(page.widgets) do
-		if w.opt == opt and w:IsShown() then
+		if w.opt == opt then
+			-- a opção pode estar numa seção fechada
+			if w.section and not page:IsOpen(w.section) then
+				page:SetOpen(w.section, true)
+				page:Layout()
+			end
+			if not w:IsShown() then return end
 			C_Timer.After(0, function()
 				local top, wtop = page:GetTop(), w:GetTop()
 				if top and wtop then
@@ -494,16 +603,14 @@ local function ShowResults(query)
 	end
 	if not resultsPage then
 		resultsPage = CreateFrame("Frame", nil, scroll)
-		resultsPage:SetSize(480, 10)
+		resultsPage:SetSize(CW, 10)
 		resultsPage.rows = {}
-		resultsPage.title = resultsPage:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-		resultsPage.title:SetPoint("TOPLEFT", 12, -8)
 	end
 	for _, p in pairs(pages) do p:Hide() end
-	for _, b in ipairs(catButtons) do b:UnlockHighlight() end
+	MarkMenu(nil)
 	local found = {}
 	for i, cat in ipairs(M.configCategories) do
-		local catHit = Plain(cat.title):find(q, 1, true)
+		local catHit = Plain(cat.title .. " " .. (cat.desc or "")):find(q, 1, true)
 		local any = false
 		for _, opt in ipairs(cat.options) do
 			if opt.type ~= "header" then
@@ -519,13 +626,13 @@ local function ShowResults(query)
 		if catHit and not any then found[#found + 1] = { i = i, cat = cat.title, label = T("(abrir a categoria)") } end
 	end
 	local rp = resultsPage
-	rp.title:SetText((T("Resultados para \"%s\": %d")):format(query, #found))
-	local y = -36
+	SetHead("Interface\\Icons\\INV_Misc_Spyglass_03", (T("Resultados para \"%s\": %d")):format(query, #found))
+	local y = -4
 	for n, r in ipairs(found) do
 		local b = rp.rows[n]
 		if not b then
 			b = CreateFrame("Button", nil, rp)
-			b:SetSize(470, 22)
+			b:SetSize(CW - 8, 22)
 			b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 			b.cat = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 			b.cat:SetPoint("LEFT", 6, 0)
@@ -583,12 +690,12 @@ local function CreateConfig()
 	-- menu lateral
 	local side = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 	side:SetPoint("TOPLEFT", 10, -30)
-	side:SetPoint("BOTTOMLEFT", 10, 40)
-	side:SetWidth(170)
+	side:SetPoint("BOTTOMLEFT", 10, 10)
+	side:SetWidth(184)
 	side:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
 	side:SetBackdropColor(0, 0, 0, 0.5)
 	local search = CreateFrame("EditBox", "MagraoConfigSearch", side, "SearchBoxTemplate")
-	search:SetSize(150, 20)
+	search:SetSize(160, 20)
 	search:SetPoint("TOPLEFT", 12, -8)
 	search:SetAutoFocus(false)
 	if search.Instructions then search.Instructions:SetText(T("Buscar opção...")) end
@@ -599,19 +706,45 @@ local function CreateConfig()
 		if first and first:IsShown() then first:Click() end
 	end)
 	frame.search = search
+	local y = -34
 	for i, cat in ipairs(M.configCategories) do
+		if cat.group then
+			local g = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			g:SetPoint("TOPLEFT", 12, y - 8)
+			g:SetWidth(160)
+			g:SetJustifyH("LEFT")
+			M.OneLine(g)
+			g:SetText(cat.group)
+			y = y - 24
+		elseif cat.gap then
+			y = y - 8
+		end
 		local b = CreateFrame("Button", nil, side)
-		b:SetSize(158, 25)
-		b:SetPoint("TOPLEFT", 6, -34 - (i - 1) * 26)
-		b:SetNormalFontObject("GameFontNormal")
-		b:SetHighlightFontObject("GameFontHighlight")
-		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-		b:SetText(cat.title)
-		b:GetFontString():ClearAllPoints()
-		b:GetFontString():SetPoint("LEFT", 10, 0)
-		b:GetFontString():SetWidth(142)
-		b:GetFontString():SetJustifyH("LEFT")
-		M.OneLine(b:GetFontString())
+		b:SetSize(174, 22)
+		b:SetPoint("TOPLEFT", 5, y)
+		y = y - 22
+		b.sel = b:CreateTexture(nil, "BACKGROUND")
+		b.sel:SetAllPoints()
+		b.sel:SetColorTexture(1, 0.5, 0, 0.2)
+		b.bar = b:CreateTexture(nil, "ARTWORK")
+		b.bar:SetPoint("TOPLEFT")
+		b.bar:SetPoint("BOTTOMLEFT")
+		b.bar:SetWidth(3)
+		b.bar:SetColorTexture(1, 0.5, 0, 1)
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.07)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetSize(16, 16)
+		b.icon:SetPoint("LEFT", 10, 0)
+		b.icon:SetTexture(cat.icon)
+		b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+		b.text:SetPoint("RIGHT", -4, 0)
+		b.text:SetJustifyH("LEFT")
+		M.OneLine(b.text)
+		b.text:SetText(cat.title)
 		b:SetScript("OnClick", function()
 			PlaySound(856)
 			if resultsPage then resultsPage:Hide() end
@@ -621,21 +754,83 @@ local function CreateConfig()
 		catButtons[i] = b
 	end
 
+	-- cabeçalho fixo da aba
+	local head = CreateFrame("Frame", nil, frame)
+	frame.head = head
+	head:SetPoint("TOPLEFT", side, "TOPRIGHT", 12, -2)
+	head:SetSize(CW, 36)
+	head.icon = head:CreateTexture(nil, "ARTWORK")
+	head.icon:SetSize(26, 26)
+	head.icon:SetPoint("TOPLEFT", 0, -2)
+	head.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	head.desc = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	head.desc:SetPoint("TOPLEFT", 0, -34)
+	head.desc:SetWidth(CW)
+	head.desc:SetJustifyH("LEFT")
+	head.desc:SetTextColor(0.75, 0.75, 0.75)
+	local line = head:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 0.5, 0, 0.4)
+	line:SetHeight(1)
+	line:SetPoint("BOTTOMLEFT")
+	line:SetPoint("BOTTOMRIGHT")
+
+	-- novidades: o "!" aparece enquanto a versão atual não foi vista
+	local news = CreateFrame("Button", "MagraoConfigNews", head)
+	news:SetSize(24, 24)
+	news:SetPoint("TOPRIGHT", -4, -3)
+	news:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	news:SetNormalTexture("Interface\\Icons\\INV_Letter_15")
+	news:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	news.badge = news:CreateTexture(nil, "OVERLAY")
+	news.badge:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+	news.badge:SetSize(18, 18)
+	news.badge:SetPoint("CENTER", news, "TOPRIGHT", -1, -1)
+	news:SetScript("OnClick", function(_, button)
+		PlaySound(856)
+		GameTooltip:Hide()
+		if button == "RightButton" then M.ShowWelcome(2) else M.ShowNews() end
+	end)
+	news:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:AddLine(T("Novidades"))
+		GameTooltip:AddLine(T("Clique: o que mudou nesta versão"), 1, 1, 1)
+		GameTooltip:AddLine(T("Botão direito: todas as versões"), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	news:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	function M.UpdateNewsIcon()
+		news.badge:SetShown(M.NewsUnseen and M.NewsUnseen() or false)
+	end
+	frame:HookScript("OnShow", M.UpdateNewsIcon)
+	M.UpdateNewsIcon()
+
+	head.tutorial = CreateFrame("Button", nil, head, "UIPanelButtonTemplate")
+	head.tutorial:SetText(T("Tutorial"))
+	head.tutorial:SetSize(86, 22)
+	head.tutorial:SetPoint("RIGHT", news, "LEFT", -10, 0)
+	head.tutorial:SetScript("OnClick", function() if head.tutorialKey then M.ShowTutorial(head.tutorialKey) end end)
+	Tooltip(head.tutorial, { label = T("Tutorial: passo a passo desta aba"), tip = T("Explica, passo a passo, tudo que esta aba tem e como usar.") })
+	head.title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	head.title:SetPoint("LEFT", head.icon, "RIGHT", 10, 0)
+	head.title:SetPoint("RIGHT", head.tutorial, "LEFT", -8, 0)
+	head.title:SetJustifyH("LEFT")
+	M.OneLine(head.title)
+
 	-- conteúdo
 	scroll = CreateFrame("ScrollFrame", "MagraoConfigScroll", frame, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", side, "TOPRIGHT", 10, -4)
-	scroll:SetPoint("BOTTOMRIGHT", -32, 44)
+	scroll.scrollBarHideable = true -- sem barra quando tudo cabe na tela
+	scroll:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -34, 40)
 
 	-- barra de recarregar
 	reloadBar = CreateFrame("Frame", nil, frame)
-	reloadBar:SetPoint("BOTTOMLEFT", 14, 10)
+	reloadBar:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 12, 0)
 	reloadBar:SetPoint("BOTTOMRIGHT", -14, 10)
 	reloadBar:SetHeight(24)
-	local rt = reloadBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	local rt = reloadBar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	rt:SetPoint("LEFT")
 	rt:SetPoint("RIGHT", -150, 0)
 	rt:SetJustifyH("LEFT")
-	M.OneLine(rt)
 	rt:SetText(T("|cffff6060*|r Algumas mudanças só valem depois de recarregar a interface."))
 	local rb = CreateFrame("Button", nil, reloadBar, "UIPanelButtonTemplate")
 	rb:SetSize(140, 22)
@@ -643,6 +838,9 @@ local function CreateConfig()
 	rb:SetText(T("Recarregar agora"))
 	rb:SetScript("OnClick", ReloadUI)
 	reloadBar:Hide()
+	credit = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	credit:SetPoint("LEFT", reloadBar, "LEFT")
+	credit:SetText(T("Criado pela Magrão Community. Todos os direitos reservados."))
 
 	frame:Hide()
 end

@@ -89,7 +89,7 @@ local function CreateButton()
 	-- botão seguro: o clique roda "/target nome" (mirar só funciona assim)
 	btn = CreateFrame("Button", "MagraoRaroBotao", UIParent, "SecureActionButtonTemplate,BackdropTemplate")
 	btn:SetSize(230, 52)
-	btn:SetPoint("TOP", UIParent, "TOP", -250, -120) -- ao lado das setas, não em cima
+	btn:SetPoint("TOP", UIParent, "TOP", 0, -140) -- embaixo das setas, não em cima
 	btn:SetFrameStrata("HIGH")
 	btn:SetClampedToScreen(true)
 	btn:SetMovable(true)

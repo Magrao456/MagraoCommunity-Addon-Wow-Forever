@@ -381,7 +381,7 @@ local function CreateCrono()
 		crono:SetBackdropColor(0, 0, 0, 0.75)
 	end
 	local p = Mod.db.posCrono
-	if p then crono:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else crono:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -148) end -- acima da janela da guia
+	if p then crono:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else crono:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -230, -100) end -- ao lado do minimapa, acima da janela da guia
 	crono.title = crono:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	crono.title:SetPoint("TOPLEFT", 8, -7)
 	crono.title:SetPoint("RIGHT", -8, 0)

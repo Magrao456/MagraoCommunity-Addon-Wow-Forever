@@ -44,6 +44,16 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.3" },
+	{ "t", "· Leilão (novo): o preço de cada item aparece na dica, e a bolsa é consultada sozinha com o leilão aberto." },
+	{ "t", "· \"Vender meus itens\": no leilão, anuncia a bolsa pelo menor preço, um clique por item." },
+	{ "t", "· Melhorias (novo): setinha nos itens melhores que os seus. Verde: use já. Amarela: falta nível. Eles não são vendidos como lixo." },
+	{ "t", "· Configurações novas: menu em grupos, seções que abrem e fecham, e uma cartinha com as novidades." },
+	{ "t", "· Missões: opção (desligada) para abandonar várias de uma vez, por cor ou todas. Prontas ou só de entregar nunca saem." },
+	{ "t", "· Zepelins e navios (novo): viaje uma vez e o ícone passa a andar no mapa, com o tempo até o próximo na torre." },
+	{ "t", "· Mapa: ícones de missão menores e agrupados, tamanho por tipo, animações suaves, e caveira automática em grupo (opção)." },
+	{ "t", "· Guias: clicar num passo vai para ele; setas e guia nascem em lugares melhores. Relógio no minimapa e treino completo." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.2" },
 	{ "t", "· Novo: Tempo." },
 	{ "t", "· Melhorias em: Configurações, Núcleo, Tutoriais, Dados, Traduções, Bolsas, Destruir itens, Experiência, Proc..." },
@@ -130,20 +140,28 @@ local TUDO = {
 	{ "t", "· Clique na barra (ou |cffffd100/xp|r) para ver cada missão e quanto falta para upar." },
 	{ "h", "Tempo" },
 	{ "t", "· |cffffd100/tempo|r: cronômetro, XP por hora e quanto falta para o próximo nível. Ao upar, diz o tempo do nível e o total jogado." },
+	{ "t", "· Relógio ao lado do minimapa: clique para as opções de tempo, botão direito inicia ou pausa o cronômetro." },
 	{ "h", "Bolsas, vendas e itens" },
 	{ "t", "· Bolsas e banco unificados, com busca e valor de venda." },
 	{ "t", "· Vende o lixo e conserta sozinho no vendedor." },
 	{ "t", "· Destruir os itens mais baratos com um clique quando a bolsa enche." },
 	{ "t", "· Saque rápido e tecla para saquear o corpo mais perto." },
 	{ "t", "· Valor do equipamento na janela do personagem e no Inspecionar." },
+	{ "h", "Melhorias" },
+	{ "t", "· Setinha verde nos itens melhores que os seus (bolsas, vendedor, missão e saque) e quanto melhoram, pela sua função." },
+	{ "h", "Leilão" },
+	{ "t", "· Preço do leilão na dica de cada item, por unidade e por pilha, com há quanto tempo foi visto." },
+	{ "t", "· Ao abrir o leilão, consulta sozinho seus itens; o botão \"Escanear tudo\" lê o leilão inteiro." },
+	{ "t", "· \"Vender meus itens\": anuncia a bolsa pelo menor preço do leilão, um clique por item." },
 	{ "h", "Treino" },
-	{ "t", "· Aba no grimório com as magias que você já pode aprender e as próximas." },
+	{ "t", "· Aba no grimório com as magias que você já pode aprender e todas as próximas, até o nível máximo." },
 	{ "h", "Masmorras" },
 	{ "t", "· Cronômetro, lista de chefes com X nos derrotados, mapa da masmorra e de qual chefe você está perto." },
 	{ "h", "Raros e grupo" },
 	{ "t", "· Aviso de raros e tesouros perto de você, com botão para mirar." },
 	{ "t", "· |cffffd100/grupo|r: pedidos de grupo do chat numa janela, com filtros." },
 	{ "t", "· Caveira no mapa e no minimapa onde alguém do grupo morreu." },
+	{ "t", "· Zepelins e navios andando no mapa, depois de uma viagem. |cffffd100/magrao partiu|r acerta o horário." },
 	{ "h", "Tutoriais" },
 	{ "t", "· |cffffd100/magrao tutorial|r e o botão Tutorial de cada aba das configurações." },
 	{ "h", "Comandos" },
@@ -306,6 +324,7 @@ function M.ShowWelcome(tab, thenTutorial)
 	if not win then CreateWelcome() end
 	if thenTutorial then win.thenTutorial = true; NewsSeen() end
 	win:Show()
+	if tab == 2 then NewsSeen() end
 	SelectTab(tab or 1)
 end
 
@@ -315,7 +334,11 @@ end
 -- o primeiro bloco de NOVIDADES é sempre a versão atual; o título dele diz se
 -- esta versão já foi vista (conta inteira, todos os personagens)
 local function NewsKey() return NOVIDADES[1] and NOVIDADES[1][2] or "" end
-function NewsSeen() MagraoDB.novidadesVista = NewsKey() end
+function NewsSeen()
+	MagraoDB.novidadesVista = NewsKey()
+	if M.UpdateNewsIcon then M.UpdateNewsIcon() end -- apaga o "!" da janela de opções
+end
+function M.NewsUnseen() return MagraoDB.novidadesVista ~= NewsKey() end
 
 local function NewsLines()
 	local out = {}

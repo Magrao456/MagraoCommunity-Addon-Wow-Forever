@@ -14,12 +14,15 @@ local T = M.T
 local Mod = M:NewModule("grupo", T("Procurar grupo"), {
 	enabled = true,
 	gritos = false, minutos = 15, soMeuNivel = true, funcao = "todas", avisarNovo = false,
-	pedido = "",
+	pedido = "", marcarCaveira = false, marcarTroca = true,
 })
 Mod.description = T("Junta numa janela os pedidos de grupo do chat (masmorra, função que falta, quem pediu), com filtros e botões para sussurrar, pedir convite e convidar. Digite /grupo.")
 
 Mod.options = {
 	{ type = "button", label = "Abrir a janela (/grupo)", func = function() Mod.Toggle(true) end },
+	{ type = "header", text = "Marcar o alvo do grupo" },
+	{ type = "check", key = "marcarCaveira", label = "Em grupo, pôr a caveira no monstro que eu bater", tip = "Vale para monstros e animais, nunca para jogadores. Se ele já tem uma marca de alguém, não mexe. Em raide só funciona se você for líder ou assistente." },
+	{ type = "check", key = "marcarTroca", label = "Mudar a caveira quando eu bater em outro", indent = 20, tip = "Desligado: a caveira fica no primeiro até ele morrer ou a luta acabar.", requires = function() return Mod.db.marcarCaveira end },
 	{ type = "header", text = "O que ler" },
 	{ type = "check", key = "gritos", label = "Ler também os gritos (/gritar) e o /dizer" },
 	{ type = "slider", key = "minutos", label = "Esconder pedidos com mais de (minutos)", min = 5, max = 60, step = 5 },

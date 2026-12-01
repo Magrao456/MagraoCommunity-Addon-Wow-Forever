@@ -154,6 +154,8 @@ local function UpdateItem(win, b)
 		end
 	end
 	b.ilvl:SetText(ilvlText)
+	-- setinha: melhor que o seu
+	if M.PaintUpgrade then M.PaintUpgrade(b, info and info.hyperlink, "bolsas") end
 	b:SetAlpha(Matches(win, info) and 1 or 0.25)
 	if GameTooltip:IsOwned(b) and b:GetScript("OnEnter") then b:GetScript("OnEnter")(b) end
 end
@@ -352,6 +354,10 @@ local function UpdateAll(win)
 	end
 	UpdateFooter(win)
 	if win.RefreshBagBar then win.RefreshBagBar() end
+end
+
+function M.RefreshBags()
+	for _, win in pairs(windows) do UpdateAll(win) end
 end
 
 function Mod:ApplyPositions()

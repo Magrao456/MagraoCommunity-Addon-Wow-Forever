@@ -55,6 +55,8 @@ local TUTORIALS = {
 		{ title = "Aba Geral", text = "Aqui ficam o idioma do addon, o botão do minimapa, os tutoriais e a lista de módulos." },
 		{ title = "Idioma", text = "Clique no botão de idioma para trocar entre português, inglês e espanhol. Depois clique em |cffffd100Recarregar agora|r." },
 		{ title = "Módulos", text = "Cada parte do addon pode ser ligada ou desligada. Desligou algo que usava? Volte aqui e ligue de novo." },
+		{ title = "Menu e seções", text = "O menu à esquerda separa as abas por assunto. Nas abas grandes, clique no título de uma seção para abrir ou fechar; o addon lembra como você deixou." },
+		{ title = "Novidades", text = "A cartinha no alto da janela mostra o que mudou. Um |cffffd100!|r nela quer dizer que há novidade que você ainda não viu. Botão direito: todas as versões." },
 		{ title = "Buscar opção", text = "Não achou uma opção? Digite na caixa |cffffd100Buscar opção...|r, no alto à esquerda: o addon leva você até ela." },
 		{ title = "Tutoriais", text = "Cada aba tem o seu tutorial, que abre sozinho na primeira vez. Não quer que abram sozinhos? Desmarque |cffffd100Abrir os tutoriais sozinhos na primeira vez|r." },
 	} },
@@ -93,6 +95,7 @@ local TUTORIALS = {
 		{ title = "Cada linha", text = "Cada linha mostra há quanto tempo foi o pedido, se é um |cffffd100Grupo|r procurando gente ou um |cff80c0ffJogador|r procurando grupo, a masmorra (verde = do seu nível), a função que falta e quem pediu." },
 		{ title = "Botões", text = "|cffffd100Sussurrar|r e |cffffd100Pedir convite|r abrem o chat com o texto pronto: você confere e aperta Enter. |cffffd100Convidar|r chama o jogador para o seu grupo." },
 		{ title = "Filtros", text = "Busque por palavra, mostre só as masmorras do seu nível e escolha a sua função: aparecem só os grupos que precisam de você." },
+		{ title = "Caveira no alvo", text = "Ligue |cffffd100Em grupo, pôr a caveira no monstro que eu bater|r nesta aba: ele fica marcado para todo o grupo." },
 		{ title = "Seu pedido", text = "Escreva o seu pedido embaixo e clique em |cffffd100Publicar no canal|r para mandar no canal de procurar grupo (você precisa estar nele)." },
 	} },
 	mapaMissoes = { title = "Tutorial: Missões no mapa", steps = {
@@ -101,6 +104,12 @@ local TUTORIALS = {
 		{ title = "Marcar", text = "Um clique no ícone põe a seta amarela até ele e abre os detalhes da missão. Outro clique no mesmo ícone desmarca." },
 		{ title = "No mundo", text = "Os monstros da missão ganham um ícone pequeno em cima da cabeça, e o tooltip deles mostra o seu progresso." },
 		{ title = "Ajustes", text = "Nesta aba você escolhe o que aparece (objetivos, entregas, missões novas, missões cinzas) e o tamanho dos ícones." },
+	} },
+	transportes = { title = "Tutorial: Zepelins e navios", steps = {
+		{ title = "Aprender viajando", text = "O jogo não diz onde o zepelim está. Viaje nele com a opção de gravar ligada: o addon guarda partida, chegada, parada e caminho. Uma ida e volta sem descer completa o horário." },
+		{ title = "No mapa", text = "Depois disso o ícone anda pela rota no mapa. Com o mouse na torre você vê em quanto tempo chega o próximo. Ícone apagado: horário só estimado.", action = A.map },
+		{ title = "Acertar o horário", text = "Se desacertar (reinício do servidor, outra camada), a próxima viagem corrige. Ou digite |cffffd100/magrao partiu|r na torre, na hora em que ele sair." },
+		{ title = "Compartilhar", text = "Ligue a troca de horários com o grupo e a guilda: um viaja e todos que usam o addon veem." },
 	} },
 	vendas = { title = "Tutorial: Vendas", steps = {
 		{ title = "Vendas automáticas", text = "Ao abrir um vendedor, o addon vende o lixo e conserta o equipamento sozinho." },
@@ -113,6 +122,19 @@ local TUTORIALS = {
 		{ title = "Na janela", text = "Cada item tem botões para |cffffd100destruir|r, |cffffd100vender|r (no vendedor) ou |cffffd100ignorar|r. O addon pede confirmação antes de destruir.", action = A.destroy },
 		{ title = "Item de missão", text = "Se um item de missão não couber, a janela abre para você liberar espaço e pegar o item." },
 		{ title = "Ajustes", text = "Escolha quando a janela abre, quantos espaços livres contam como bolsa cheia e quais qualidades entram na lista." },
+	} },
+	leilao = { title = "Tutorial: Leilão", steps = {
+		{ title = "Preço na dica do item", text = "Passe o mouse num item: a dica mostra o menor preço do leilão por unidade, o total da pilha e há quanto tempo foi visto. Vale mesmo longe do leilão." },
+		{ title = "Seus itens, sozinho", text = "Ao abrir o leilão, o addon consulta os itens equipados e das bolsas, sem mexer na sua busca. Use |cffffd100Meus itens|r para consultar de novo." },
+		{ title = "Escanear tudo", text = "O botão embaixo da janela do leilão lê todos os preços. O jogo só libera a varredura completa a cada 15 minutos; antes disso o addon lê por páginas, mais devagar. Clique em Cancelar para parar." },
+		{ title = "Vender meus itens", text = "Com o leilão aberto, clique em |cffffd100Vender meus itens|r: a lista mostra a bolsa já com o menor preço. Desmarque o que não quer vender; clique numa linha para mudar preço ou quantidade." },
+		{ title = "Anunciar", text = "Cada clique em |cffffd100Anunciar próximo|r anuncia um item (o jogo exige um clique por anúncio). Item melhor que o seu, preço suspeito ou que o vendedor paga mais não entra sozinho." },
+	} },
+	melhorias = { title = "Tutorial: Melhorias", steps = {
+		{ title = "A setinha", text = "Um item melhor que o seu ganha uma setinha para cima. |cff40ff40Verde|r: dá para usar agora. |cffffd100Amarela|r: ainda falta nível.", action = A.bags },
+		{ title = "Quanto melhora", text = "Passe o mouse no item: a dica diz quantos por cento ele é melhor que o que você usa naquele lugar." },
+		{ title = "Sua função", text = "A conta usa os atributos que importam para a sua função, vista pelos talentos. Se não for a certa (ex.: druida urso), troque nesta aba." },
+		{ title = "Proteção", text = "Um item melhor que o seu não é vendido como lixo nem aparece para destruir. Dá para desligar nesta aba." },
 	} },
 	saque = { title = "Tutorial: Saque", steps = {
 		{ title = "Saque rápido", text = "Pega todos os itens do corpo na hora, sem esperar a janela de saque." },
@@ -127,7 +149,7 @@ local TUTORIALS = {
 	} },
 	treino = { title = "Tutorial: Treino", steps = {
 		{ title = "O que treinar?", text = "No grimório (tecla |cffffd100P|r) aparece a aba |cffffd100O que treinar?|r, com as magias que você já pode aprender e o preço.", action = A.training },
-		{ title = "Próximos níveis", text = "A lista também mostra as magias dos próximos níveis, para você juntar o dinheiro antes." },
+		{ title = "Próximos níveis", text = "A lista mostra as magias de todos os níveis até o máximo, com o preço. Vire as páginas pelas setas ou pela roda do mouse." },
 		{ title = "Aviso", text = "Ao subir de nível, o chat avisa se há magias novas no treinador." },
 	} },
 	missoes = { title = "Tutorial: Missões", steps = {
@@ -135,6 +157,7 @@ local TUTORIALS = {
 		{ title = "Recompensa", text = "Quando a missão dá escolha, o addon pode pegar a recompensa de maior valor de venda." },
 		{ title = "Voo", text = "Com uma guia ativa, o addon voa sozinho para o destino ao falar com o mestre de voo." },
 		{ title = "Avisos ao grupo", text = "Escolha o canal e o que avisar: missão aceita, progresso, objetivo concluído, missão pronta e missão entregue." },
+		{ title = "Abandonar missões", text = "Ligue |cffffd100Permitir abandonar várias missões de uma vez|r nesta aba: um botão no mapa deixa escolher por cor ou todas. As prontas ou só de entregar nunca saem." },
 	} },
 	experiencia = { title = "Tutorial: Experiência", steps = {
 		{ title = "Barra de XP", text = "O pedaço verde na barra de experiência é o XP das missões prontas para entregar." },
@@ -142,6 +165,7 @@ local TUTORIALS = {
 	} },
 	tempo = { title = "Tutorial: Tempo", steps = {
 		{ title = "Cronômetro", text = "Digite |cffffd100/tempo|r para abrir a janelinha. Use Iniciar, Pausar e Zerar para marcar o tempo do que quiser. Arraste para mover.", action = { label = "Abrir a janelinha", func = function() if M.ToggleTime then M.ToggleTime(true) end end } },
+		{ title = "Relógio no minimapa", text = "Clique no relógio ao lado do minimapa para ver as opções de tempo. Com o botão direito você inicia ou pausa o cronômetro. Arraste para mudar de lugar." },
 		{ title = "Tempo de up", text = "Na mesma janelinha: há quanto tempo você está neste nível, seu XP por hora, quanto falta para o próximo nível e o total jogado." },
 		{ title = "Ao passar de nível", text = "O addon diz quanto tempo você levou entre um nível e outro e o total de horas jogadas. |cffffd100/tempo niveis|r mostra todos os níveis já marcados." },
 	} },
@@ -149,7 +173,7 @@ local TUTORIALS = {
 		{ title = "Guias de up", text = "Guias da Horda do 1 ao 38: Durotar, Mulgore, Tirisfal, Sertões e Sendas do Rio." },
 		{ title = "Escolher uma guia", text = "Clique em |cffffd100Escolher guia|r e escolha pela sua raça e nível. |cffffd100/magrao guia|r mostra ou esconde a janela da guia.", action = A.guides },
 		{ title = "Seguir os passos", text = "A janela da guia mostra o passo atual. Clique no passo para marcar no mapa: a seta verde aponta para lá." },
-		{ title = "Lista de passos", text = "O botão de passos mostra todos eles: clique para marcar no mapa, Shift + clique para ir até o passo." },
+		{ title = "Lista de passos", text = "O botão de passos mostra todos eles: clique e a guia vai para aquele passo; Shift + clique só marca no mapa." },
 		{ title = "Modo hardcore", text = "Liga uma rota mais segura, para quem joga com uma vida só." },
 	} },
 	sobre = { title = "Tutorial: Sobre", steps = {

@@ -262,15 +262,17 @@ end
 ---------------------------------------------------------------------------
 local arrow, personal
 
-local function PlaceArrow(a, pos, y)
+-- padrão: no alto da tela, lado a lado (os textos têm 220 de largura: não se tocam)
+local ARROW_X, ARROW_Y = 115, -10
+local function PlaceArrow(a, pos, x)
 	if not a then return end
 	a:ClearAllPoints()
-	if pos then a:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else a:SetPoint("TOP", UIParent, "TOP", 0, y) end
+	if pos then a:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else a:SetPoint("TOP", UIParent, "TOP", x, ARROW_Y) end
 end
 
 function Mod.ApplyArrowPos()
-	PlaceArrow(arrow, Mod.db.posSeta, -120)
-	PlaceArrow(personal, Mod.db.posSetaPessoal, -245) -- abaixo dos textos da primeira
+	PlaceArrow(arrow, Mod.db.posSeta, -ARROW_X)
+	PlaceArrow(personal, Mod.db.posSetaPessoal, ARROW_X)
 end
 
 -- self = uma das setas; wp = destino que ela mostra
@@ -567,6 +569,17 @@ local function CreateMarker(source)
 		GameTooltip:Show()
 	end)
 	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- pequeno salto quando a marcação muda de lugar
+	local ag = m:CreateAnimationGroup()
+	local pop = ag and ag:CreateAnimation("Scale")
+	if pop and pop.SetScaleFrom then
+		pop:SetScaleFrom(1.6, 1.6)
+		pop:SetScaleTo(1, 1)
+		pop:SetOrigin(big and "BOTTOM" or "CENTER", 0, 0)
+		pop:SetDuration(0.22)
+		pop:SetSmoothing("OUT")
+		m.pop = ag
+	end
 	m:Hide()
 	markers[source] = m
 	return m
@@ -592,6 +605,10 @@ local function PlaceMarker(m)
 		m:SetPoint("CENTER", c, "TOPLEFT", x * w * s, -y * h * s)
 	end
 	m:Show()
+	if m.pop and m.last ~= e then
+		m.last = e
+		if M.MapAnim and M.MapAnim() then m.pop:Stop(); m.pop:Play() end
+	end
 end
 
 local function UpdateMarker()

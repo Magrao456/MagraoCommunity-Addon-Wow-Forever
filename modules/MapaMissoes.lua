@@ -13,7 +13,7 @@ local Mod = M:NewModule("mapaMissoes", T("Missões no mapa"), {
 	enabled = true,
 	objetivos = true, entregas = true, disponiveis = true, baixas = false, soPossiveis = true,
 	placas = true, dicaUnidade = true,
-	tamanho = 1,
+	tamMonster = 0.7, tamItem = 0.7, tamObject = 0.7, tamTurnin = 1, tamAvailable = 1, agrupar = true, longe = true,
 })
 Mod.description = T("Ícones das suas missões no mapa: objetivos, onde entregar e quem tem missão nova. Clique num ícone para marcar o caminho até ele.")
 
@@ -27,7 +27,14 @@ Mod.options = {
 	{ type = "header", text = "No mundo" },
 	{ type = "check", key = "placas", label = "Ícone pequeno em cima dos monstros da missão", tip = "Aparece acima da placa de nome (as placas de nome precisam estar ligadas, tecla V). Some quando você completa aquela parte da missão." },
 	{ type = "check", key = "dicaUnidade", label = "Mostrar a missão no tooltip do monstro", tip = "Passando o mouse no monstro aparece de qual missão ele é e o progresso." },
-	{ type = "slider", key = "tamanho", label = "Tamanho dos ícones", min = 0.6, max = 1.8, step = 0.1, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "header", text = "Tamanho dos ícones" },
+	{ type = "slider", key = "tamMonster", label = "Caveira (monstros)", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "slider", key = "tamItem", label = "Bolsa (itens)", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "slider", key = "tamObject", label = "Engrenagem (objetos)", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "slider", key = "tamTurnin", label = "Entregar (?)", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "slider", key = "tamAvailable", label = "Missão nova (!)", min = 0.3, max = 1.8, step = 0.05, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
+	{ type = "check", key = "agrupar", label = "Juntar os ícones amontoados do mesmo objetivo", tip = "Vários pontos do mesmo objetivo viram um ícone só. Aproximando o mapa, eles se separam." },
+	{ type = "check", key = "longe", label = "Ícones menores com o mapa afastado" },
 	{ type = "text", text = "Clique num ícone para marcar o caminho até ele (seta e linha laranja)." },
 }
 
@@ -314,7 +321,19 @@ local ICON = {
 }
 local SIZE = { monster = 17, item = 17, object = 17, turnin = 20, available = 20 }
 
+local OPT = { monster = "tamMonster", item = "tamItem", object = "tamObject", turnin = "tamTurnin", available = "tamAvailable" }
+-- o desenho pode ser pequeno, mas o mouse precisa de um mínimo para acertar
+local HIT = 14
+local function SetPinSize(p, kind)
+	local sz = (SIZE[kind] or 16) * (Mod.db[OPT[kind] or ""] or 1)
+	p:SetSize(sz, sz)
+	p.size = sz
+	p.pad = math.max(0, (HIT - sz) / 2)
+	if p.SetHitRectInsets then p:SetHitRectInsets(-p.pad, -p.pad, -p.pad, -p.pad) end
+end
+
 local pins, used = {}, 0
+local gen, fadeFrom = 0, 0 -- lista refeita; hora em que o mapa abriu ou trocou
 
 local function Acquire()
 	used = used + 1
@@ -340,7 +359,9 @@ local function Acquire()
 	p:SetScript("OnEnter", function(self)
 		local d = self.data
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		self.hover = true
 		GameTooltip:AddLine(d.title, 1, 0.82, 0)
+		if (self.count or 1) > 1 then GameTooltip:AddLine((T("%d lugares aqui")):format(self.count), 0.75, 0.75, 0.75) end
 		if d.line then GameTooltip:AddLine(d.line, 1, 1, 1, true) end
 		if d.sub then GameTooltip:AddLine(d.sub, 0.75, 0.75, 0.75, true) end
 		if d.qid then
@@ -350,7 +371,7 @@ local function Acquire()
 		end
 		GameTooltip:Show()
 	end)
-	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	p:SetScript("OnLeave", function(self) self.hover = nil; GameTooltip:Hide() end)
 
 	pins[used] = p
 	return p
@@ -396,8 +417,7 @@ local function AddPoints(sp, shown, isZoneShown, make)
 					local p = Acquire()
 					p.data = d
 					Style(p, d.kind)
-					local sz = (SIZE[d.kind] or 16) * (Mod.db.tamanho or 1)
-					p:SetSize(sz, sz)
+					SetPinSize(p, d.kind)
 					p:Show()
 				end
 			end
@@ -407,7 +427,7 @@ end
 
 local function Refresh()
 	for i = 1, #pins do pins[i]:Hide() end
-	used = 0
+	used, gen = 0, gen + 1
 	if not (Mod.active and Map and Map:IsShown() and M.QuestDB) then return end
 	local shown = Map:GetMapID()
 	local info = shown and C_Map.GetMapInfo(shown)
@@ -480,8 +500,7 @@ local function Refresh()
 					title = Title(qid), line = (T("Nível %d")):format(q[1] or 0), sub = sp and sp.name }
 				Style(p, "available")
 				if (q[1] or 0) > 0 and q[1] < level - 6 then p.icon:SetDesaturated(true) end
-				local sz = SIZE.available * (Mod.db.tamanho or 1)
-				p:SetSize(sz, sz)
+				SetPinSize(p, "available")
 				p:Show()
 			end
 		end
@@ -517,7 +536,8 @@ M.OpenQuestDetails = OpenDetails
 function M.QuestPinClick()
 	for i = 1, used do
 		local p = pins[i]
-		if p:IsShown() and p:IsMouseOver() then
+		local pad = p.pad or 0
+		if p:IsShown() and p:IsMouseOver(pad, -pad, -pad, pad) then
 			local d = p.data
 			-- um clique: vira a sua marcação (seta amarela); de novo no mesmo ícone: desmarca
 			local r = M.NavToggle and M.NavToggle({ mapID = d.mapID, x = d.srcX, y = d.srcY, label = d.title })
@@ -528,18 +548,72 @@ function M.QuestPinClick()
 	return false
 end
 
-local function Position()
+-- pontos do mesmo objetivo que ficariam um em cima do outro viram um só
+local function Group(w, h, s, k)
+	local byKey = {}
+	for i = 1, used do
+		local p = pins[i]
+		local d = p.data
+		p.count = 1
+		local show = true
+		if Mod.db.agrupar and d.kind ~= "turnin" and d.kind ~= "available" then
+			local key = (d.qid or 0) .. d.kind .. (d.sub or "")
+			local reps = byKey[key]
+			if not reps then reps = {}; byKey[key] = reps end
+			local x, y, near = d.x * w * s, d.y * h * s, math.max(10, (p.size or 16) * k * 1.15)
+			for _, r in ipairs(reps) do
+				if math.abs(r.data.x * w * s - x) < near and math.abs(r.data.y * h * s - y) < near then
+					r.count = r.count + 1
+					show = false
+					break
+				end
+			end
+			if show then reps[#reps + 1] = p end
+		end
+		p.out = not show
+		p:SetShown(show)
+	end
+end
+
+local placed = {}
+local function Position(_, elapsed)
 	local c = Child()
 	if not c or used == 0 then return end
 	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
 	if not s or s <= 0 then s = 1 end
+	-- mapa afastado: ícones menores
+	local k = 1
+	if Mod.db.longe and Map.ScrollContainer.GetScaleForMinZoom then
+		local ok, minS = pcall(Map.ScrollContainer.GetScaleForMinZoom, Map.ScrollContainer)
+		local info = C_Map.GetMapInfo(Map:GetMapID())
+		if ok and minS and minS > 0 and info and info.mapType == 2 then k = math.max(0.6, math.min(1, 0.6 + 0.4 * (s / minS - 2.5) / 5)) end
+	end
+	-- refazer os grupos só quando o zoom mudou de verdade
+	if placed.gen ~= gen or placed.w ~= w or placed.k ~= k and math.abs(placed.k - k) > 0.05 or math.abs(s / (placed.s or s + 1) - 1) > 0.04 then
+		Group(w, h, s, k)
+		placed.gen, placed.w, placed.s, placed.k = gen, w, s, k
+	end
+	local anim = M.MapAnim and M.MapAnim()
+	local fade = anim and math.min(1, (GetTime() - fadeFrom) / 0.2) or 1
 	for i = 1, used do
 		local p = pins[i]
-		p:SetScale(1 / s)
-		p:ClearAllPoints()
-		p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s, -p.data.y * h * s)
+		if not p.out then
+			local goal = anim and p.hover and 1.2 or 1
+			p.grow = M.MapEase and M.MapEase(p.grow or 1, goal, elapsed, 18) or goal
+			local z = k * p.grow
+			p:SetAlpha(fade)
+			p:SetScale(z / s)
+			p:ClearAllPoints()
+			p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s / z, -p.data.y * h * s / z)
+		end
 	end
 end
+function Mod.ShownCount()
+	local n = 0
+	for i = 1, used do if pins[i]:IsShown() then n = n + 1 end end
+	return n
+end
+Mod.pins = pins
 Mod.Position = Position
 
 ---------------------------------------------------------------------------
@@ -736,8 +810,9 @@ local function Init()
 	Map = WorldMapFrame
 	if not (Map and Map.ScrollContainer and Map.ScrollContainer.Child) then return false end
 	initialized = true
-	if Map.OnMapChanged then hooksecurefunc(Map, "OnMapChanged", Refresh) end
-	Map:HookScript("OnShow", Refresh)
+	local function Fresh() fadeFrom = GetTime(); Refresh() end
+	if Map.OnMapChanged then hooksecurefunc(Map, "OnMapChanged", Fresh) end
+	Map:HookScript("OnShow", Fresh)
 	local updater = CreateFrame("Frame", nil, Map.ScrollContainer)
 	updater:SetScript("OnUpdate", Position)
 	return true
@@ -746,6 +821,13 @@ end
 function Mod:OnOptionChanged() BuildWanted(); RefreshPlates(); Refresh() end
 
 function Mod:OnLoad()
+	-- o tamanho antigo era um só para todos: leva para os novos
+	if self.db.tamanho then
+		if self.db.tamanho ~= 1 then
+			for _, key in pairs(OPT) do self.db[key] = math.max(0.3, math.min(1.8, self.db[key] * self.db.tamanho)) end
+		end
+		self.db.tamanho = nil
+	end
 	if not Init() then
 		M:On("ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then Init() end end)
 	end

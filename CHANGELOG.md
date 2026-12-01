@@ -3,6 +3,49 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.3
+
+### Leilão (novo)
+- **Preço na dica do item**: menor preço do leilão, por unidade e por pilha, e há quanto tempo foi visto.
+- **Bolsa consultada sozinha** ao abrir o leilão e a cada item novo que entra nela. O botão "Escanear tudo" lê o leilão inteiro.
+- **Vender meus itens**: lista a bolsa com o menor preço e anuncia um item por clique. Não anuncia sozinho o que o vendedor paga mais, preço suspeito ou item melhor que o seu.
+
+### Melhorias (novo)
+- **Setinha nos itens melhores que os seus** (bolsas, banco, vendedor, missão e saque): verde dá para usar, amarela falta nível. A dica diz quanto melhora, pela sua classe e função.
+- Item melhor que o seu **não é vendido como lixo** nem aparece para destruir.
+
+### Configurações
+- Menu em grupos com ícones, seções que abrem e fecham e topo fixo.
+- **Ícone de novidades** (cartinha), com um "!" quando há algo que você ainda não viu.
+
+### Guias, mapa e seta
+- **Clicar num passo** da lista leva a guia para ele; Shift + clique só marca no mapa.
+- **Posições padrão novas**: setas da guia e da sua marcação lado a lado no alto da tela, e a guia na borda direita. Quem já moveu não perde o lugar.
+- Botão para resetar a posição da janela da guia.
+
+### Missões
+- **Abandonar várias missões de uma vez** (opção desligada por padrão): escolha por cor (brancas/cinzas, verdes, amarelas...) ou todas, com confirmação. Missões prontas ou só de entregar nunca são abandonadas.
+
+### Zepelins e navios (novo)
+- **Aprende o horário viajando**: guarda partida, chegada, parada e caminho, para todos os personagens. Uma ida e volta sem descer completa.
+- **Ícone andando no mapa**, com a linha da rota, e na torre o tempo até o próximo. `/magrao partiu` acerta o horário.
+- Troca de horários com o grupo e a guilda (opção desligada por padrão).
+
+### Ícones e animações do mapa
+- **Tamanho separado** para caveira, bolsa, engrenagem, entregar e missão nova, de 30% a 180%. Caveira, bolsa e engrenagem nascem menores.
+- **Ícones amontoados do mesmo objetivo viram um**, e todos encolhem com o mapa afastado.
+- **Animações suaves** (dá para desligar): o arraste desliza, ícones e nomes surgem aos poucos e a marcação aparece com um salto.
+
+### Grupo
+- **Caveira automática** no monstro que você bate, em grupo (opção desligada por padrão).
+
+### Tempo e treino
+- Relógio ao lado do minimapa, com as opções de tempo.
+- A lista de treino mostra as magias de todos os níveis, com o preço.
+
+### Correções
+- Com a janela da guia travada, arrastar não grava mais uma posição.
+
 ## v1.3.2
 
 ### Novidades
