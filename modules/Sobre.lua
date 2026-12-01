@@ -45,6 +45,11 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.7" },
+	{ "t", "· Leilão: botão Anunciar todos. Clique nele e gire a rodinha em cima da janela: cada toque anuncia um item." },
+	{ "t", "· Mapa: aberto em combate ele não fica mais sem ícones e nomes. Quando o combate acaba, volta sozinho ao continente." },
+	{ "t", "· Digite /magraobloqueio para saber qual addon causou \"A ação falhou devido a um AddOn\"." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.6" },
 	{ "t", "· Guias: /magrao guia analisar mostra qual guia serve para o que você já fez, e /magrao guia entrar começa no ponto certo." },
 	{ "t", "· Mapa: botão novo troca entre o mapa todo visto e \"onde passei\", que escurece o que falta visitar. Ajuste em Mapa, Áreas não exploradas." },
@@ -152,6 +157,7 @@ local TUDO = {
 	{ "t", "· Onde ficam os objetivos que faltam, onde entregar (?) e quem tem missão nova (!)." },
 	{ "t", "· Clique num ícone para marcar o caminho até ele." },
 	{ "t", "· Os ícones das missões também no minimapa, sem a área azul." },
+	{ "t", "· /magraobloqueio mostra qual addon causou uma ação bloqueada." },
 	{ "h", "Navegação" },
 	{ "t", "· Seta verde da guia e seta amarela só sua, com distância em metros/km." },
 	{ "t", "· Já tem nível? /magrao guia analisar, entrar e desfazer acham a guia e o passo certos para você." },
@@ -181,6 +187,7 @@ local TUDO = {
 	{ "t", "· Preço do leilão na dica de cada item, por unidade e por pilha, com há quanto tempo foi visto." },
 	{ "t", "· Ao abrir o leilão, consulta sozinho seus itens; o botão \"Escanear tudo\" lê o leilão inteiro." },
 	{ "t", "· \"Vender meus itens\": anuncia a bolsa pelo menor preço do leilão, um clique por item." },
+	{ "t", "· \"Anunciar todos\" no leilão: gire a rodinha e cada toque anuncia um item marcado." },
 	{ "h", "Treino" },
 	{ "t", "· Aba no grimório com as magias que você já pode aprender e todas as próximas, até o nível máximo." },
 	{ "h", "Masmorras" },

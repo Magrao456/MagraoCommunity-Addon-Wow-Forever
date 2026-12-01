@@ -37,7 +37,7 @@ Mod.options = {
 	{ type = "check", key = "pilha", label = "Mostrar também o total da pilha", requires = function() return Mod.db.dica end },
 	{ type = "check", key = "idade", label = "Mostrar há quanto tempo o preço foi visto", requires = function() return Mod.db.dica end },
 	{ type = "header", text = "Vender meus itens" },
-	{ type = "text", text = "No leilão, o botão \"Vender meus itens\" lista a bolsa com o menor preço. O jogo exige um clique para cada anúncio: clique no mesmo botão até acabar." },
+	{ type = "text", text = "No leilão, o botão \"Vender meus itens\" lista a bolsa com o menor preço. O jogo exige uma ação sua por anúncio: clique em \"Anunciar todos\" e gire a rodinha até acabar, ou clique em \"Anunciar próximo\" para cada um." },
 	{ type = "cycle", key = "venderModo", label = "Preço", values = { { "igual", "Igual ao menor" }, { "cobre", "1 cobre abaixo" }, { "pct1", "1% abaixo" }, { "pct5", "5% abaixo" } }, tip = "Se o mais barato já puder ser seu, o addon usa o mesmo preço. Alguns leilões só aceitam prata cheia: o valor é arredondado para baixo." },
 	{ type = "cycle", key = "venderDuracao", label = "Duração", keepValues = true, values = DURATIONS },
 	{ type = "slider", key = "venderGuardar", label = "Guardar de cada comida, bebida e poção", min = 0, max = 40, step = 1 },

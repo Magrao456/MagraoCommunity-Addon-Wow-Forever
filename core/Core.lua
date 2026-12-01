@@ -364,6 +364,40 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
+-- "A ação falhou devido a um AddOn": o chat não diz qual. O jogo conta aqui o addon e a
+-- função; guardamos os últimos para /magraobloqueio (e para corrigir depois).
+local function Blocked(event, addon, func)
+	if not MagraoDB or M.IsSecret(addon) or M.IsSecret(func) then return end
+	local list = type(MagraoDB.bloqueios) == "table" and MagraoDB.bloqueios or {}
+	MagraoDB.bloqueios = list
+	local e = { t = time(), addon = tostring(addon), func = tostring(func), ev = event,
+		combate = InCombatLockdown() and true or false,
+		mapa = WorldMapFrame and WorldMapFrame:IsShown() and true or false }
+	local ok, stack = pcall(debugstack, 3, 12, 0)
+	if ok and type(stack) == "string" and not M.IsSecret(stack) then e.pilha = stack:sub(1, 1200) end
+	-- a mesma ação repetida conta, sem encher a lista
+	local last = list[#list]
+	if last and last.addon == e.addon and last.func == e.func and last.combate == e.combate then
+		e.n = (last.n or 1) + 1
+		list[#list] = e
+	else
+		list[#list + 1] = e
+	end
+	while #list > 20 do table.remove(list, 1) end
+end
+M:On("ADDON_ACTION_BLOCKED", Blocked)
+M:On("ADDON_ACTION_FORBIDDEN", Blocked)
+SLASH_MAGRAOBLOQUEIO1 = "/magraobloqueio"
+SlashCmdList.MAGRAOBLOQUEIO = function()
+	local list = MagraoDB and MagraoDB.bloqueios or {}
+	if #list == 0 then M.Print("nenhuma ação bloqueada guardada.") return end
+	for i = math.max(1, #list - 4), #list do
+		local e = list[i]
+		M.Print("%s: addon |cffffd100%s|r, ação |cffffd100%s|r%s%s", date("%d/%m %H:%M", e.t), e.addon, e.func,
+			e.combate and T(" (em combate)") or "", e.mapa and T(" (mapa aberto)") or "")
+	end
+end
+
 -- Tooltip de itens: callbacks fn(tooltip, itemID, link)
 M.tooltipHooks = {}
 function M:OnItemTooltip(fn) table.insert(self.tooltipHooks, fn) end

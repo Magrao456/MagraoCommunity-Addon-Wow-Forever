@@ -414,6 +414,7 @@ end
 -- ponto de um mapa no mapa aberto (zona dentro do continente etc.)
 local function Project(srcMap, x, y, shown)
 	if srcMap == shown then return x, y end
+	if M.MapProject then return M.MapProject(srcMap, x, y, shown) end
 	local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, srcMap, shown)
 	if ok and l and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
 end
@@ -421,12 +422,13 @@ end
 local MAX = 700
 
 local function AddPoints(sp, shown, isZoneShown, make)
+	local wide = isZoneShown and M.WideMaps and M.WideMaps(shown)
 	for map, pts in pairs(sp or {}) do
-		if type(map) == "number" and (map == shown or not isZoneShown) then
+		if type(map) == "number" and (map == shown or not isZoneShown or wide and wide[map]) then
 			for _, pt in ipairs(pts) do
 				if used >= MAX then return end
 				local x, y = Project(map, pt[1], pt[2], shown)
-				if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+				if x and (wide or x >= 0 and x <= 1 and y >= 0 and y <= 1) then
 					local d = make()
 					d.x, d.y, d.mapID, d.srcX, d.srcY = x, y, map, pt[1], pt[2]
 					local p = Acquire()
@@ -495,6 +497,9 @@ local function Refresh()
 		if not isZoneShown and C_Map.GetMapChildrenInfo then
 			for _, z in ipairs(C_Map.GetMapChildrenInfo(shown, 3) or {}) do maps[#maps + 1] = z.mapID end
 		end
+		-- mapa preso na zona (combate): as missões das vizinhas também
+		local wide = isZoneShown and M.WideMaps and M.WideMaps(shown)
+		for id in pairs(wide or {}) do maps[#maps + 1] = id end
 		for _, src in ipairs(maps) do
 		for _, s in ipairs(startersByMap[src] or {}) do
 			if used >= MAX then break end
@@ -506,7 +511,7 @@ local function Refresh()
 				local letter = UnitFactionGroup("player") == "Horde" and "H" or "A"
 				friendly = (s[6] or ""):find(letter, 1, true) ~= nil
 			end
-			if friendly and px and px >= 0 and px <= 1 and py >= 0 and py <= 1 and not seen[key] and Available(qid, log, level) then
+			if friendly and px and (wide or px >= 0 and px <= 1 and py >= 0 and py <= 1) and not seen[key] and Available(qid, log, level) then
 				seen[key] = true
 				local q = M.QuestDB[qid]
 				local sp = Spawns(s[4], s[5])

@@ -144,6 +144,7 @@ local TUTORIALS = {
 		{ title = "Escanear tudo", text = "O botão embaixo da janela do leilão lê todos os preços. O jogo só libera a varredura completa a cada 15 minutos; antes disso o addon lê por páginas, mais devagar. Clique em Cancelar para parar." },
 		{ title = "Vender meus itens", text = "Com o leilão aberto, clique em |cffffd100Vender meus itens|r: a lista mostra a bolsa já com o menor preço. Desmarque o que não quer vender; clique numa linha para mudar preço ou quantidade." },
 		{ title = "Anunciar", text = "Cada clique em |cffffd100Anunciar próximo|r anuncia um item (o jogo exige um clique por anúncio). Item melhor que o seu, preço suspeito ou que o vendedor paga mais não entra sozinho." },
+		{ title = "Anunciar todos", text = "Clique em |cffffd100Anunciar todos|r e gire a rodinha do mouse em cima da janela: cada toque anuncia um item marcado. Se o jogo pedir confirmação, o item é pulado e fica anotado na lista." },
 	} },
 	melhorias = { title = "Tutorial: Melhorias", steps = {
 		{ title = "A setinha", text = "Um item melhor que o seu ganha uma setinha para cima. |cff40ff40Verde|r: dá para usar agora. |cffffd100Amarela|r: ainda falta nível.", action = A.bags },

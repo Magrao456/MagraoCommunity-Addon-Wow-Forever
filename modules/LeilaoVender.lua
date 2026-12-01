@@ -23,6 +23,7 @@ local confirm         -- o jogo pediu confirmação: { key, args }
 local editing         -- linha aberta no editor
 local session = { n = 0, value = 0, deposit = 0 }
 local lastScan = -100
+local all = false     -- "Anunciar todos" ligado: a rodinha anuncia
 
 local function AH() return C_AuctionHouse end
 local function St(key)
@@ -194,7 +195,7 @@ local function Totals()
 	return n, value, deposit
 end
 
-local Refresh
+local Refresh, Draw
 
 local function Rescan(force)
 	if Mod.Busy() or (not force and GetTime() - lastScan < 30) then return end
@@ -235,7 +236,8 @@ local function Send(fn, row, args)
 	end
 end
 
-function Mod.PostNext()
+-- wheel = veio da rodinha: aí um aviso do jogo nunca é confirmado sem querer
+function Mod.PostNext(wheel)
 	if not Mod.IsOpen() or waiting or Mod.Busy() then return end
 	local a = AH()
 	if not a.IsThrottledMessageSystemReady() then return end
@@ -246,6 +248,7 @@ function Mod.PostNext()
 	if not row then Refresh() return end
 	if row.deposit and row.deposit > GetMoney() then
 		M.Print("dinheiro insuficiente para o depósito (%s).", M.Money(row.deposit))
+		all = false
 		Refresh()
 		return
 	end
@@ -262,10 +265,29 @@ function Mod.PostNext()
 	if c and c.key == row.key and c.price == row.price and c.qty == qty then
 		Send(row.commodity and a.ConfirmPostCommodity or a.ConfirmPostItem, row, args)
 	elseif Send(row.commodity and a.PostCommodity or a.PostItem, row, args) then
-		confirm = { key = row.key, price = row.price, qty = qty }
+		if wheel then
+			-- o jogo quer confirmação: pula, e depois você decide com calma
+			local st = St(row.key)
+			st.on, st.note = false, T("o jogo pede confirmação")
+		else
+			confirm = { key = row.key, price = row.price, qty = qty }
+		end
 	end
 	Refresh()
 end
+
+-- "Anunciar todos": o jogo exige uma ação sua por anúncio e só recebe um de cada vez, e
+-- girar a rodinha é uma ação. Então cada toque da rodinha sobre a janela anuncia um.
+function Mod.PostAll()
+	if all then
+		all = false
+	elseif Mod.IsOpen() and Next() then
+		all, confirm = true, nil
+		Mod.PostNext(true) -- este clique já vale para o primeiro
+	end
+	if win and win:IsShown() then Draw() end
+end
+function Mod.PostingAll() return all end
 
 ---------------------------------------------------------------------------
 -- Janela
@@ -360,12 +382,22 @@ local function UpdateButton()
 	elseif confirm and confirm.key == row.key then text, on = T("Confirmar o anúncio"), true
 	else text, on = (T("Anunciar próximo (faltam %d)")):format(n), true end
 	if on and not AH().IsThrottledMessageSystemReady() then on = false end
+	-- acabou (ou nada pronto): sai do modo da rodinha
+	if all and not row and not waiting and not Mod.Busy() then all = false end
+	if all then
+		if row and not waiting and not Mod.Busy() then text = (T("Gire a rodinha (faltam %d)")):format(n) end
+		win.all:SetText(T("Parar"))
+	else
+		win.all:SetText((T("Anunciar todos (%d)")):format(n))
+	end
+	win.all:SetEnabled(all or (row and not waiting and not Mod.Busy()) and true or false)
+	win.wheel:SetShown(all)
 	win.post:SetText(text)
 	win.post:SetEnabled(on or false)
 end
 
 -- textos do topo e linhas, sem refazer a lista
-local function Draw()
+function Draw()
 	for i, row in ipairs(list) do
 		local r = Row(i)
 		r.row = row
@@ -531,13 +563,32 @@ local function CreateWindow()
 
 	win.sum = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	win.sum:SetPoint("BOTTOMLEFT", 14, 56)
-	win.sum:SetPoint("BOTTOMRIGHT", -14, 56)
+	win.sum:SetPoint("BOTTOMRIGHT", -216, 56)
 	win.sum:SetJustifyH("LEFT")
 	M.OneLine(win.sum)
 	win.post = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 	win.post:SetSize(260, 32)
 	win.post:SetPoint("BOTTOMRIGHT", -12, 14)
 	win.post:SetScript("OnClick", function() Mod.PostNext() end)
+	win.all = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+	win.all:SetSize(196, 24)
+	win.all:SetPoint("BOTTOMRIGHT", -12, 49)
+	win.all:SetScript("OnClick", function() PlaySound(856); Mod.PostAll() end)
+	win.all:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(T("Anunciar todos"), 1, 0.82, 0)
+		GameTooltip:AddLine(T("Clique aqui e gire a rodinha do mouse em cima desta janela até acabar. Cada toque anuncia um item marcado. Clique de novo para parar."), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	win.all:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- pega só a rodinha, por cima da lista; os cliques passam
+	win.wheel = CreateFrame("Frame", nil, win)
+	win.wheel:SetAllPoints(win)
+	win.wheel:SetFrameLevel(win:GetFrameLevel() + 100)
+	win.wheel:EnableMouse(false)
+	win.wheel:EnableMouseWheel(true)
+	win.wheel:SetScript("OnMouseWheel", function() if all then Mod.PostNext(true) end end)
+	win.wheel:Hide()
 	win.again = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 	win.again:SetSize(140, 24)
 	win.again:SetPoint("BOTTOMLEFT", 12, 18)
@@ -549,7 +600,7 @@ local function CreateWindow()
 	win.opt:SetText(T("Opções"))
 	win.opt:SetScript("OnClick", function() M:ToggleConfig("leilao") end)
 	win:SetScript("OnUpdate", OnUpdate)
-	win:SetScript("OnHide", CloseEditor)
+	win:SetScript("OnHide", function() all = false; CloseEditor() end)
 	tinsert(UISpecialFrames, "MagraoLeilaoVender")
 	win:Hide()
 end
@@ -557,6 +608,7 @@ end
 function Mod.ToggleSell()
 	if not Mod.IsOpen() then return end
 	if not win then CreateWindow() end
+	all = false
 	if win:IsShown() then win:Hide(); return end
 	if not waiting then
 		wipe(state)
@@ -577,6 +629,6 @@ M:On("AUCTION_HOUSE_SHOW_ERROR", function() Done(false, T("o jogo recusou")) end
 M:On("BAG_UPDATE_DELAYED", Queue)
 M:On("ITEM_KEY_ITEM_INFO_RECEIVED", Queue)
 M:On("AUCTION_HOUSE_CLOSED", function()
-	waiting, confirm = nil, nil
+	waiting, confirm, all = nil, nil, false
 	if win then win:Hide() end
 end)

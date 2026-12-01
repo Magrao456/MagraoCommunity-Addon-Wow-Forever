@@ -583,8 +583,8 @@ local function CollectPOIs(mapID)
 	local function addFrom(sourceID, list, project, build)
 		for _, e in ipairs(list or {}) do
 			local x, y = e.x, e.y
-			if x and project then x, y = ProjectPoint(sourceID, x, y, mapID) end
-			if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+			if x and project then x, y = M.MapProject(sourceID, x, y, mapID) end
+			if x and (wide or x >= 0 and x <= 1 and y >= 0 and y <= 1) then
 				local p = build(e)
 				if p then
 					p.x, p.y = x, y
@@ -596,6 +596,9 @@ local function CollectPOIs(mapID)
 	end
 	-- mapas que contribuem: o próprio e, em continentes, as zonas filhas
 	local sources = { [mapID] = false }
+	-- mapa preso na zona (combate): as vizinhas também aparecem ao arrastar
+	local wide = M.WideMaps(mapID)
+	for id in pairs(wide or {}) do sources[id] = true end
 	if info.mapType == 2 and C_Map.GetMapChildrenInfo then
 		for _, child in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do sources[child.mapID] = true end
 	end
@@ -620,7 +623,7 @@ local function CollectPOIs(mapID)
 			end)
 		end
 		local detailed = project and Detail and Detail.on and Detail.mapID == mapID
-		if not project or detailed then
+		if not project or detailed or wide then
 			if db.curandeiros then
 				addFrom(src, data.spirit and data.spirit[src], project, function()
 					return { kind = "spirithealer", size = 18, title = T("Curandeiro Espiritual") }
@@ -650,7 +653,7 @@ local function CollectPOIs(mapID)
 						local npc = (loc and loc[1]) or (base and base[1])
 						local title = (loc and loc[2]) or (base and base[2])
 						local px, py = sv.x, sv.y
-						if project then px, py = ProjectPoint(src, sv.x, sv.y, mapID) end
+						if project then px, py = M.MapProject(src, sv.x, sv.y, mapID) end
 						if px then out[#out + 1] = { kind = sv.k, size = project and 14 or 18, x = px, y = py,
 							srcID = src, sx = sv.x, sy = sv.y,
 							title = npc or T(SERVICE_NAMES[sv.k] or ""),
@@ -685,8 +688,14 @@ local function CollectPOIs(mapID)
 				if (fac == nil or fac == 0 or fac == my) and node.position and not seen[node.name or ""] and not M.BadPlace(node.name) then
 					local sx, sy = node.position:GetXY()
 					local x, y = sx, sy
-					if project then x, y = ProjectPoint(fromID, x, y, mapID) end
-					if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+					-- da zona vizinha só entra o que é dela mesma
+					if project and wide and not (x and x >= 0 and x <= 1 and y >= 0 and y <= 1) then x = nil end
+					if x and project then x, y = M.MapProject(fromID, x, y, mapID) end
+					if x and wide and project then
+						seen[node.name or ""] = true
+						out[#out + 1] = { kind = "voo", atlas = node.atlasName, size = 18,
+							x = x, y = y, srcID = fromID, sx = sx, sy = sy, title = node.name, sub = T("Mestre de voo") }
+					elseif x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
 						seen[node.name or ""] = true
 						n = n + 1
 						out[#out + 1] = { kind = "voo", atlas = node.atlasName, size = info.mapType == 2 and 16 or 18,
@@ -697,6 +706,7 @@ local function CollectPOIs(mapID)
 			return n
 		end
 		local got = addNodes(mapID, false)
+		for id in pairs(wide or {}) do addNodes(id, true) end
 		if info.mapType == 2 and got == 0 and C_Map.GetMapChildrenInfo then
 			for _, child in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do addNodes(child.mapID, true) end
 		end
@@ -838,7 +848,8 @@ local function RefreshLabels()
 	if not (Map and Map:IsShown() and Mod.db.nomesZonas) then return end
 	local mapID = Map:GetMapID()
 	local info = mapID and C_Map.GetMapInfo(mapID)
-	if not info or info.mapType ~= 2 or not C_Map.GetMapChildrenInfo then return end
+	local wide = M.WideMaps(mapID)
+	if not info or (info.mapType ~= 2 and not wide) or not C_Map.GetMapChildrenInfo then return end
 	local c = Child()
 	if not labelHolder then
 		labelHolder = CreateFrame("Frame", nil, c)
@@ -849,18 +860,26 @@ local function RefreshLabels()
 	labelHolder:ClearAllPoints()
 	labelHolder:SetPoint("TOPLEFT", c, "TOPLEFT")
 	local i = 0
-	for _, z in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do
-		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, z.mapID, mapID)
-		if ok and l and r > l and b > t and not M.BadPlace(z.name) then
+	-- preso na zona: os nomes das vizinhas, calculados no continente
+	local base = wide and M.ContinentOf(mapID) or mapID
+	local rl, rr, rt, rb = 0, 1, 0, 1
+	if wide then
+		local okR
+		okR, rl, rr, rt, rb = pcall(C_Map.GetMapRectOnMap, mapID, base)
+		if not okR then return end
+	end
+	for _, z in ipairs(C_Map.GetMapChildrenInfo(base, 3) or {}) do
+		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, z.mapID, base)
+		if ok and l and r > l and b > t and not M.BadPlace(z.name) and (not wide or wide[z.mapID]) then
 			-- ponto de referência: centro do retângulo; se cair fora da zona,
 			-- procura um ponto da zona perto do centro
 			local x, y = (l + r) / 2, (t + b) / 2
-			local at = C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(mapID, x, y)
+			local at = C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(base, x, y)
 			if at and at.mapID ~= z.mapID then
 				local best
 				for gy = 1, 5 do for gx = 1, 5 do
 					local px, py = l + (r - l) * gx / 6, t + (b - t) * gy / 6
-					local hit = C_Map.GetMapInfoAtPosition(mapID, px, py)
+					local hit = C_Map.GetMapInfoAtPosition(base, px, py)
 					if hit and hit.mapID == z.mapID then
 						local d = (px - x) ^ 2 + (py - y) ^ 2
 						if not best or d < best[3] then best = { px, py, d } end
@@ -879,7 +898,7 @@ local function RefreshLabels()
 			end
 			local lv = Mod.db.niveis and LevelText(z.mapID)
 			lab:SetText("|cffffe8a0" .. (z.name or "") .. "|r" .. (lv and ("\n" .. LevelColor(lv) .. lv .. "|r") or ""))
-			lab.x, lab.y = x, y
+			lab.x, lab.y = (x - rl) / (rr - rl), (y - rt) / (rb - rt)
 			lab:Show()
 		end
 	end
@@ -890,7 +909,15 @@ Mod.RefreshLabels = RefreshLabels
 local townLabels, townsUsed = {}, 0
 local function AddTown(name, mapID, x, y, shown, out, static)
 	if not name or name == "" or not x or not y or M.BadPlace(name) then return end
-	if mapID ~= shown then x, y = ProjectPoint(mapID, x, y, shown) end
+	if mapID ~= shown then
+		local wide = M.WideMaps(shown)
+		if wide and (x < 0 or x > 1 or y < 0 or y > 1) then return end -- é de outra zona
+		x, y = M.MapProject(mapID, x, y, shown)
+		if x and wide then
+			out[#out + 1] = { M.PlaceName(name) or name, x, y, name, static }
+			return
+		end
+	end
 	if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
 		local shown = M.PlaceName(name) or name
 		out[#out + 1] = { shown, x, y, name, static }
@@ -934,6 +961,7 @@ local function RefreshTowns()
 	if not info or (info.mapType or 0) < 2 then return end
 	local list = {}
 	TownsOf(mapID, list, mapID)
+	for id in pairs(M.WideMaps(mapID) or {}) do TownsOf(id, list, mapID) end
 	if info.mapType == 2 and C_Map.GetMapChildrenInfo then
 		for _, z in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do TownsOf(z.mapID, list, mapID) end
 	end
@@ -1766,6 +1794,82 @@ local function ZoneAndContinent(mapID)
 	end
 end
 
+function M.ContinentOf(mapID)
+	local zone, cont = ZoneAndContinent(mapID)
+	return zone and cont or nil
+end
+
+-- ponto de um mapa em outro. Entre duas zonas passa pelo continente: direto de uma
+-- zona para a vizinha o jogo não responde
+function M.MapProject(src, x, y, shown)
+	if src == shown then return x, y end
+	local c1, c2 = M.ContinentOf(src), M.ContinentOf(shown)
+	if c1 and c1 == c2 then
+		local u, v = ProjectPoint(src, x, y, c1)
+		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, shown, c1)
+		if u and ok and l and r and r > l and b and t and b > t then return (u - l) / (r - l), (v - t) / (b - t) end
+		return nil
+	end
+	return ProjectPoint(src, x, y, shown)
+end
+
+-- zonas vizinhas que o arraste alcança a partir do mapa de uma zona: { [mapID] = true }
+-- ou nil (continente, masmorra, arraste desligado). Guardado: não muda.
+local wideCache = {}
+function M.WideMaps(mapID)
+	if not (Mod.active and Mod.db.arrastarZonas and mapID and C_Map.GetMapChildrenInfo) then return nil end
+	local info = C_Map.GetMapInfo(mapID)
+	if not info or info.mapType ~= 3 then return nil end
+	if wideCache[mapID] then return wideCache[mapID] end
+	local cont = M.ContinentOf(mapID)
+	if not cont then return nil end
+	local out, n, m = {}, 0, Drag.margin
+	for _, z in ipairs(C_Map.GetMapChildrenInfo(cont, 3) or {}) do
+		if z.mapID ~= mapID then
+			local x1, y1 = M.MapProject(z.mapID, 0, 0, mapID)
+			local x2, y2 = M.MapProject(z.mapID, 1, 1, mapID)
+			if x1 and x2 and x2 > -m and x1 < 1 + m and y2 > -m and y1 < 1 + m then out[z.mapID] = true; n = n + 1 end
+		end
+	end
+	if n > 0 then wideCache[mapID] = out end -- vazio pode ser o jogo ainda carregando
+	return n > 0 and out or nil
+end
+
+-- "Um mapa só": o mapa preso numa zona volta ao continente sem mudar o que se vê.
+-- Em combate (ou lendo uma missão) não dá para trocar: antes, quem abria o mapa nessa
+-- hora ficava na zona para sempre, e fora dela só havia o terreno.
+function Mod.BackToContinent()
+	if not (Mod.active and Mod.db.mapaContinuo and Map and Map:IsShown()) then return false end
+	if InCombatLockdown() or Zoom.converting or Zoom.anim or Fly or Mod.restoreView or QuestDetailsOpen() then return false end
+	local c = Map.ScrollContainer
+	local btn = c.mouseButtonInfo and c.mouseButtonInfo.LeftButton
+	if btn and btn.down then return false end
+	local id = Map:GetMapID()
+	local info = id and C_Map.GetMapInfo(id)
+	if not info or info.mapType ~= 3 or id == Mod.PlayerCaveMap() then return false end
+	local cont = M.ContinentOf(id)
+	if not (cont and Rect(id, cont)) then return false end
+	Zoom.converting = true
+	local ok, done = pcall(Zoom.Switch, c, cont, false)
+	Zoom.converting = false
+	return ok and done or false
+end
+
+-- vista guardada de uma zona, escrita no continente (senão, ao reabrir, o "um mapa só"
+-- e a vista guardada ficavam trocando o mapa um contra o outro)
+local function OnContinent(v)
+	if not (v and Mod.db.mapaContinuo) then return v end
+	local info = v.mapID and C_Map.GetMapInfo(v.mapID)
+	if not info or info.mapType ~= 3 or v.mapID == Mod.PlayerCaveMap() then return v end
+	local cont = M.ContinentOf(v.mapID)
+	if not cont then return v end
+	local l, r, t, b = Rect(v.mapID, cont)
+	local wA, wB = ArtSize(v.mapID), ArtSize(cont)
+	if not (l and wA and wB) then return v end
+	return { mapID = cont, scale = v.scale * wA / ((r - l) * wB), x = l + v.x * (r - l), y = t + v.y * (b - t) }
+end
+Mod.OnContinent = OnContinent
+
 -- onde o cursor está de verdade: mapa (zona vizinha também), x, y (0-1)
 function Mod.CursorPlace()
 	if not Map then return nil end
@@ -1896,6 +2000,8 @@ local function SetupWheel()
 		if Fly then FlyStep(c, e) elseif Zoom.anim then Zoom.Step(c, e) end
 		Glide.Step(c, e)
 		Follow.Tick()
+		Mod.backAcc = (Mod.backAcc or 0) + (e or 0)
+		if Mod.backAcc > 0.3 then Mod.backAcc = 0; Mod.BackToContinent() end
 		if Detail and Detail.mapID then Detail.Fade() end
 		Zoom.terrainAcc = (Zoom.terrainAcc or 0) + (e or 0)
 		if Zoom.terrainAcc > 0.05 then Zoom.terrainAcc = 0; Mod.Terrain.Update() end
@@ -3429,12 +3535,12 @@ local function InitMap()
 		local info = id and C_Map.GetMapInfo(id)
 		if Mod.beforeDetails then
 			-- fechou com a página da missão aberta: reabre onde estava antes dela
-			Mod.lastView, Mod.beforeDetails = Mod.beforeDetails, nil
+			Mod.lastView, Mod.beforeDetails = OnContinent(Mod.beforeDetails), nil
 		elseif info and (info.mapType == 4 or info.mapType == 6) then
 			-- mapa de masmorra: não vira a "vista guardada" de lá de fora
 		elseif id and c then
 			local x, y = GetScroll(c)
-			Mod.lastView = { mapID = id, scale = GetScale(c), x = x, y = y }
+			Mod.lastView = OnContinent({ mapID = id, scale = GetScale(c), x = x, y = y })
 		end
 	end)
 	Map:HookScript("OnHide", function() Follow.SetOn(false) end)

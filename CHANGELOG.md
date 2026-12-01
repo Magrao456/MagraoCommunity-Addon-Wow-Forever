@@ -3,6 +3,20 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.7
+
+### Leilão
+- **Anunciar todos**: botão novo em "Vender meus itens". Clique nele e **gire a rodinha do mouse** em cima da janela: cada toque anuncia um item marcado, até acabar. Clique em "Parar" (ou feche a janela) para interromper. O jogo exige uma ação sua por anúncio, por isso um clique só não anuncia tudo.
+- Se o jogo pedir confirmação de um item, a rodinha **pula esse item** e anota na lista: ela nunca confirma sem você ver. Para anunciar esse item, marque de novo e use "Anunciar próximo".
+
+### Mapa
+- **Mapa sem ícones nem nomes**: aberto em combate, o mapa ficava preso na zona e, ao arrastar para fora dela, só aparecia o terreno. Agora ele **volta sozinho ao continente** assim que o combate acaba (ou você fecha a página da missão), sem mudar o que está na tela. Vale com "Um mapa só" ligado, em Mapa.
+- **Durante o combate** o jogo não deixa trocar de mapa, então os ícones, as missões e os nomes das **zonas vizinhas** aparecem ali mesmo ao arrastar. Vale com "arrastar entre regiões" ligado, em Mapa.
+- Reabrir o mapa depois de um combate não troca mais de mapa várias vezes seguidas.
+
+### Correções
+- **"A ação falhou devido a um AddOn"**: essa mensagem do jogo não diz qual addon foi. Digite `/magraobloqueio` para ver o addon e a ação das últimas vezes. Fica guardado sozinho e não há nada para ligar.
+
 ## v1.3.6
 
 ### Mapa
