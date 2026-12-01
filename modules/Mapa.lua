@@ -558,14 +558,81 @@ function M.PlaceCore(name)
 	return s
 end
 
+-- Masmorras e lugares novos do WoW Forever: o nome oficial vem do próprio jogo, quando ele
+-- está no mesmo idioma do addon. Se o jogo não souber, vale a nossa tradução (PlaceNamesNew).
+local CLIENT_LANG = { ptBR = "pt", ptPT = "pt", esES = "es", esMX = "es", enUS = "en", enGB = "en" }
+local function SameLang() return CLIENT_LANG[GetLocale and GetLocale() or ""] == M.lang end
+
+-- nome de um NPC no idioma do addon, dado pelo jogo (nil = não sabe ou está em outro idioma).
+-- Na primeira vez o jogo pode ainda não ter o nome: por isso só o que veio fica guardado.
+local npcNames = {}
+function M.NpcName(id)
+	if not id or not SameLang() then return nil end
+	if npcNames[id] then return npcNames[id] end
+	if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return nil end
+	local ok, name = pcall(function()
+		local d = C_TooltipInfo.GetHyperlink(("unit:Creature-0-0-0-0-%d-0000000000"):format(id))
+		return d and d.lines and d.lines[1] and d.lines[1].leftText
+	end)
+	if ok and not M.IsSecret(name) and type(name) == "string" and name ~= "" and name ~= (UNKNOWN or "") and name ~= (RETRIEVING_DATA or "") then
+		npcNames[id] = name
+		return name
+	end
+end
+
+-- nome em outro idioma (o que o jogo mostra) -> nome em inglês, para traduzir ao do addon
+local toEnglish
+local function English(name)
+	if not toEnglish then
+		toEnglish = {}
+		for _, set in ipairs({ M.PlaceNames or {}, M.PlaceNamesNew or {} }) do
+			for lang, names in pairs(set) do
+				for en, v in pairs(names) do
+					-- "Arathi" e "Arathi Highlands" viram o mesmo nome: vale o completo
+					local old = toEnglish[v]
+					if not old or #en > #old or (#en == #old and en < old) then toEnglish[v] = en end
+				end
+			end
+		end
+	end
+	return toEnglish[name]
+end
+local newIDs
+local function NewPlaceName(english)
+	if not newIDs then
+		newIDs = {}
+		for _, kind in pairs(M.MapPOI or {}) do
+			for _, list in pairs(type(kind) == "table" and kind or {}) do
+				for _, e in ipairs(type(list) == "table" and list or {}) do
+					if type(e) == "table" and e.name and (e.instance or e.nameMapID) then newIDs[e.name] = e end
+				end
+			end
+		end
+	end
+	local e = newIDs[english]
+	if e and SameLang() then
+		local ok, name = pcall(function()
+			if e.instance then return GetRealZoneText(e.instance) end
+			return C_Map.GetMapInfo(e.nameMapID).name
+		end)
+		if ok and not M.IsSecret(name) and type(name) == "string" and name ~= "" and name ~= english then return name end
+	end
+	local extra = M.PlaceNamesNew and M.PlaceNamesNew[M.lang]
+	return extra and extra[english]
+end
+
 function M.PlaceName(english)
 	if not english then return nil end
+	-- o jogo pode estar em outro idioma: volta o nome ao inglês antes de traduzir
+	if not SameLang() then english = English(english) or english end
 	local names = M.PlaceNames and M.PlaceNames[M.lang]
 	if not names then return english end
 	if names[english] then return names[english] end
+	local new = NewPlaceName(english)
+	if new then return new end
 	if not english:find(", ", 1, true) then return english end
 	local parts = {}
-	for part in (english .. ", "):gmatch("(.-), ") do parts[#parts + 1] = names[part] or part end
+	for part in (english .. ", "):gmatch("(.-), ") do parts[#parts + 1] = names[part] or NewPlaceName(part) or part end
 	return table.concat(parts, ", ")
 end
 
@@ -650,7 +717,9 @@ local function CollectPOIs(mapID)
 					if ok then
 						local loc = names and sv.id and names[sv.id]
 						local base = sv.id and M.TownNPC and M.TownNPC[sv.id]
-						local npc = (loc and loc[1]) or (base and base[1])
+						-- sem nome no idioma do addon: pergunta ao jogo ou mostra só o serviço
+						if M.lang ~= "en" then base = nil end
+						local npc = (loc and loc[1]) or (base and base[1]) or M.NpcName(sv.id)
 						local title = (loc and loc[2]) or (base and base[2])
 						local px, py = sv.x, sv.y
 						if project then px, py = M.MapProject(src, sv.x, sv.y, mapID) end
@@ -897,7 +966,7 @@ local function RefreshLabels()
 				zoneLabels[i] = lab
 			end
 			local lv = Mod.db.niveis and LevelText(z.mapID)
-			lab:SetText("|cffffe8a0" .. (z.name or "") .. "|r" .. (lv and ("\n" .. LevelColor(lv) .. lv .. "|r") or ""))
+			lab:SetText("|cffffe8a0" .. (M.PlaceName(z.name) or "") .. "|r" .. (lv and ("\n" .. LevelColor(lv) .. lv .. "|r") or ""))
 			lab.x, lab.y = (x - rl) / (rr - rl), (y - rt) / (rb - rt)
 			lab:Show()
 		end
@@ -2387,8 +2456,8 @@ function Terrain.Debug()
 	for _ in pairs(Terrain.active) do n = n + 1 end
 	local info = C_Map.GetMapInfo(mapID)
 	M.Print("terreno: mapa %s (tipo %s) | opção %s | transformação %s | instância %s (jogo: %s) | blocos na base %s | na tela %d | opacidade %.2f",
-		tostring(mapID), tostring(info and info.mapType), tostring(Mod.db.terreno), tr and "ok" or "FALHOU",
-		tostring(tr and tr.inst), tostring(Terrain.lastInst), tiles and "ok" or "não", n, Terrain.frame and Terrain.frame:GetAlpha() or -1)
+		tostring(mapID), tostring(info and info.mapType), tostring(Mod.db.terreno), tr and "ok" or T("FALHOU"),
+		tostring(tr and tr.inst), tostring(Terrain.lastInst), tiles and "ok" or T("não"), n, Terrain.frame and Terrain.frame:GetAlpha() or -1)
 	Terrain.sig = nil
 	Terrain.Update()
 end
@@ -2842,7 +2911,8 @@ end
 ---------------------------------------------------------------------------
 -- Busca de locais
 ---------------------------------------------------------------------------
-local KIND = { [2] = T("Continente"), [3] = T("Zona"), [4] = T("Masmorra"), [5] = T("Área"), [6] = T("Área") }
+-- sem T() aqui: o arquivo carrega antes de o idioma escolhido ser lido
+local KIND = { [2] = "Continente", [3] = "Zona", [4] = "Masmorra", [5] = "Área", [6] = "Área" }
 local mapEntries, zoneIDs, mapsBuilt, townsBuilt = {}, {}, false, false
 local allEntries, dirty = {}, true
 
@@ -2884,7 +2954,7 @@ local function BuildMaps()
 		if info and info.name and info.name ~= "" and info.mapType and info.mapType >= 2 then
 			local shown = M.PlaceName(info.name) or info.name
 			local e = { name = shown, english = info.name, keys = Keys(shown, info.name), key = M.Norm(shown),
-				kind = KIND[info.mapType] or T("Mapa"),
+				kind = T(KIND[info.mapType] or "Mapa"),
 				prio = (info.mapType == 3 and 0) or (info.mapType == 2 and 1) or 2, target = id, mapID = id }
 			local parent = info.parentMapID
 			if parent and parent > 0 and info.mapType ~= 2 then
@@ -3604,7 +3674,7 @@ function Mod:OnLoad()
 				if id and #ids < 5 then ids[#ids + 1] = id .. (mm.wanted[id] and "*" or "") end
 			end
 			local tgt = UnitExists("target") and mm.NpcID and mm.NpcID("target")
-			M.Print("diag missões: procurados %d, placas %d, com ícone %d, ids nas placas %s, alvo %s", n, plates, marked, table.concat(ids, ","), tgt and (tgt .. (mm.wanted[tgt] and " (da missão)" or " (não é da missão)")) or "nenhum")
+			M.Print("diag missões: procurados %d, placas %d, com ícone %d, ids nas placas %s, alvo %s", n, plates, marked, table.concat(ids, ","), tgt and (tgt .. (mm.wanted[tgt] and T(" (da missão)") or T(" (não é da missão)"))) or T("nenhum"))
 		end
 	end
 	SLASH_MAGRAOTERRENO1 = "/terreno"

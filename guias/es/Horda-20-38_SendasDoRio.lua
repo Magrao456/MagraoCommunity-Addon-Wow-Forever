@@ -1,11 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Rota Sendas do Rio (Horda 20-38).
+-- Rota Sendas do Rio (Horda 20-38). Autor: Magrão Community Tools.
 if UnitFactionGroup("player") ~= "Horde" then return end
--- horde-es/00.rxp
+-- Sendas do Rio: parte 00
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -155,7 +154,7 @@ step
 
 -- Compatibility .
 ]===])
--- horde-es/01.rxp
+-- Sendas do Rio: parte 01
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -415,7 +414,7 @@ step
     .turnin -906 >>Entrega «|cMC_WARN_Traidores|r».
     .target Thork::3429
 ]===])
--- horde-es/02.rxp
+-- Sendas do Rio: parte 02
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -602,7 +601,7 @@ step
     .turnin -1068 >>Entrega «|cMC_WARN_Las sierras XT:4 y XT:9|r».
     .target Seereth Stonebreak::4049
 ]===])
--- horde-es/03.rxp
+-- Sendas do Rio: parte 03
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -705,7 +704,7 @@ step
 
 -- Compatibility ..
 ]===])
--- horde-es/04.rxp
+-- Sendas do Rio: parte 04
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -923,7 +922,7 @@ step
     .mob Galak Scout::4094;Galak Windchaser::4096 >>|cMC_ENEMY_Explorador Galak::4094|r, |cMC_ENEMY_Cazavientos Galak::4096|r
     .xp 28 >>Si aún no has llegado al nivel 28, consigue aquí la experiencia que te falte.
 ]===])
--- horde-es/05.rxp
+-- Sendas do Rio: parte 05
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -1098,7 +1097,7 @@ step
     .accept 1180 >>Acepta «|cMC_WARN_Apoyo al goblin|r».
     .target Gazlowe::3391
 ]===])
--- horde-es/06.rxp
+-- Sendas do Rio: parte 06
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -1382,7 +1381,7 @@ step
     .complete -676,1
     .complete -676,2
 ]===])
--- horde-es/07.rxp
+-- Sendas do Rio: parte 07
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -1590,7 +1589,7 @@ step
 
 -- Compatibility ..
 ]===])
--- horde-es/08.rxp
+-- Sendas do Rio: parte 08
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -1974,7 +1973,7 @@ step
 
 -- Compatibility ..
 ]===])
--- horde-es/09.rxp
+-- Sendas do Rio: parte 09
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda
@@ -2050,7 +2049,7 @@ step
     .mob Snapjaw Crocolisk::1152;Lashtail Raptor::686 >>|cMC_ENEMY_Crocolisco Quijaforte::1152|r, |cMC_ENEMY_Raptor colazote::686|r
     .xp 36 >>Si aún no has llegado al nivel 36, consigue aquí la experiencia que te falte.
 ]===])
--- horde-es/10.rxp
+-- Sendas do Rio: parte 10
 MagraoRegisterGuide("es", [===[#forever
 #group Clarofluvial · Horda esES
 #subgroup 20–38 · Horda

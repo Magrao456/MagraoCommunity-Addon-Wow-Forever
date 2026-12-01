@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Guia de up da Horda (Magrão Community).
+-- Guia adaptada: autores originais, endereço e mudanças no arquivo CREDITOS.txt.
+-- Licença deste arquivo: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+-- Mudanças: adaptada ao leitor deste addon, coordenadas corrigidas e textos em pt, en e es.
 local faction = UnitFactionGroup("player")
 if faction == "Alliance" then return end
 
@@ -14,7 +15,7 @@ MagraoRegisterGuide("en", [[
 #name 1-6 Durotar
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor Troll/Orc
 #next 6-10 Durotar
 
@@ -1108,7 +1109,7 @@ MagraoRegisterGuide("en", [[
 #name 6-10 Durotar
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor Troll/Orc
 #next 10-12 Durotar
 
@@ -3192,7 +3193,7 @@ MagraoRegisterGuide("en", [[
 #name 10-12 Durotar
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor Troll/Orc
 #next 10-12 Tirisfal (Orc/Troll) << !Hunter !Shaman !Tauren !Skyborne
 #next 12-17 The Barrens << Orc Hunter/Troll Hunter/Orc Shaman/Troll Shaman
@@ -3825,7 +3826,7 @@ MagraoRegisterGuide("en", [[
 #name 10-12 Tirisfal (Orc/Troll)
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor !Hunter !Shaman !Tauren !Skyborne !Undead
 #next 12-14 Silverpine Forest << !Hunter !Shaman !Tauren !Skyborne !Undead
 

@@ -200,6 +200,9 @@ local function Bosses(mapID)
 	local key = tostring(instID) .. ":" .. tostring(mapID)
 	-- lista achada fica guardada; sem nada, tenta de novo só a cada 10 s (a busca no diário pesa)
 	local cached = bossCache[key]
+	for _, b in ipairs(cached or {}) do -- o nome no seu idioma pode chegar depois
+		if b.npc and b.name == b.english and M.NpcName then b.name = M.NpcName(b.npc) or b.name end
+	end
 	if cached and (#cached > 0 or GetTime() - (cached.at or 0) < 10) then return cached end
 	local list = {}
 	local ej
@@ -224,7 +227,7 @@ local function Bosses(mapID)
 	if #list == 0 and instID and BOSSES[instID] then
 		local learned = Mod.db.nomesChefes or {}
 		for _, b in ipairs(BOSSES[instID]) do
-			list[#list + 1] = { name = learned[b[1]] or b[2], english = b[2], npc = b[1] }
+			list[#list + 1] = { name = M.NpcName and M.NpcName(b[1]) or learned[b[1]] or b[2], english = b[2], npc = b[1] }
 		end
 	end
 	list.at = GetTime()

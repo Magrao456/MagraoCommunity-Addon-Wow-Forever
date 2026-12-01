@@ -1,11 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Rota Sendas do Rio (Horda 20-38).
+-- Rota Sendas do Rio (Horda 20-38). Autor: Magrão Community Tools.
 if UnitFactionGroup("player") ~= "Horde" then return end
--- horde-en/00.rxp
+-- Sendas do Rio: parte 00
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -153,7 +152,7 @@ step
     .accept 1095 >>Accept |cMC_WARN_Further Instructions|r.
     .target Sputtervalve::3442
 ]===])
--- horde-en/01.rxp
+-- Sendas do Rio: parte 01
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -413,7 +412,7 @@ step
     .turnin -906 >>Turn in |cMC_WARN_Betrayal from Within|r.
     .target Thork::3429
 ]===])
--- horde-en/02.rxp
+-- Sendas do Rio: parte 02
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -602,7 +601,7 @@ step
 
 -- Compatibility ...
 ]===])
--- horde-en/03.rxp
+-- Sendas do Rio: parte 03
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -705,7 +704,7 @@ step
 
 -- Compatibility .
 ]===])
--- horde-en/04.rxp
+-- Sendas do Rio: parte 04
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -923,7 +922,7 @@ step
     .mob Galak Scout::4094;Galak Windchaser::4096 >>|cMC_ENEMY_Galak Scout::4094|r, |cMC_ENEMY_Galak Windchaser::4096|r
     .xp 28 >>If you still need level 28, hunt here until you reach it.
 ]===])
--- horde-en/05.rxp
+-- Sendas do Rio: parte 05
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -1098,7 +1097,7 @@ step
     .accept 1180 >>Accept |cMC_WARN_Goblin Sponsorship|r.
     .target Gazlowe::3391
 ]===])
--- horde-en/06.rxp
+-- Sendas do Rio: parte 06
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -1382,7 +1381,7 @@ step
     .complete -676,1
     .complete -676,2
 ]===])
--- horde-en/07.rxp
+-- Sendas do Rio: parte 07
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -1590,7 +1589,7 @@ step
 
 -- Compatibility .
 ]===])
--- horde-en/08.rxp
+-- Sendas do Rio: parte 08
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -1972,7 +1971,7 @@ step
     .turnin -187 >>Turn in |cMC_WARN_Tiger Mastery|r.
     .target Ajeck Rouack::717
 ]===])
--- horde-en/09.rxp
+-- Sendas do Rio: parte 09
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde
@@ -2048,7 +2047,7 @@ step
     .mob Snapjaw Crocolisk::1152;Lashtail Raptor::686 >>|cMC_ENEMY_Snapjaw Crocolisk::1152|r, |cMC_ENEMY_Lashtail Raptor::686|r
     .xp 36 >>If you still need level 36, hunt here until you reach it.
 ]===])
--- horde-en/10.rxp
+-- Sendas do Rio: parte 10
 MagraoRegisterGuide("en", [===[#forever
 #group Riverglades · Horde enUS
 #subgroup 20–38 · Horde

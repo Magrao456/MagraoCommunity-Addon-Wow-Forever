@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Guia de up da Horda (Magrão Community).
+-- Guia adaptada: autores originais, endereço e mudanças no arquivo CREDITOS.txt.
+-- Licença deste arquivo: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+-- Mudanças: adaptada ao leitor deste addon, coordenadas corrigidas e textos em pt, en e es.
 local faction = UnitFactionGroup("player")
 if faction == "Alliance" then return end
 
@@ -16,7 +17,7 @@ MagraoRegisterGuide("es", [[
 #displayname 15-18 Los Baldíos << Paladin
 #version 11
 #group Guía de la Magrão Community (H)
-#subgroup Guía de subida rápida de nivel (Speedrun) 1-22
+#subgroup Guía de subida rápida de nivel 1-22
 #next 17-22 Sierra Espolón/Baldíos/Vallefresno
 
 
@@ -2566,7 +2567,7 @@ MagraoRegisterGuide("es", [[
 #displayname 18-22 Sierra Espolón/Baldíos/Vallefresno << !Shaman !Hunter !Tauren
 #version 11
 #group Guía de la Magrão Community (H)
-#subgroup Guía de subida rápida de nivel (Speedrun) 1-22
+#subgroup Guía de subida rápida de nivel 1-22
 #next 22-24 Laderas de Trabalomas;P:horde/05-stonetalon-mountains
 
 

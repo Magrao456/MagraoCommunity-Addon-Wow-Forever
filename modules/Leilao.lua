@@ -13,7 +13,7 @@ local AH -- C_AuctionHouse (definido no OnLoad)
 local Mod = M:NewModule("leilao", T("Leilão"), {
 	enabled = true,
 	aoAbrir = true, equipados = true, botoes = true,
-	dica = true, pilha = true, idade = true,
+	dica = true, pilha = true, idade = true, lucro = true,
 	venderModo = "igual", venderDuracao = 2, venderGuardar = 0,
 	venderQualidades = { [0] = false, [1] = true, [2] = true, [3] = true, [4] = true }, nuncaAnunciar = {},
 })
@@ -36,6 +36,7 @@ Mod.options = {
 	{ type = "check", key = "dica", label = "Mostrar o preço do leilão na dica do item" },
 	{ type = "check", key = "pilha", label = "Mostrar também o total da pilha", requires = function() return Mod.db.dica end },
 	{ type = "check", key = "idade", label = "Mostrar há quanto tempo o preço foi visto", requires = function() return Mod.db.dica end },
+	{ type = "check", key = "lucro", label = "Mostrar o lucro: leilão ou vendedor?", tip = "Compara o que sobra do leilão (menor preço menos a taxa de 5%) com o preço do vendedor. Com lucro, anuncie; com prejuízo, venda no vendedor. Não conta o depósito, que volta quando o item vende.", requires = function() return Mod.db.dica end },
 	{ type = "header", text = "Vender meus itens" },
 	{ type = "text", text = "No leilão, o botão \"Vender meus itens\" lista a bolsa com o menor preço. O jogo exige uma ação sua por anúncio: clique em \"Anunciar todos\" e gire a rodinha até acabar, ou clique em \"Anunciar próximo\" para cada um." },
 	{ type = "cycle", key = "venderModo", label = "Preço", values = { { "igual", "Igual ao menor" }, { "cobre", "1 cobre abaixo" }, { "pct1", "1% abaixo" }, { "pct5", "5% abaixo" } }, tip = "Se o mais barato já puder ser seu, o addon usa o mesmo preço. Alguns leilões só aceitam prata cheia: o valor é arredondado para baixo." },
@@ -58,6 +59,9 @@ Mod.options = {
 local EPOCH = 1600000000
 local COOLDOWN = 15 * 60
 local realm, place -- tabela do leilão aberto (ou da facção do jogador)
+
+local NEVER = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true } -- vínculos que nunca vão a leilão
+Mod.NEVER = NEVER
 
 Mod.own = {} -- itens que já têm anúncio seu entre os resultados
 
@@ -194,7 +198,17 @@ local function Age(min)
 	return T("há %d d"):format(math.floor(d / 1440))
 end
 
--- tamanho da pilha de que a dica está falando
+-- quanto o leilão paga a mais que o vendedor (negativo = prejuízo), já sem a taxa.
+-- O depósito fica de fora: depende da duração e volta quando o item vende.
+local CUT = 0.95
+function M.AuctionGain(price, vendor) return math.floor(price * CUT) - (vendor or 0) end
+function M.GainText(gain)
+	if gain > 0 then return "|cff40ff40+|r " .. M.Money(gain) end
+	if gain < 0 then return "|cffff4040-|r " .. M.Money(-gain) end
+	return M.Money(0)
+end
+
+-- tamanho da pilha de que a dica está falando e se o item está vinculado
 local function StackOf(tt, id)
 	local info = tt.GetPrimaryTooltipInfo and tt:GetPrimaryTooltipInfo()
 	local args = info and info.getterArgs
@@ -203,7 +217,9 @@ local function StackOf(tt, id)
 	if not bag or not slot or M.IsSecret(bag) or M.IsSecret(slot) then return 1 end
 	local c = M.ContainerInfo(bag, slot)
 	if not c or M.IsSecret(c.itemID) or M.IsSecret(c.stackCount) or c.itemID ~= id then return 1 end
-	return c.stackCount or 1
+	local bound = c.isBound
+	if M.IsSecret(bound) then bound = true end
+	return c.stackCount or 1, bound
 end
 
 local function OnTooltip(tt, id, link)
@@ -218,9 +234,21 @@ local function OnTooltip(tt, id, link)
 	if price > 0 then
 		local each = from and T("a partir de") or T("cada")
 		tt:AddDoubleLine(title .. " (" .. each .. ")" .. age(seen), M.Money(price), 1, 1, 1, 1, 1, 1)
-		local ok, n = pcall(StackOf, tt, id)
+		local ok, n, bound = pcall(StackOf, tt, id)
 		if ok and n > 1 and Mod.db.pilha then
 			tt:AddDoubleLine(title .. " (" .. T("pilha de %d"):format(n) .. ")", M.Money(price * n), 1, 1, 1, 1, 1, 1)
+		end
+		local name, _, _, _, _, _, _, _, _, _, vendor, _, _, bind = M.GetItemInfo(link or id)
+		-- item vinculado não vai a leilão; sem os dados do item a conta sairia errada
+		if Mod.db.lucro and name and not (ok and bound) and not NEVER[bind or 0] then
+			local count = ok and n or 1
+			local gain = M.AuctionGain(price * count, (vendor or 0) * count)
+			local label = gain > 0 and "|cff40ff40" .. T("Lucro no leilão") or gain < 0 and "|cffff4040" .. T("Prejuízo no leilão") or T("Leilão e vendedor pagam igual")
+			if count > 1 then label = label .. " (" .. T("pilha de %d"):format(count) .. ")" end
+			tt:AddDoubleLine(label .. "|r", M.GainText(gain), 1, 1, 1, 1, 1, 1)
+			if gain ~= 0 and gone <= seen then
+				tt:AddLine(gain > 0 and T("Melhor vender no leilão") or T("Melhor vender no vendedor"), 0.7, 0.7, 0.7)
+			end
 		end
 	end
 	if gone > seen then
@@ -289,8 +317,6 @@ local function IsEquip(id)
 	return equip[id]
 end
 
-local NEVER = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true } -- vínculos que nunca vão a leilão
-Mod.NEVER = NEVER
 local function Collect()
 	local keys, has = {}, {}
 	local function Add(loc, link, id)
@@ -628,8 +654,46 @@ local function CreateUI()
 	Mod.ui = ui
 end
 
+-- a barra fica na mesma altura das abas do leilão (e outros addons põem abas ali): começa
+-- depois da última. Se não sobrar lugar para os botões, desce para baixo delas.
+local BAR, ROOM = 560, 480 -- largura cheia; mínimo para os três botões e o texto
+function Mod.PlaceUI()
+	local f = AuctionHouseFrame
+	if not (ui and f) then return end
+	local function Num(o, fn)
+		local ok, v = pcall(function() return o[fn](o) end)
+		return ok and type(v) == "number" and not M.IsSecret(v) and v or nil
+	end
+	local es = Num(f, "GetEffectiveScale") or 1
+	local right, bottom = Num(f, "GetRight"), Num(f, "GetBottom")
+	local last, low
+	local tabs = {}
+	for _, t in ipairs(type(f.Tabs) == "table" and f.Tabs or {}) do tabs[#tabs + 1] = t end
+	for _, n in ipairs({ "BuyTab", "SellTab", "AuctionsTab" }) do if type(f[n]) == "table" then tabs[#tabs + 1] = f[n] end end
+	for i = 1, 12 do local t = _G["AuctionHouseFrameTab" .. i]; if type(t) == "table" then tabs[#tabs + 1] = t end end
+	for _, t in ipairs(tabs) do
+		local ok, shown = pcall(function() return t:IsShown() end)
+		if ok and shown and not M.IsSecret(shown) then
+			local k = (Num(t, "GetEffectiveScale") or es) / es
+			local r, b = Num(t, "GetRight"), Num(t, "GetBottom")
+			if r and (not last or r * k > last) then last = r * k end
+			if b and (not low or b * k < low) then low = b * k end
+		end
+	end
+	local width, y = BAR, 0
+	if right and last then
+		local room = right - 4 - (last + 6)
+		if room >= ROOM then width = math.min(BAR, room)
+		elseif low and bottom then y = math.min(0, low - bottom - 2) end
+	end
+	ui:SetWidth(width)
+	ui:ClearAllPoints()
+	ui:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -4, y)
+end
+
 function Mod.UpdateUI()
 	if not ui then return end
+	Mod.PlaceUI()
 	ui:SetShown(Mod.db.botoes and true or false)
 	ui.text:SetText(status)
 	local scanning = rep or (job and job.kind == "paginas")

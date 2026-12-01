@@ -4,7 +4,13 @@
 
 # Magrão Community Addon
 
-**Tudo em um para o WoW Forever**: mapa único com terreno realista, missões no mapa, seta de navegação, guias de up da Horda, bolsas unificadas, vendas, experiência e muito mais. Em **português**, **inglês** e **espanhol**.
+### Um addon no lugar de dez, para o WoW Forever.
+
+Mapa único com terreno realista, missões no mapa e no minimapa, seta que leva até lá, guias da Horda do **1 ao 60**, bolsas unificadas, preços do leilão e GearScore. Grátis, em **português**, **inglês** e **espanhol**.
+
+**[Baixar no CurseForge](https://www.curseforge.com/wow/addons/magrao-community-tools)** · **[Entrar no Discord](https://discord.gg/BwWEpDnJC7)** · [English description](https://www.curseforge.com/wow/addons/magrao-community-tools)
+
+![Mapa com os objetivos e o caminho](https://media.forgecdn.net/attachments/2288/673/cbfe5e21-c267-42d5-babf-d6f36e634834-png.png)
 
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade no Discord: https://discord.gg/BwWEpDnJC7
@@ -22,6 +28,7 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 - **Terreno realista** visto de cima em todas as zonas, com o mar azul.
 - Nomes e níveis das zonas, vilas e cidades, mestres de voo, zepelins, navios, masmorras e serviços (leiloeiro, banco, estalagem, mercadores, treinadores).
 - **Busca de locais**: digite o nome (em português ou inglês) e o mapa vai até lá.
+- **Missões no minimapa** e mapa todo visto ou só **por onde você passou**.
 - Revela as áreas não exploradas e reabre onde você parou.
 - Botão **"Onde estou"**, que leva o mapa até você e acompanha.
 - **Bússola** (N, S, L, O) e **ícones de serviços** no minimapa.
@@ -41,7 +48,7 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 - Ao morrer, a seta aponta para o seu corpo.
 
 ### Guias
-- Guias de up da **Horda do 1 ao 38**, passo a passo (Durotar, Mulgore, Tirisfal, Sertões e mais).
+- Guias de up da **Horda do 1 ao 60**, passo a passo. `/magrao guia analisar` acha a certa para quem já tem nível.
 - Clique num passo para marcar no mapa.
 
 ### Experiência
@@ -49,11 +56,23 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 - Clique na barra (ou `/xp`) para ver cada missão e quanto falta para upar.
 
 ### Bolsas, vendas e itens
-- Bolsas e banco **unificados** (inclusive bolsas de profissão), com busca e valor de venda.
+- Bolsas e banco **unificados** (inclusive bolsas de profissão), com busca e valor pelo leilão ou vendedor.
 - Vende o lixo e conserta sozinho no vendedor.
 - **Destruir com um clique** os itens mais baratos quando a bolsa enche e pegar o item de missão.
 - Saque rápido e tecla para saquear.
-- **Valor do equipamento** na janela do personagem e no Inspecionar.
+- **GearScore**, nível médio e valor do equipamento pelo leilão: seus e de quem você inspecionar.
+- **Setinha** nos itens melhores que os seus, pela sua função.
+
+### Leilão
+- Preço na dica de cada item, por unidade e por pilha.
+- Consulta os seus itens ao abrir; **Escanear tudo** lê o leilão inteiro.
+- **Anunciar todos**: gire a rodinha e cada toque anuncia um item, pelo menor preço.
+
+### Masmorras, grupo e chat
+- Cronômetro e lista de chefes (o mapa da masmorra precisa do DungeonJournal).
+- `/grupo` junta os pedidos de grupo do chat; aviso de raros e tesouros.
+- Copiar texto do chat, botões de canal e aviso quando falam de você.
+- `/tempo`: cronômetro, XP por hora e tempo para o próximo nível.
 
 ### Treino
 - Aba no grimório com as magias que você já pode aprender e as próximas.
@@ -62,7 +81,7 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 
 ## Instalação
 
-**Pelo CurseForge (recomendado):** instale pela [página do projeto](https://www.curseforge.com/projects/1834409) ou procure **Magrão Community Addon** no app do CurseForge. As atualizações chegam sozinhas.
+**Pelo CurseForge (recomendado):** instale pela [página do projeto](https://www.curseforge.com/wow/addons/magrao-community-tools) ou procure **Magrão Community Tools** no app do CurseForge. As atualizações chegam sozinhas.
 
 **Manual:**
 1. Baixe o `MagraoCommunityAddon-vX.Y.Z-forever.zip` na [última versão](https://github.com/Magrao456/MagraoCommunity-Addon-Wow-Forever/releases/latest).
@@ -82,13 +101,16 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 | `/caminho missao` | Seta até onde entregar a missão selecionada |
 | `/caminho limpar` | Apaga a sua marcação |
 | `/xp` | Lista as missões e o XP de cada uma |
+| `/grupo` | Procurar grupo pelo chat |
+| `/tempo` | Cronômetro e XP por hora |
+| `/magrao valor` | Valor do equipamento e GS |
 | `/terreno` | Informações do terreno do mapa |
 | `/magraodiag` | Diagnóstico (para relatar problemas) |
 
 ## Compatibilidade
 
 - Feito para o **WoW Forever** (interface 16001, versão 1.60.1).
-- Substitui funções de outros addons de mapa, missões, guias e bolsas. Para evitar conflitos e coisas em dobro, **deixe desligados** addons que fazem o mesmo (por exemplo MapUtils, QuestMaster, Questie, RXPGuides, Bagnon).
+- Substitui funções de outros addons de mapa, missões, guias e bolsas. Para evitar conflitos e coisas em dobro, **deixe desligados** addons que fazem o mesmo (por exemplo MapUtils, QuestMaster, Questie, Bagnon).
 
 ## Problemas e sugestões
 
@@ -99,8 +121,12 @@ Abra uma [issue](https://github.com/Magrao456/MagraoCommunity-Addon-Wow-Forever/
 
 ## Licença e créditos
 
-© Magrão Community. Distribuído sob a **[GNU GPL v3.0](LICENSE)**: você pode usar, estudar, modificar e redistribuir, desde que mantenha os créditos e a mesma licença.
+© Magrão Community. O código é distribuído sob a **[GNU GPL v3.0](LICENSE)**: você pode usar, estudar, modificar e redistribuir, desde que mantenha os créditos e a mesma licença.
 
-Addon, guias, dados e textos feitos e adaptados pela Magrão Community para o WoW Forever.
+- **Guias 20-38 (Sendas do Rio)**: Magrão Community Tools.
+- **Guias 1-22**: adaptadas do [RestedXP Guides](https://github.com/RestedXP/RXPGuides), licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (uso não comercial). Mudanças: adaptadas a este addon, coordenadas corrigidas e traduzidas.
+- **Guias 22-60 e Ilha de Zefras**: convertidas do [Polestar](https://github.com/fitzforge/polestar), de fitzforge e colaboradores (GPL-3.0).
+- **Missões, NPCs, objetos, itens e XP**: baseados no Questie / QuestieDB (GPL-3.0).
+- **Máscaras de água do minimapa**: MapUtils, de D4KiR (GPL-3.0).
 
 World of Warcraft é marca registrada da Blizzard Entertainment. Este projeto não tem ligação com a Blizzard.

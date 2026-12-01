@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Guia de up da Horda (Magrão Community).
+-- Guia adaptada: autores originais, endereço e mudanças no arquivo CREDITOS.txt.
+-- Licença deste arquivo: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+-- Mudanças: adaptada ao leitor deste addon, coordenadas corrigidas e textos em pt, en e es.
 local faction = UnitFactionGroup("player")
 if faction == "Alliance" then return end
 
@@ -13,7 +14,7 @@ MagraoRegisterGuide("en", [[
 << Horde
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor Undead
 #name 1-6 Tirisfal Glades
 #next 6-12 Tirisfal Glades
@@ -716,7 +717,7 @@ MagraoRegisterGuide("en", [[
 #displayname 6-13 Tirisfal Glades << Paladin
 #version 11
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 #defaultfor Undead
 #next 12-14 Silverpine Forest; 12-17 The Barrens
 
@@ -3328,7 +3329,7 @@ step
 
 MagraoRegisterGuide("en", [[
 #group Magrão Community Guide (H)
-#subgroup Speedrun Guide 1-22
+#subgroup Fast Leveling Guide 1-22
 << Horde
 #version 11
 #defaultfor !Hunter !Shaman !Tauren

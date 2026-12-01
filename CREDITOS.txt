@@ -2,10 +2,26 @@ Magrão Community Addon
 Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
 Comunidade: https://discord.gg/BwWEpDnJC7
 
-Todos os direitos reservados. © Magrão Community
+© Magrão Community
 
-Addon, guias, dados e textos desenvolvidos e adaptados pela Magrão Community
-para o WoW Forever. Licença do projeto: GNU GPL v3.0 (arquivo LICENSE).
+Código do addon: Magrão Community, GNU GPL v3.0 (arquivo LICENSE).
+
+Guias de up da Horda
+- 20-38 (rota Sendas do Rio): Magrão Community Tools.
+- 1-22 (Durotar, Mulgore, Tirisfal e Sertões): adaptadas do RestedXP Guides
+  https://github.com/RestedXP/RXPGuides
+  Licença CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  Mudanças: adaptadas a este addon, coordenadas corrigidas e traduzidas.
+  Estas guias continuam com essa licença (uso não comercial), e não com a GPL.
+- 22-60 e Ilha de Zefras: convertidas do Polestar, de fitzforge e colaboradores
+  https://github.com/fitzforge/polestar
+  Licença GNU GPL v3.0. Mudanças: convertidas para este addon e traduzidas.
+
+Dados e imagens
+- Missões, NPCs, objetos, itens e XP: baseados no Questie / QuestieDB (GPL-3.0).
+- Máscaras de água do minimapa: MapUtils, de D4KiR (GPL-3.0).
+
+Os autores acima não têm ligação com este addon nem o endossam.
 
 World of Warcraft é marca registrada da Blizzard Entertainment.
 Este projeto não tem ligação com a Blizzard.

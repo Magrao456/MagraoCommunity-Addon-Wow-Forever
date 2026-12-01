@@ -1,11 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Rota Sendas do Rio (Horda 20-38).
+-- Rota Sendas do Rio (Horda 20-38). Autor: Magrão Community Tools.
 if UnitFactionGroup("player") ~= "Horde" then return end
--- horde-ptBR/00.rxp
+-- Sendas do Rio: parte 00
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -155,7 +154,7 @@ step
 
 -- Compatibility ..
 ]===])
--- horde-ptBR/01.rxp
+-- Sendas do Rio: parte 01
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -415,7 +414,7 @@ step
     .turnin -906 >>Entregue “|cMC_WARN_Traição intestina|r”.
     .target Thork::3429
 ]===])
--- horde-ptBR/02.rxp
+-- Sendas do Rio: parte 02
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -604,7 +603,7 @@ step
 
 -- Compatibility .
 ]===])
--- horde-ptBR/03.rxp
+-- Sendas do Rio: parte 03
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -705,7 +704,7 @@ step
     .turnin -6441 >>Entregue “|cMC_WARN_Chifres de Sátiro|r”.
     .target Pixel::12724
 ]===])
--- horde-ptBR/04.rxp
+-- Sendas do Rio: parte 04
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -925,7 +924,7 @@ step
 
 -- Compatibility .
 ]===])
--- horde-ptBR/05.rxp
+-- Sendas do Rio: parte 05
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -1100,7 +1099,7 @@ step
     .accept 1180 >>Aceite “|cMC_WARN_Patrocínio goblínico|r”.
     .target Gazlowe::3391
 ]===])
--- horde-ptBR/06.rxp
+-- Sendas do Rio: parte 06
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -1384,7 +1383,7 @@ step
     .complete -676,1
     .complete -676,2
 ]===])
--- horde-ptBR/07.rxp
+-- Sendas do Rio: parte 07
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -1592,7 +1591,7 @@ step
 
 -- Compatibility ...
 ]===])
--- horde-ptBR/08.rxp
+-- Sendas do Rio: parte 08
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -1974,7 +1973,7 @@ step
     .turnin -187 >>Entregue “|cMC_WARN_Maestria em tigres|r”.
     .target Ajeck Rouack::717
 ]===])
--- horde-ptBR/09.rxp
+-- Sendas do Rio: parte 09
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda
@@ -2050,7 +2049,7 @@ step
     .mob Snapjaw Crocolisk::1152;Lashtail Raptor::686 >>|cMC_ENEMY_Crocolisco Arapuca::1152|r, |cMC_ENEMY_Raptor Batecauda::686|r
     .xp 36 >>Se ainda faltar experiência para o nível 36, continue caçando aqui.
 ]===])
--- horde-ptBR/10.rxp
+-- Sendas do Rio: parte 10
 MagraoRegisterGuide("pt", [===[#forever
 #group Sendas do Rio · Horda ptBR
 #subgroup 20–38 · Horda

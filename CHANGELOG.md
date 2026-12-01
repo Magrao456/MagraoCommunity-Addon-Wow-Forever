@@ -3,6 +3,31 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.9
+
+### Bolsas
+- **Valor das bolsas pelo leilão**: o "Valor" no rodapé das bolsas e do banco só contava o preço do vendedor. Agora usa o menor preço visto no leilão (vezes a pilha) ou o do vendedor, o que pagar mais (já descontada a taxa do leilão na comparação). Item vinculado ou de missão conta só pelo vendedor.
+- **Atualiza na hora**: com a bolsa aberta, o valor muda ao escanear ou consultar o leilão. Passe o mouse no valor para ver quanto vem do leilão, quanto do vendedor e de quando é o preço. `/magrao valor` usa a mesma conta.
+- Para voltar ao preço do vendedor: aba Bolsas, "Valor das bolsas pelo preço do leilão".
+
+### Guias
+- **Horda do 1 ao 60**: a descrição na lista de addons, o tutorial e "Tudo que o addon tem" ainda diziam 1 ao 38, mas as guias já vão até o 60. Escolha a sua em `/magrao guia`.
+- **Sem a marca do addon antigo**: os arquivos das guias ainda guardavam o nome e os comentários de origem do addon de guias que serviu de base. Trocamos por nomes da Magrão Community. O conteúdo, a ordem dos passos, a seta e o mapa continuam iguais.
+
+### Mapa
+- **Masmorras e lugares em inglês**: "Excavation Site: Wetlands", "City of Dalaran", "The Drowned City" e outros lugares novos do WoW Forever apareciam em inglês na dica do mapa e na busca. Agora usam o nome que o próprio jogo dá no seu idioma ou, se ele não tiver, a nossa tradução. As alas do Gládio Cruel também: Leste, Norte e Oeste. Vale em português e espanhol. A busca ainda acha pelo nome em inglês. Não há nada para ligar; os ícones ficam em Mapa.
+
+### Leilão
+- **Leilão ou vendedor?**: a dica do item agora mostra, em verde, **Lucro no leilão +** quanto ele paga a mais que o vendedor ou, em vermelho, **Prejuízo no leilão -** quanto você perderia, e diz onde é melhor vender. A conta já tira a taxa de 5% do leilão e, em pilha, vale para a pilha toda. O depósito não entra, porque volta quando o item vende. Item vinculado não mostra. No valor do rodapé das bolsas, a dica mostra o lucro somado. Para desligar: aba Leilão, "Mostrar o lucro: leilão ou vendedor?".
+- **Barra de baixo**: "Vender meus itens", "Meus itens" e "Escanear tudo" não ficam mais por cima das abas do leilão. A barra começa depois da última aba e, se não couber, desce para baixo delas.
+
+### Idioma
+- **Tudo no idioma escolhido** (português, inglês ou espanhol): os tipos na busca do mapa ("Zona", "Masmorra"...) ficavam sempre em português, e várias mensagens do chat não tinham tradução. Os nomes de zonas, cidades e masmorras seguem o idioma do addon mesmo com o jogo em outro idioma.
+- **Chefes, NPCs e missões**: com o jogo no mesmo idioma do addon, o nome vem do próprio jogo em vez do nome em inglês. NPC sem nome no seu idioma mostra só o serviço. Para trocar o idioma: `/magrao`, aba Geral, "Idioma / Language".
+
+### Créditos
+- Os autores e as licenças das guias (Magrão Community Tools, RestedXP e Polestar) e dos dados (Questie e MapUtils) estão no `CREDITOS.txt` do addon, citado no começo de cada guia, e no GitHub.
+
 ## v1.3.8
 
 ### Equipamento e GS

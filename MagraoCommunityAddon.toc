@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cffff8000Magrão|r Community Addon
-## Notes: Tudo em um: mapa, vendas, destruir itens, bolsas, treino, missões automáticas e guias da Horda 1-38. PT-BR / EN / ES.
-## Notes-enUS: All in one: map, selling, item deletion, bags, trainer, quest automation and Horde guides 1-38.
-## Notes-esES: Todo en uno: mapa, ventas, destruir objetos, bolsas, entrenador, misiones automáticas y guías de la Horda 1-38.
+## Notes: Um addon no lugar de dez: mapa único, missões no mapa e minimapa, seta, guias da Horda 1-60, bolsas, leilão e GearScore. PT-BR / EN / ES.
+## Notes-enUS: One addon instead of ten: seamless map, quests on map and minimap, arrow, Horde guides 1-60, bags, auction and GearScore.
+## Notes-esES: Un addon en lugar de diez: mapa único, misiones en mapa y minimapa, flecha, guías de la Horda 1-60, bolsas, subasta y GearScore.
 ## Author: Magrão Community (Discord: magrao_.)
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1834409

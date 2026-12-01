@@ -105,6 +105,7 @@ end
 local function Title(qid)
 	local t = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(qid)
 	if t and t ~= "" then return t end
+	if C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, qid) end -- o nome no idioma do jogo chega logo depois
 	local q = M.QuestDB and M.QuestDB[qid]
 	return q and q[11] or ("#" .. qid)
 end

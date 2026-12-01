@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Guia de up da Horda (Magrão Community).
+-- Guia adaptada: autores originais, endereço e mudanças no arquivo CREDITOS.txt.
+-- Licença deste arquivo: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+-- Mudanças: adaptada ao leitor deste addon, coordenadas corrigidas e textos em pt, en e es.
 local faction = UnitFactionGroup("player")
 if faction == "Alliance" then return end
 
@@ -13,7 +14,7 @@ MagraoRegisterGuide("es", [[
 << Horde
 #version 11
 #group Guía de la Magrão Community (H)
-#subgroup Guía de subida rápida de nivel (Speedrun) 1-22
+#subgroup Guía de subida rápida de nivel 1-22
 #defaultfor Undead
 #name 1-6 Claros de Tirisfal
 #next 6-12 Claros de Tirisfal
@@ -716,7 +717,7 @@ MagraoRegisterGuide("es", [[
 #displayname 6-13 Claros de Tirisfal << Paladin
 #version 11
 #group Guía de la Magrão Community (H)
-#subgroup Guía de subida rápida de nivel (Speedrun) 1-22
+#subgroup Guía de subida rápida de nivel 1-22
 #defaultfor Undead
 #next 12-14 Bosque de Argénteos; 12-17 Los Baldíos
 
@@ -3328,7 +3329,7 @@ step
 
 MagraoRegisterGuide("es", [[
 #group Guía de la Magrão Community (H)
-#subgroup Guía de subida rápida de nivel (Speedrun) 1-22
+#subgroup Guía de subida rápida de nivel 1-22
 << Horde
 #version 11
 #defaultfor !Hunter !Shaman !Tauren

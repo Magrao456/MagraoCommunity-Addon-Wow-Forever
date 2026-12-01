@@ -10,7 +10,7 @@ local Mod = M:NewModule("bolsas", T("Bolsas"), {
 	enabled = true, banco = true,
 	colunas = 10, colunasBanco = 14, escala = 1,
 	bordaQualidade = true, nivelItem = true, iconeLixo = true, contagemTooltip = true,
-	valorBolsas = true, valorEquipado = true, valorLeilao = true, gs = true,
+	valorBolsas = true, valorBolsasLeilao = true, valorEquipado = true, valorLeilao = true, gs = true,
 	pos = {},
 })
 Mod.description = T("Junta todas as bolsas (e o banco) numa janela única, com busca e organização.")
@@ -27,7 +27,8 @@ Mod.options = {
 	{ type = "check", key = "iconeLixo", label = "Moedinha nos itens que serão vendidos (lixo)" },
 	{ type = "check", key = "contagemTooltip", label = "Tooltip mostra quantos itens seus outros personagens têm" },
 	{ type = "header", text = "Valor dos itens e GearScore" },
-	{ type = "check", key = "valorBolsas", label = "Mostrar quanto vale o inventário no vendedor (rodapé das bolsas e do banco)" },
+	{ type = "check", key = "valorBolsas", label = "Mostrar quanto vale o inventário (rodapé das bolsas e do banco)" },
+	{ type = "check", key = "valorBolsasLeilao", label = "Valor das bolsas pelo preço do leilão", tip = "Usa o menor preço que o addon viu no leilão. Item vinculado, de missão, sem preço lá (ou que vale mais no vendedor) conta pelo vendedor.", requires = function() return Mod.db.valorBolsas end },
 	{ type = "check", key = "valorEquipado", label = "Mostrar quanto vale o equipamento (janela do personagem e Inspecionar)" },
 	{ type = "check", key = "valorLeilao", label = "Valor do equipamento pelo preço do leilão", tip = "Usa o menor preço que o addon viu no leilão. Item sem preço lá (ou que vale mais no vendedor) conta pelo vendedor.", requires = function() return Mod.db.valorEquipado end },
 	{ type = "check", key = "gs", label = "Mostrar o GS (GearScore) seu e de quem você inspecionar", tip = "O mesmo cálculo do GearScoreLite: nível, qualidade e espaço de cada item. Passe o mouse em cima para ver os detalhes." },
@@ -166,26 +167,49 @@ end
 -- Janelas
 ---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
--- Valor de venda (preço do NPC)
+-- Valor dos itens (leilão ou vendedor)
 ---------------------------------------------------------------------------
 local function SellPrice(link)
 	return link and select(11, M.GetItemInfo(link)) or 0
 end
 
--- Soma o valor de venda das bolsas indicadas. Retorna valor, itens sem preço carregado
+-- Soma o que as bolsas valem: o menor preço do leilão ou o do vendedor, o que pagar mais.
+-- Item vinculado ou de missão não pode ser anunciado: conta só pelo vendedor.
+-- Retorna valor, itens ainda carregando e detalhes (quanto veio de cada um)
 function M.BagsValue(bags)
 	local total, pending = 0, 0
+	local d = { ah = 0, nAh = 0, npc = 0, nNpc = 0, from = 0, gain = 0 }
+	local never = M.byKey.leilao and M.byKey.leilao.NEVER or {}
 	for _, bag in ipairs(bags or M.BAGS) do
 		for slot = 1, M.NumSlots(bag) do
 			local info = M.ContainerInfo(bag, slot)
-			if info and info.itemID then
-				local name, _, _, _, _, _, _, _, _, _, price = M.GetItemInfo(info.hyperlink or info.itemID)
+			if info and info.itemID and not M.IsSecret(info.itemID) then
+				local link, n = info.hyperlink, info.stackCount or 1
+				if M.IsSecret(link) then link = nil end
+				if M.IsSecret(n) then n = 1 end
+				local name, _, _, _, _, _, _, _, _, _, npc, _, _, bind = M.GetItemInfo(link or info.itemID)
 				if not name then pending = pending + 1 end
-				total = total + (price or 0) * (info.stackCount or 1)
+				npc = npc or 0
+				local price, seen, from
+				local bound = info.isBound
+				if M.IsSecret(bound) then bound = true end
+				if Mod.db.valorBolsasLeilao and M.AuctionPrice and not bound and not never[bind or 0] and not M.IsQuestItem(bag, slot) then
+					price, seen, from = M.AuctionPrice(info.itemID, link)
+				end
+				-- só conta pelo leilão se, já sem a taxa, ele pagar mais
+				local gain = price and M.AuctionGain(price * n, npc * n) or 0
+				if gain > 0 then
+					d.gain = d.gain + gain
+					total, d.ah, d.nAh = total + price * n, d.ah + price * n, d.nAh + 1
+					if from then d.from = d.from + 1 end
+					if seen and (not d.old or seen < d.old) then d.old = seen end
+				elseif npc > 0 then
+					total, d.npc, d.nNpc = total + npc * n, d.npc + npc * n, d.nNpc + 1
+				end
 			end
 		end
 	end
-	return total, pending
+	return total, pending, d
 end
 
 local FIRST_SLOT, LAST_SLOT = INVSLOT_FIRST_EQUIPPED or 1, INVSLOT_LAST_EQUIPPED or 19
@@ -316,6 +340,20 @@ local function UpdateFooter(win)
 	end
 end
 
+-- dica: quanto veio do leilão, quanto do vendedor e de quando é o preço
+local function ValueDetails(d, auction)
+	if d.nAh > 0 then GameTooltip:AddDoubleLine((T("Pelo leilão (%d)")):format(d.nAh), M.Money(d.ah), 1, 1, 1, 1, 1, 1) end
+	if d.nNpc > 0 then GameTooltip:AddDoubleLine((T("Pelo vendedor (%d)")):format(d.nNpc), M.Money(d.npc), 1, 1, 1, 1, 1, 1) end
+	if d.from > 0 then GameTooltip:AddLine((T("%d com o preço de outro sufixo do mesmo item")):format(d.from), 0.7, 0.7, 0.7, true) end
+	if d.old then
+		local min = math.max(0, math.floor((time() - d.old) / 60))
+		local age = min < 60 and (T("há %d min")):format(min) or min < 1440 and (T("há %d h")):format(math.floor(min / 60)) or (T("há %d d")):format(math.floor(min / 1440))
+		GameTooltip:AddLine((T("Preço mais velho: %s")):format(age), 0.7, 0.7, 0.7)
+	elseif auction then
+		GameTooltip:AddLine(T("Abra o leilão e use Escanear tudo para pegar os preços."), 0.7, 0.7, 0.7, true)
+	end
+end
+
 -- Texto de valor na janela do personagem e na de Inspecionar
 local function ValueLabel(parent, name)
 	local f = CreateFrame("Frame", name, parent)
@@ -357,16 +395,7 @@ local function ValueLabel(parent, name)
 		end
 		if Mod.db.valorEquipado then
 			GameTooltip:AddDoubleLine(T("Equipamento"), M.Money(v), 1, 0.82, 0, 1, 1, 1)
-			if d.nAh > 0 then GameTooltip:AddDoubleLine((T("Pelo leilão (%d)")):format(d.nAh), M.Money(d.ah), 1, 1, 1, 1, 1, 1) end
-			if d.nNpc > 0 then GameTooltip:AddDoubleLine((T("Pelo vendedor (%d)")):format(d.nNpc), M.Money(d.npc), 1, 1, 1, 1, 1, 1) end
-			if d.from > 0 then GameTooltip:AddLine((T("%d com o preço de outro sufixo do mesmo item")):format(d.from), 0.7, 0.7, 0.7, true) end
-			if d.old then
-				local min = math.max(0, math.floor((time() - d.old) / 60))
-				local age = min < 60 and (T("há %d min")):format(min) or min < 1440 and (T("há %d h")):format(math.floor(min / 60)) or (T("há %d d")):format(math.floor(min / 1440))
-				GameTooltip:AddLine((T("Preço mais velho: %s")):format(age), 0.7, 0.7, 0.7)
-			elseif Mod.db.valorLeilao then
-				GameTooltip:AddLine(T("Abra o leilão e use Escanear tudo para pegar os preços."), 0.7, 0.7, 0.7, true)
-			end
+			ValueDetails(d, Mod.db.valorLeilao)
 		end
 		GameTooltip:Show()
 	end)
@@ -494,6 +523,9 @@ function M.AuctionPricesChanged()
 		auctionQueued = nil
 		if charLabel and charLabel:IsVisible() then UpdateCharValue() end
 		if inspectLabel and inspectLabel:IsVisible() then UpdateInspectValue(8) end
+		for _, win in pairs(windows) do
+			if win:IsShown() then UpdateFooter(win) end
+		end
 	end)
 end
 Mod.UpdateCharValue, Mod.UpdateInspectValue = UpdateCharValue, UpdateInspectValue
@@ -501,7 +533,7 @@ Mod.UpdateCharValue, Mod.UpdateInspectValue = UpdateCharValue, UpdateInspectValu
 function M.PrintValues()
 	local bags = M.BagsValue(M.BAGS)
 	local eq = M.EquippedValue("player")
-	M.Print("inventário vale %s no vendedor · equipamento vale %s · total %s.", M.Money(bags), M.Money(eq), M.Money(bags + eq))
+	M.Print("inventário vale %s · equipamento vale %s · total %s.", M.Money(bags), M.Money(eq), M.Money(bags + eq))
 	local gs, level = M.GearScore("player")
 	M.Print("seu GS: %s · nível médio dos itens %d.", GSText(gs), math.floor(level + 0.5))
 end
@@ -620,6 +652,23 @@ local function CreateWindow(kind, title, bags)
 	win.slotsText:SetPoint("BOTTOMLEFT", 12, 12)
 	win.money = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	win.money:SetPoint("BOTTOMRIGHT", -12, 11)
+	-- área invisível sobre o valor, só para a dica (o clique passa, para arrastar a janela)
+	local hover = CreateFrame("Frame", nil, win)
+	hover:SetPoint("TOPLEFT", win.slotsText, "TOPLEFT", 0, 4)
+	hover:SetPoint("BOTTOMRIGHT", win.slotsText, "BOTTOMRIGHT", 0, -4)
+	hover:EnableMouse(true)
+	if hover.SetMouseClickEnabled then hover:SetMouseClickEnabled(false) end
+	hover:SetScript("OnEnter", function(self)
+		if not Mod.db.valorBolsas then return end
+		local v, _, d = M.BagsValue(win.bags())
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddDoubleLine(T("Inventário"), M.Money(v), 1, 0.82, 0, 1, 1, 1)
+		if d.gain > 0 then GameTooltip:AddDoubleLine("|cff40ff40" .. T("Lucro no leilão") .. "|r", M.GainText(d.gain), 1, 1, 1, 1, 1, 1) end
+		ValueDetails(d, Mod.db.valorBolsasLeilao)
+		GameTooltip:Show()
+	end)
+	hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	win.valueHover = hover
 	if kind == "bank" then
 		local def = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 		def:SetSize(100, 20)

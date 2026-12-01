@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Magrão Community Addon
 -- Criado por Magrão Community · Discord: magrao_. · Instagram: @Oliveirareal7
--- Código do addon: todos os direitos reservados. © Magrão Community
 -- ============================================================================
--- Guias da Horda 22-60 e Ilha de Zefras, adaptados para o WoW Forever pela Magrão Community.
+-- Guias convertidas do Polestar (https://github.com/fitzforge/polestar), de fitzforge e colaboradores.
+-- Licença deste arquivo: GNU GPL v3.0 (arquivo LICENSE).
+-- Mudanças: convertidas para o leitor deste addon e textos em pt, en e es.
 if UnitFactionGroup("player") ~= "Horde" then return end
 
 MagraoRegisterGuide("pt", [===[
