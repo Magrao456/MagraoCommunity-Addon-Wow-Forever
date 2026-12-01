@@ -666,7 +666,7 @@ function M.ShowShareMenu(anchor)
 	for i = #items + 1, #shareRows do shareRows[i]:Hide() end
 	shareMenu:SetSize(width, 34 + #items * 21)
 	shareMenu:ClearAllPoints()
-	if anchor then shareMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2) else shareMenu:SetPoint("CENTER") end
+	if anchor then shareMenu:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0) else shareMenu:SetPoint("CENTER") end
 	shareMenu:Show()
 end
 

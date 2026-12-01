@@ -93,22 +93,44 @@ function M.PlaceLabel(placer, fs, icon)
 	return false
 end
 
--- botões no alto do mapa: em fila, sem buracos, com a largura do texto; se o
--- mapa é estreito, passam para a linha de baixo
+-- dica dos botões do mapa: ao lado (nunca por cima dos outros botões), uma frase só e
+-- depois de parar o mouse um instante, para não aparecer só de passar por cima
+function M.MapTip(b, text)
+	local turn = 0
+	b:SetScript("OnEnter", function(self)
+		turn = turn + 1
+		local mine = turn
+		C_Timer.After(0.6, function()
+			if mine ~= turn or not self:IsVisible() then return end
+			GameTooltip:SetOwner(self, "ANCHOR_NONE")
+			GameTooltip:ClearAllPoints()
+			GameTooltip:SetPoint("LEFT", self, "RIGHT", 6, 0)
+			GameTooltip:AddLine(type(text) == "function" and text() or text, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+	end)
+	b:SetScript("OnLeave", function() turn = turn + 1; GameTooltip:Hide() end)
+	b:HookScript("OnClick", function() turn = turn + 1; GameTooltip:Hide() end)
+end
+
+-- botões do mapa: em coluna no canto esquerdo, sem buracos e todos da mesma largura.
+-- O meio do alto é do nome da zona que o jogo escreve (não cobrir); o canto de cima
+-- fica livre para o menu de andares dele
 function M.LayoutMapButtons()
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if not sc then return end
-	local x, y, max = 248, -8, sc:GetWidth() or 0
-	for _, name in ipairs({ "MagraoNavGroupButton", "MagraoMapaEuBotao", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
+	local list, width = {}, 80
+	for _, name in ipairs({ "MagraoMapaEuBotao", "MagraoNavGroupButton", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
 		local b = _G[name]
 		if b and b:IsShown() then
-			local w = math.max(80, (b:GetTextWidth() or 60) + (b.icon and 48 or 26))
-			if max > 400 and x > 248 and x + w > max - 8 then x, y = 248, y - 26 end
-			b:SetWidth(w)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", sc, "TOPLEFT", x, y)
-			x = x + w + 4
+			list[#list + 1] = b
+			width = math.max(width, (b:GetTextWidth() or 60) + (b.icon and 48 or 26))
 		end
+	end
+	for i, b in ipairs(list) do
+		b:SetWidth(width)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", sc, "TOPLEFT", 8, -44 - (i - 1) * 25)
 	end
 end
 

@@ -14,7 +14,7 @@ local Mod = M:NewModule("chat", T("Chat"), {
 	enabled = true,
 	hora = "manter", classe = "manter", rodinha = "manter", fonte = 0, sumir = "manter",
 	nome = false, nomeSom = true, palavras = "",
-	botoes = true, canais = true, canaisVer = { geral = true, comercio = true, grupoProcura = true, guilda = true, grupo = true, dizer = true, gritar = false }, lembrar = false, texto = "", canal = "grupoProcura", minutos = 10,
+	linkar = true, botoes = true, canais = true, canaisVer = { geral = true, comercio = true, grupoProcura = true, guilda = true, grupo = true, dizer = true, gritar = false }, lembrar = false, texto = "", canal = "grupoProcura", minutos = 10,
 })
 Mod.description = T("Aparência do chat, copiar texto, aviso quando falam de você e um anúncio com lembrete, sempre com o seu clique.")
 
@@ -40,6 +40,7 @@ Mod.options = {
 	{ type = "check", key = "canaisVer.grupo", label = "Grupo", half = true, requires = function() return Mod.db.canais end },
 	{ type = "check", key = "canaisVer.dizer", label = "Dizer", half = true, requires = function() return Mod.db.canais end },
 	{ type = "check", key = "canaisVer.gritar", label = "Gritar", half = true, requires = function() return Mod.db.canais end },
+	{ type = "check", key = "linkar", label = "Linkar item no chat: Alt + botão direito no item", tip = "Abre um menu para pôr o item na caixa de digitar ou direto num canal. Vale em bolsa, banco, equipamento e vendedor. O botão direito sozinho continua usando o item." },
 	{ type = "header", text = "Copiar" },
 	{ type = "check", key = "botoes", label = "Botões de copiar e anunciar no canto do chat" },
 	{ type = "button", label = "Copiar o texto do chat", func = function() Mod.ShowCopy() end, tip = "Mostra o texto por cima do próprio chat, com os links no fim, para selecionar e copiar com Ctrl + C. Também: /copiar." },

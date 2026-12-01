@@ -45,6 +45,15 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.5" },
+	{ "t", "· Mapa: nomes repetidos (\"Encruzilhada\" e \"A Encruzilhada\") viram um só, e nomes de teste do jogo (zzOLD...) sumiram." },
+	{ "t", "· Bolsa cheia: destruiu um item, o addon pega na hora o que não coube e fecha a janelinha." },
+	{ "t", "· Linkar item: Alt + botão direito num item abre um menu para pôr ele no chat, no canal que você escolher." },
+	{ "t", "· Mapa: nome pequeno embaixo do ícone de cada um do seu grupo, na cor da classe." },
+	{ "t", "· Mapa: mais zoom (até 2,5 vezes mais perto no continente). Ajuste em Mapa, Zoom máximo." },
+	{ "t", "· Mapa: os botões foram para o canto esquerdo e não cobrem mais o nome da zona." },
+	{ "t", "· Mapa: dica dos botões curta e ao lado, só parando o mouse; e o nome da zona embaixo sem a faixa preta." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.4" },
 	{ "t", "· Chat (novo): no próprio chat, aparência, copiar texto e links, e aviso quando falam de você." },
 	{ "t", "· Falar sem comandos (novo): botões em cima do chat para Região, Comércio, LFG, Guilda, Grupo e Dizer." },

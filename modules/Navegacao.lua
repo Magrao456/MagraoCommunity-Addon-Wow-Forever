@@ -25,7 +25,7 @@ local T = M.T
 local Mod = M:NewModule("navegacao", T("Navegação"), {
 	enabled = true,
 	seta = true, escalaSeta = 1, setaPessoal = true,
-	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, corpo = true, mortesGrupo = true, mortesChat = true,
+	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, nomesGrupo = true, corpo = true, mortesGrupo = true, mortesChat = true,
 }, { manual = nil })
 Mod.description = T("Seta e linha no mapa até o destino. Ctrl + clique no mapa-múndi coloca a sua marcação pessoal (seta amarela); o botão \"Ir até...\" segue alguém do grupo.")
 
@@ -39,6 +39,7 @@ Mod.options = {
 	{ type = "check", key = "linha", label = "Linha pontilhada até o destino", tip = "Amarela: sua marcação. Verde: guia. Laranja: missão. Azul: membro do grupo." },
 	{ type = "check", key = "cliqueMapa", label = "Ctrl + clique em qualquer lugar do mapa: marcação pessoal", tip = "Funciona no mapa da zona, do continente e do mundo. Botão direito no marcador (ou na seta amarela) apaga. Também: /caminho 45 60 e /caminho limpar." },
 	{ type = "check", key = "cliqueSimples", label = "Clique duplo no mapa marca e desmarca", tip = "Clique duplo num lugar vazio marca a sua seta amarela; clique duplo em cima da marcação apaga. Num ícone (missão, entrada, serviço) basta um clique para marcar ou desmarcar. Clique simples e arrastar só movem o mapa." },
+	{ type = "check", key = "nomesGrupo", label = "Nome pequeno no ícone de cada um do grupo, no mapa" },
 	{ type = "check", key = "botaoGrupo", label = "Botão \"Ir até...\" para seguir alguém do grupo" },
 	{ type = "check", key = "corpo", label = "Ao morrer, a seta amarela aponta para o seu corpo", tip = "Quando você reviver, a seta volta para o destino que estava marcado antes." },
 	{ type = "header", text = "Mortes do grupo" },
@@ -565,6 +566,28 @@ local function DrawOne(L, e)
 	if not s or s <= 0 then s = 1 end
 	lineHolder:SetScale(1 / s)
 	local ax, ay, bx, by = px * w * s, py * h * s, tx * w * s, ty * h * s
+	-- com muito zoom a linha inteira teria milhares de pontos: desenha só o pedaço à vista
+	local f0, f1 = 0, 1
+	local sc = Map.ScrollContainer
+	if sc.GetCurrentScrollX and sc.GetWidth then
+		local cx, cy, vw, vh = sc:GetCurrentScrollX(), sc:GetCurrentScrollY(), sc:GetWidth(), sc:GetHeight()
+		if type(cx) == "number" and type(cy) == "number" and (vw or 0) > 50 and (vh or 0) > 50 then
+			local mx, my = vw * 0.75, vh * 0.75
+			for _, e2 in ipairs({ { ax, bx - ax, cx * w * s, mx }, { ay, by - ay, cy * h * s, my } }) do
+				local from, delta, mid, half = e2[1], e2[2], e2[3], e2[4]
+				if math.abs(delta) < 1e-6 then
+					if math.abs(from - mid) > half then f1 = -1 end
+				else
+					local a, b = (mid - half - from) / delta, (mid + half - from) / delta
+					if a > b then a, b = b, a end
+					f0, f1 = math.max(f0, a), math.min(f1, b)
+				end
+			end
+			if f1 <= f0 then HideLine(L); return 0 end
+			px, tx, py, ty = px + (tx - px) * f0, px + (tx - px) * f1, py + (ty - py) * f0, py + (ty - py) * f1
+			ax, ay, bx, by = px * w * s, py * h * s, tx * w * s, ty * h * s
+		end
+	end
 	local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
 	local n = math.min(math.floor(len / SPACING), MAXDOTS)
 	local col = COLORS[e.source] or COLORS.guia
@@ -872,7 +895,7 @@ end
 local function ShowMenu()
 	if not menu then
 		menu = CreateFrame("Frame", "MagraoNavMenu", groupButton, "BackdropTemplate")
-		menu:SetPoint("TOPLEFT", groupButton, "BOTTOMLEFT", 0, -2)
+		menu:SetPoint("TOPLEFT", groupButton, "TOPRIGHT", 4, 0)
 		menu:SetWidth(180)
 		menu:SetFrameLevel(groupButton:GetFrameLevel() + 10)
 		if menu.SetBackdrop then
@@ -916,13 +939,7 @@ local function CreateGroupButton()
 	groupButton:SetPoint("TOPLEFT", sc, "TOPLEFT", 248, -8)
 	groupButton:SetText(T("Ir até..."))
 	groupButton:SetScript("OnClick", ShowMenu)
-	groupButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:AddLine(T("Seguir alguém do grupo"))
-		GameTooltip:AddLine(T("Ctrl + clique no mapa: sua marcação pessoal"), 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	groupButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	M.MapTip(groupButton, T("Seguir alguém do grupo"))
 	groupButton:SetShown(Mod.db.botaoGrupo)
 	M.LayoutMapButtons()
 	Map:HookScript("OnShow", M.LayoutMapButtons)

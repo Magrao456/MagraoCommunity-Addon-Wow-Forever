@@ -72,7 +72,7 @@ local TUTORIALS = {
 		{ title = "Duas setas", text = "A seta verde é da guia. A seta amarela é só sua: lugar marcado, missão seguida ou alguém do grupo. As duas mostram a distância." },
 		{ title = "Marcar no mapa", text = "Clique duplo num lugar vazio marca; clique duplo em cima da marcação apaga. Ctrl + clique marca em qualquer lugar de uma vez.", action = A.map },
 		{ title = "Marcar num ícone", text = "Num ícone do mapa basta um clique para marcar; outro clique no mesmo ícone desmarca. O botão direito na marcação também apaga." },
-		{ title = "Ir até...", text = "O botão |cffffd100Ir até...|r, no alto do mapa, segue alguém do grupo. A linha pontilhada mostra o caminho." },
+		{ title = "Ir até...", text = "O botão |cffffd100Ir até...|r, no canto esquerdo do mapa, segue alguém do grupo. A linha pontilhada mostra o caminho." },
 		{ title = "Comandos", text = "|cffffd100/caminho 45 60|r marca coordenadas da zona atual. |cffffd100/caminho missao|r vai até a entrega da missão selecionada. |cffffd100/caminho limpar|r apaga." },
 		{ title = "Outro continente", text = "Se o destino for em outro continente, a seta leva até o zepelim ou navio certo e diz qual pegar." },
 		{ title = "Ao morrer", text = "A seta amarela aponta para o seu corpo. Ao reviver, ela volta para o destino de antes." },
@@ -119,6 +119,7 @@ local TUTORIALS = {
 	chat = { title = "Tutorial: Chat", steps = {
 		{ title = "Falar sem comandos", text = "Em cima do chat há um botão para cada canal. Clique em |cffffd100Região|r, escreva e aperte Enter: todos da zona leem. Botão apagado: esse canal não está disponível agora." },
 		{ title = "Aparência", text = "Hora nas mensagens, cor da classe, tamanho da letra e se o texto some. Enquanto estiver em |cffffd100Como está no jogo|r, o addon não mexe." },
+		{ title = "Linkar item", text = "|cffffd100Alt + botão direito|r num item abre um menu: escolha o canal, escreva o que quiser e aperte Enter." },
 		{ title = "Copiar", text = "|cffffd100/copiar|r (ou o botãozinho no canto do chat) mostra o texto por cima do chat, com os links no fim, para copiar com Ctrl + C." },
 		{ title = "Quando falam de você", text = "O addon avisa, com som, quando escrevem o seu nome ou as palavras que você escolher." },
 		{ title = "Anúncio", text = "Escreva a mensagem e escolha o canal. Na hora certa aparece, em cima do chat, o botão |cffffd100Anunciar|r. Nada é enviado sozinho, e os limites protegem você de spam." },
@@ -132,7 +133,7 @@ local TUTORIALS = {
 	destruir = { title = "Tutorial: Destruir itens", steps = {
 		{ title = "Bolsa cheia", text = "Quando a bolsa enche, abre uma janela com os itens mais baratos." },
 		{ title = "Na janela", text = "Cada item tem botões para |cffffd100destruir|r, |cffffd100vender|r (no vendedor) ou |cffffd100ignorar|r. O addon pede confirmação antes de destruir.", action = A.destroy },
-		{ title = "Item de missão", text = "Se um item de missão não couber, a janela abre para você liberar espaço e pegar o item." },
+		{ title = "Item de missão", text = "Com a bolsa cheia, destrua um: o addon pega o item que não coube e fecha a janela sozinho." },
 		{ title = "Ajustes", text = "Escolha quando a janela abre, quantos espaços livres contam como bolsa cheia e quais qualidades entram na lista." },
 	} },
 	leilao = { title = "Tutorial: Leilão", steps = {

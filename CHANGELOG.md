@@ -3,6 +3,25 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.5
+
+### Mapa
+- **Nome no ícone do grupo**: um nome pequeno, na cor da classe, embaixo do ícone de cada um do seu grupo ou raide. Quem está junto fica um embaixo do outro. Para desligar: aba Navegação.
+- **Mais zoom**: a rodinha aproxima até 2,5 vezes mais no continente, e o dobro nas zonas. Em Mapa, "Zoom máximo do mapa" vai de 100% (como era) a 400%.
+- A linha pontilhada continua com os pontos juntos, mesmo com muito zoom.
+
+### Chat
+- **Linkar item**: Alt + botão direito num item (bolsa, banco, equipamento, vendedor) abre um menu para pôr ele na caixa de digitar ou direto em Região, Comércio, LFG, Guilda, Grupo ou Dizer. Nada é enviado sozinho. O botão direito sozinho continua usando o item. Para desligar: aba Chat.
+
+### Destruir itens
+- **Bolsa cheia**: ao destruir um item na janelinha que abriu sozinha, o addon **pega o item que não coube e fecha a janela**. Pega só o que cabe, sem repetir o aviso de bolsa cheia. Se o item não puder ser pego, ela continua aberta. Aberta por você, continua como antes. Para desligar: aba Destruir itens.
+
+### Correções
+- **Nomes no mapa**: lugares repetidos ("Encruzilhada" e "A Encruzilhada") aparecem uma vez só, no mapa e na busca. Nomes de teste que sobraram nos dados do jogo, como "zzOLDPowderfuse Port", não aparecem mais no mapa, no mapa de voo nem na busca.
+- **Mapa**: os botões Onde estou, Ir até..., Compartilhar missões e Abandonar missões ficam em coluna no canto esquerdo e não cobrem mais o **nome da zona**, no alto do mapa.
+- **Dica dos botões do mapa**: uma frase só, ao lado do botão, e só depois de parar o mouse nele. Os menus de "Ir até..." e "Compartilhar" também abrem ao lado, sem cobrir os outros botões.
+- **Barra de baixo do mapa**: sem a faixa preta. Fica só o nome da zona, o nível e as coordenadas, com contorno para ler em qualquer terreno.
+
 ## v1.3.4
 
 ### Chat (novo)

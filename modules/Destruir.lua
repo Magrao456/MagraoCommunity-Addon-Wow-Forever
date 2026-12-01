@@ -11,7 +11,7 @@ local Mod = M:NewModule("destruir", T("Destruir itens"), {
 	enabled = true,
 	autoCheia = true, autoSaque = false, espacos = 2,
 	qualidades = { [0] = true, [1] = true, [2] = false },
-	confirmar = false, linhas = 5, missao = true,
+	confirmar = false, linhas = 5, missao = true, fecharDepois = true,
 }, { ignorados = {} })
 Mod.description = T("Quando as bolsas enchem, mostra os itens mais baratos para você destruir, vender ou ignorar.")
 
@@ -21,6 +21,7 @@ Mod.options = {
 	{ type = "check", key = "autoSaque", label = "Ao saquear com poucos espaços livres" },
 	{ type = "check", key = "missao", label = "Quando um item de missão não couber nas bolsas", tip = "A janela abre mostrando o item de missão que ficou no corpo. Um clique em Destruir abre espaço e o item é pego na hora." },
 	{ type = "slider", key = "espacos", label = "Espaços livres (ou menos)", min = 0, max = 10, step = 1, indent = 20, visible = function() return Mod.db.autoSaque end },
+	{ type = "check", key = "fecharDepois", label = "Depois de destruir um, pegar o item e fechar a janelinha", tip = "Vale quando ela abriu sozinha, por bolsa cheia. Aberta por você, continua aberta." },
 	{ type = "header", text = "Quais itens entram na lista" },
 	{ type = "check", key = "qualidades.0", label = "|cff9d9d9dCinza|r" },
 	{ type = "check", key = "qualidades.1", label = "|cffffffffBrancos|r" },
@@ -74,10 +75,43 @@ local function PendingLoot()
 end
 M.PendingLoot = PendingLoot
 
--- depois de abrir espaço: pega o que estava esperando na janela de saque
+-- depois de abrir espaço: pega o que estava esperando na janela de saque, só o que
+-- cabe (tentar o resto daria "bolsa cheia" de novo e reabriria a janelinha)
 local function LootAfterDelete()
 	if not (GetNumLootItems and LootSlot) then return end
-	for _, p in ipairs(PendingLoot()) do LootSlot(p.slot) end
+	local room = select(1, M.FreeSlots())
+	for n, p in ipairs(PendingLoot()) do
+		if n > room then return end
+		LootSlot(p.slot)
+	end
+end
+
+-- a janelinha abriu sozinha (bolsa cheia): destruiu um, pega o item e fecha
+local lastAuto = 0
+local function Finish()
+	local target = PendingLoot()[1]
+	local left = 6
+	local function Step()
+		local free = select(1, M.FreeSlots())
+		local now = PendingLoot()[1]
+		-- pegou: o item que esperava saiu da janela de saque (ou ela já fechou)
+		local got = target == nil or now == nil or now.slot ~= target.slot or now.link ~= target.link
+		left = left - 1
+		if (got and (target ~= nil or free > 0)) or left <= 0 then
+			if left <= 0 and not got then
+				-- o servidor não entregou: a janela fica, para não perder o item
+				if Mod.window and Mod.window:IsShown() then Mod:Refresh() end
+				return
+			end
+			lastAuto = GetTime() -- o aviso de bolsa cheia que ainda chegar não reabre na hora
+			if Mod.window then Mod.window:Hide() end
+			return
+		end
+		if free > 0 then LootAfterDelete() end
+		C_Timer.After(0.25, Step)
+	end
+	-- o espaço só libera depois que o servidor confirma
+	C_Timer.After(0.25, Step)
 end
 
 local function DoDelete(it)
@@ -99,10 +133,14 @@ local function DoDelete(it)
 		return false
 	end
 	M.Print("destruído: %s x%d (%s).", it.link or ("#" .. it.id), it.count, M.Money(it.value))
-	-- o espaço só libera depois que o servidor confirma: tenta duas vezes
-	C_Timer.After(0.25, LootAfterDelete)
-	C_Timer.After(0.7, LootAfterDelete)
-	if Mod.window and Mod.window:IsShown() then C_Timer.After(0.3, function() Mod:Refresh() end) end
+	local shown = Mod.window and Mod.window:IsShown()
+	if shown and Mod.auto and Mod.db.fecharDepois then
+		Finish()
+	else
+		C_Timer.After(0.25, LootAfterDelete)
+		C_Timer.After(0.7, LootAfterDelete)
+		if shown then C_Timer.After(0.3, function() Mod:Refresh() end) end
+	end
 	return true
 end
 
@@ -236,18 +274,20 @@ function Mod:Refresh()
 	f:SetHeight(56 + math.max(1, n) * 32 + 6)
 end
 
-function M.ShowDestroyWindow()
+-- auto: aberta sozinha por bolsa cheia (fecha depois de destruir um)
+function M.ShowDestroyWindow(auto)
 	if not Mod.active then return end
+	-- aberta por você fica aberta, mesmo que a bolsa encha depois
+	if not (Mod.window and Mod.window:IsShown()) then Mod.auto = auto == true end
 	local f = Mod.window or CreateWindow()
 	f:Show()
 	Mod:Refresh()
 end
 
-local lastAuto = 0
 local function AutoShow()
 	if InCombatLockdown() or GetTime() - lastAuto < 3 then return end
 	lastAuto = GetTime()
-	M.ShowDestroyWindow()
+	M.ShowDestroyWindow(true)
 end
 
 function Mod:OnLoad()

@@ -19,7 +19,7 @@ local Mod = M:NewModule("mapa", T("Mapa"), {
 	servicos = true, learned = {}, tamanhoIcones = 1,
 	servicosTipo = { leilao = true, banco = true, estalagem = true, correio = true, reparo = true,
 		treinadorClasse = true, treinadorProf = false, estabulo = false },
-	rodinha = true, zoomRodinha = true, mapaUnico = true, terreno = true, terrenoSempre = true, trocaRapida = false, subirRodinha = false, arrastarZonas = true, lembrarVista = true, cliqueSeguro = true, mapaContinuo = true, manterNaMissao = true, janelaDetalhes = true, animar = true, botaoCompartilhar = true, marcarAoClicar = true, cliqueIcones = true,
+	rodinha = true, zoomRodinha = true, mapaUnico = true, terreno = true, terrenoSempre = true, trocaRapida = false, subirRodinha = false, arrastarZonas = true, lembrarVista = true, cliqueSeguro = true, mapaContinuo = true, manterNaMissao = true, janelaDetalhes = true, animar = true, zoomMax = 2.5, botaoCompartilhar = true, marcarAoClicar = true, cliqueIcones = true,
 	escala = 1, mover = true, transparenciaAndando = 1,
 	coordsMinimapa = true, iconesMinimapa = true,
 	explored = {}, visited = {},
@@ -65,6 +65,7 @@ Mod.options = {
 	{ type = "check", key = "trocaRapida", label = "Sair para o mapa de cima mais cedo", indent = 40, tip = "Desligado: afastando, o mapa só sobe depois de mostrar a zona inteira e você girar a rodinha de novo. Ligado: sobe assim que a borda da zona aparece.", requires = function() return Mod.db.rodinha and Mod.db.subirRodinha end },
 	{ type = "header", text = "Animações" },
 	{ type = "check", key = "animar", label = "Animações suaves no mapa", tip = "Ao soltar o arraste o mapa desliza um pouco, os ícones e nomes surgem aos poucos, crescem com o mouse em cima e a marcação aparece com um pequeno salto." },
+	{ type = "slider", key = "zoomMax", label = "Zoom máximo do mapa", min = 1, max = 4, step = 0.5, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end, tip = "Até onde a rodinha aproxima. Muito perto, o terreno fica menos nítido: é o tamanho da imagem do jogo." },
 	{ type = "header", text = "Cliques" },
 	{ type = "check", key = "cliqueSeguro", label = "Clique esquerdo não troca de mapa sem querer", tip = "Clicar no mapa não abre outra zona: com o mapa único, o clique no continente marca a sua seta. No mapa do mundo inteiro, o clique abre o continente como sempre. Botão direito volta para o continente." },
 	{ type = "check", key = "cliqueIcones", label = "Clique nos ícones do mapa marca o destino", tip = "Clique em qualquer ícone (loja, banco, mestre de voo, masmorra etc.) para marcar lá a sua seta amarela. Botão direito no ícone apaga a marcação." },
@@ -296,15 +297,18 @@ local function CreateCoordsBar()
 	bar:SetPoint("BOTTOMLEFT", 6, 4)
 	bar:SetPoint("BOTTOMRIGHT", -6, 4)
 	bar:SetHeight(20)
-	local bg = bar:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints()
-	bg:SetColorTexture(0, 0, 0, 0.55)
+	-- sem fundo: só o texto, com contorno para ler em cima de qualquer terreno
 	bar.left = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	bar.left:SetPoint("CENTER", 0, 0) -- no meio: o canto esquerdo é das coordenadas do próprio jogo
 	bar.right = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	bar.right:SetPoint("RIGHT", -8, 0)
-	M.OneLine(bar.left)
-	M.OneLine(bar.right)
+	for _, t in ipairs({ bar.left, bar.right }) do
+		M.OneLine(t)
+		local file, size = t:GetFont()
+		if file then t:SetFont(file, size, "OUTLINE") end
+		t:SetShadowColor(0, 0, 0, 1)
+		t:SetShadowOffset(1, -1)
+	end
 	local elapsed = 0
 	bar:SetScript("OnUpdate", function(self, e)
 		elapsed = elapsed + e
@@ -525,6 +529,25 @@ local SERVICE_NAMES = {
 	treinadorProf = "Treinador de profissão", estabulo = "Mestre dos estábulos", batalha = "Mestre de batalha",
 }
 
+-- nome de teste ou abandonado que sobrou nos dados do jogo ("zzOLDPowderfuse Port").
+-- Cuidado com nome de verdade: "Old Hillsbrad" não é lixo, "OLD" em maiúsculas é
+function M.BadPlace(name)
+	if type(name) ~= "string" then return false end
+	return name:find("^[zZ][zZ]") ~= nil or name:find("^OLD") ~= nil or name:find("%f[%a]OLD%f[%A]") ~= nil or name:find("UNUSED", 1, true) ~= nil
+		or name:find("[Uu]nused") ~= nil or name:find("%[PH%]") ~= nil or name:find("%f[%a]DND%f[%A]") ~= nil or name:find("%f[%a]NYI%f[%A]") ~= nil
+		or name:find("^[Dd]eprecated") ~= nil or name:find("%f[%a]TEST%f[%A]") ~= nil
+end
+
+-- nome só com o que importa: sem artigo, acento e zona ("A Encruzilhada, Sertões" = "encruzilhada")
+function M.PlaceCore(name)
+	local s = M.Norm((name or ""):match("^([^,]+)") or "")
+	for _, a in ipairs({ "the", "a", "o", "as", "os", "el", "la", "los", "las" }) do
+		local cut = s:match("^" .. a .. " (.+)$")
+		if cut then return cut end
+	end
+	return s
+end
+
 function M.PlaceName(english)
 	if not english then return nil end
 	local names = M.PlaceNames and M.PlaceNames[M.lang]
@@ -649,7 +672,7 @@ local function CollectPOIs(mapID)
 			local n = 0
 			for _, node in ipairs(ok and nodes or {}) do
 				local fac = node.faction
-				if (fac == nil or fac == 0 or fac == my) and node.position and not seen[node.name or ""] then
+				if (fac == nil or fac == 0 or fac == my) and node.position and not seen[node.name or ""] and not M.BadPlace(node.name) then
 					local sx, sy = node.position:GetXY()
 					local x, y = sx, sy
 					if project then x, y = ProjectPoint(fromID, x, y, mapID) end
@@ -818,7 +841,7 @@ local function RefreshLabels()
 	local i = 0
 	for _, z in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do
 		local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, z.mapID, mapID)
-		if ok and l and r > l and b > t then
+		if ok and l and r > l and b > t and not M.BadPlace(z.name) then
 			-- ponto de referência: centro do retângulo; se cair fora da zona,
 			-- procura um ponto da zona perto do centro
 			local x, y = (l + r) / 2, (t + b) / 2
@@ -855,12 +878,12 @@ Mod.RefreshLabels = RefreshLabels
 
 -- vilas e cidades: nome pequeno, sem ícone
 local townLabels, townsUsed = {}, 0
-local function AddTown(name, mapID, x, y, shown, out)
-	if not name or name == "" or not x or not y then return end
+local function AddTown(name, mapID, x, y, shown, out, static)
+	if not name or name == "" or not x or not y or M.BadPlace(name) then return end
 	if mapID ~= shown then x, y = ProjectPoint(mapID, x, y, shown) end
 	if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
 		local shown = M.PlaceName(name) or name
-		out[#out + 1] = { shown, x, y, name }
+		out[#out + 1] = { shown, x, y, name, static }
 	end
 end
 
@@ -888,7 +911,7 @@ local function TownsOf(mapID, out, shown)
 	end
 	-- assentamentos que não são ponto de voo (as coordenadas das guias)
 	for _, t in ipairs(M.StaticTowns and M.StaticTowns[mapID] or {}) do
-		AddTown(t[1], mapID, t[2], t[3], shown, out)
+		AddTown(t[1], mapID, t[2], t[3], shown, out, true)
 	end
 end
 
@@ -905,13 +928,31 @@ local function RefreshTowns()
 		for _, z in ipairs(C_Map.GetMapChildrenInfo(mapID, 3) or {}) do TownsOf(z.mapID, list, mapID) end
 	end
 	Mod.labelGen = (Mod.labelGen or 0) + 1
-	local seen = {}
-	for _, t in ipairs(list) do
-		-- "The Crossroads", "Crossroads" e "Crossroads, The Barrens" são o mesmo lugar
+	-- o nome que o jogo dá vem primeiro; o nosso só entra onde ele não tem nenhum
+	local ordered = {}
+	for _, t in ipairs(list) do if not t[5] then ordered[#ordered + 1] = t end end
+	for _, t in ipairs(list) do if t[5] then ordered[#ordered + 1] = t end end
+	-- perto o bastante para ser o mesmo lugar (umas 300 jardas)
+	local near = info.mapType == 2 and 0.009 or 0.03
+	local seen, kept = {}, {}
+	local function Same(t, core)
+		if seen[core] or seen[M.PlaceCore(t[4])] then return true end
+		for _, k in ipairs(kept) do
+			if math.abs(k[2] - t[2]) < near and math.abs(k[3] - t[3]) < near then
+				-- colado num nome do jogo: o nosso é o mesmo lugar escrito de outro jeito
+				if t[5] and not k[5] then return true end
+				local a, b = M.PlaceCore(k[1]), core
+				if a ~= "" and b ~= "" and (a:find(b, 1, true) or b:find(a, 1, true)) then return true end
+			end
+		end
+	end
+	for _, t in ipairs(ordered) do
+		-- "The Crossroads", "A Encruzilhada" e "Encruzilhada, Sertões" são o mesmo lugar
 		local short = t[1]:match("^([^,]+)") or t[1]
-		local core = M.Norm(short):gsub("^the ", "")
-		if not seen[core] then
-			seen[core] = true
+		local core = M.PlaceCore(short)
+		if not Same(t, core) then
+			seen[core], seen[M.PlaceCore(t[4])] = true, true
+			kept[#kept + 1] = t
 			townsUsed = townsUsed + 1
 			local lab = townLabels[townsUsed]
 			if not lab then
@@ -1011,7 +1052,7 @@ local Flight = { nodeLabels = {}, zoneLabels = {} }
 Mod.Flight = Flight
 
 local function FlightName(name)
-	if type(name) ~= "string" or name == "" then return nil end
+	if type(name) ~= "string" or name == "" or M.BadPlace(name) then return nil end
 	local shown = M.PlaceName(name) or name
 	return shown:match("^([^,]+)") or shown
 end
@@ -1147,7 +1188,7 @@ function Flight.UpdateTaxi(f)
 	if mapID and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap then
 		local ok, nodes = pcall(C_TaxiMap.GetTaxiNodesForMap, mapID)
 		for _, node in ipairs(ok and nodes or {}) do
-			if node.name and node.position then byName[node.name] = { node.position:GetXY() } end
+			if node.name and node.position and not M.BadPlace(node.name) then byName[node.name] = { node.position:GetXY() } end
 		end
 	end
 	local match, tried = 0, 0
@@ -1160,7 +1201,7 @@ function Flight.UpdateTaxi(f)
 				n = n + 1
 				local col = (kind == "CURRENT" and FLIGHT_COLOR.current) or (kind == "REACHABLE" and FLIGHT_COLOR.reachable) or FLIGHT_COLOR.none
 				local lab = NodeLabel(n, holder)
-				lab:SetText(col .. (FlightName(name) or name) .. "|r")
+				lab:SetText(col .. (FlightName(name) or (M.BadPlace(name) and "" or name)) .. "|r")
 				M.PlaceLabel(placer, lab, b)
 			end
 			local p = byName[name]
@@ -1308,14 +1349,7 @@ local function CreateFollowButton()
 		Follow.Center(true)
 		Follow.SetOn(true)
 	end)
-	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:AddLine(T("Onde estou"))
-		GameTooltip:AddLine(T("Clique: o mapa vai até você e acompanha enquanto anda."), 1, 1, 1, true)
-		GameTooltip:AddLine(T("Arrastar o mapa ou botão direito: para de seguir."), 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	M.MapTip(b, T("Vai até você e acompanha. Arraste o mapa para parar."))
 	b:SetShown(Mod.db.botaoEu)
 	Follow.button = b
 	Map:HookScript("OnShow", M.LayoutMapButtons)
@@ -1421,6 +1455,7 @@ function GetScroll(c)
 	return c.currentScrollX or 0.5, c.currentScrollY or 0.5
 end
 
+Mod.Zoom = Zoom
 function Zoom.Limits(c, mapID)
 	local minS = c:GetScaleForMinZoom()
 	local maxS = c:GetScaleForMaxZoom()
@@ -1428,7 +1463,9 @@ function Zoom.Limits(c, mapID)
 	-- aproximar além do padrão da Blizzard: zonas para ver detalhes; continente e mundo
 	-- para chegar até o tamanho de uma zona e trocar de mapa sem pular
 	local t = info and info.mapType or 0
-	local deep = (t >= 3 and Zoom.zoneDeep) or (t == 2 and 24) or (t == 1 and 8) or 1
+	-- opção "Zoom máximo" (1 = como era; 2,5 = padrão). A zona já chega mais perto
+	local k = clamp(tonumber(Mod.db.zoomMax) or 2.5, 1, 4)
+	local deep = (t >= 3 and Zoom.zoneDeep * (1 + (k - 1) * 0.7)) or (t == 2 and 24 * k) or (t == 1 and 8) or 1
 	maxS = math.max(maxS, minS * deep)
 	return minS, maxS
 end
@@ -2749,8 +2786,10 @@ local function Entries()
 	for _, e in ipairs(mapEntries) do allEntries[#allEntries + 1] = e end
 	local seen = {}
 	local function add(name, mapID, x, y, kind, prio, english)
+		if M.BadPlace(name) or M.BadPlace(english) then return end
 		local keys = Keys(name, english)
-		local dk = keys[1] .. "|" .. mapID
+		-- sem o artigo: "A Encruzilhada" e "Encruzilhada" são um resultado só
+		local dk = M.PlaceCore(name) .. "|" .. mapID
 		if seen[dk] or keys[1] == "" then return end
 		seen[dk] = true
 		allEntries[#allEntries + 1] = { name = name, english = english, keys = keys, key = keys[1], kind = kind,
@@ -3206,14 +3245,7 @@ local function InitMap()
 		if eu then b:SetPoint("LEFT", eu, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", sc, "TOPLEFT", 450, -8) end
 		b:SetText(T("Compartilhar missões"))
 		b:SetScript("OnClick", function(self) if M.ShowShareMenu then M.ShowShareMenu(self) elseif M.ShareAllQuests then M.ShareAllQuests() end end)
-		b:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-			GameTooltip:AddLine(T("Compartilhar missões"))
-			GameTooltip:AddLine(T("Escolha a região (ou todas): manda para o grupo as missões que podem ser compartilhadas, da de nível mais alto para a mais baixa."), 1, 1, 1, true)
-			if not (IsInGroup and IsInGroup()) then GameTooltip:AddLine(T("Você precisa estar num grupo."), 1, 0.3, 0.3) end
-			GameTooltip:Show()
-		end)
-		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		M.MapTip(b, T("Manda as missões para o grupo. Você escolhe a região."))
 		-- sozinho o botão não serve para nada: só aparece em grupo
 		local function Upd()
 			b:SetShown(Mod.db.botaoCompartilhar and IsInGroup and IsInGroup() and true or false)

@@ -43,10 +43,12 @@ dados\treino\Warrior.lua
 
 modules\Mapa.lua
 modules\Navegacao.lua
+modules\NomesGrupo.lua
 modules\Masmorras.lua
 modules\Raros.lua
 modules\Grupo.lua
 modules\Chat.lua
+modules\Linkar.lua
 modules\Guilda.lua
 modules\MapaMissoes.lua
 modules\DetalhesMissao.lua
