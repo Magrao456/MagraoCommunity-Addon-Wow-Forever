@@ -45,6 +45,10 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.11" },
+	{ "t", "· Janelas: para mover, clique na barra do título (onde aparece o nome) e arraste. Funciona até na janela do personagem." },
+	{ "t", "· Janelas: depois de atualizar, saia do jogo e entre de novo para a aba Janelas carregar." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.10" },
 	{ "t", "· Janelas (novo): arraste as janelas do jogo, como o personagem e o Inspecionar, para onde quiser. Elas lembram o lugar." },
 	{ "t", "· Janelas: o cantinho de baixo à direita aumenta ou diminui a janela. Botão direito nele volta ao normal. Ajuste na aba Janelas." },

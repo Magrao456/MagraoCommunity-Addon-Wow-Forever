@@ -166,7 +166,7 @@ local TUTORIALS = {
 		{ title = "Ajustes", text = "Colunas, escala, borda pela qualidade e nível dos equipamentos: tudo nesta aba." },
 	} },
 	janelas = { title = "Tutorial: Janelas", steps = {
-		{ title = "Mover", text = "Abra uma janela do jogo, como o personagem (|cffffd100C|r) ou o Inspecionar, clique num lugar vazio dela e arraste para onde quiser. Ela lembra o lugar." },
+		{ title = "Mover", text = "Abra uma janela do jogo, como o personagem (|cffffd100C|r) ou o Inspecionar, clique na barra do título dela (onde aparece o nome) e arraste para onde quiser. Ela lembra o lugar." },
 		{ title = "Aumentar e diminuir", text = "Arraste o cantinho de baixo à direita da janela para aumentar ou diminuir. Botão direito nele volta ao tamanho normal." },
 		{ title = "Ajustes", text = "Nesta aba: só mover segurando Shift, esconder o cantinho e voltar todas as janelas ao normal. Em combate, janelas protegidas do jogo não se movem." },
 	} },

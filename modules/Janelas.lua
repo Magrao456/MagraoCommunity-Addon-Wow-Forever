@@ -17,7 +17,7 @@ Mod.description = T("Arraste as janelas do jogo para onde quiser e aumente ou di
 
 Mod.options = {
 	{ type = "header", text = "Mover e aumentar janelas" },
-	{ type = "check", key = "mover", label = "Arrastar as janelas do jogo para onde quiser", tip = "Personagem, Inspecionar, grimório, missões, vendedor, correio, amigos e outras. Clique e arraste num lugar vazio da janela." },
+	{ type = "check", key = "mover", label = "Arrastar as janelas do jogo para onde quiser", tip = "Personagem, Inspecionar, grimório, missões, vendedor, correio, amigos e outras. Clique na barra do título da janela (onde aparece o nome) e arraste." },
 	{ type = "check", key = "shift", label = "Só arrastar segurando Shift", tip = "Para não mover a janela sem querer." },
 	{ type = "check", key = "alca", label = "Cantinho para aumentar e diminuir a janela", tip = "Arraste o cantinho de baixo à direita. Botão direito nele volta ao tamanho normal." },
 	{ type = "button", label = "Voltar todas ao lugar e ao tamanho normal", func = function() Mod.ResetAll() end },
@@ -186,20 +186,36 @@ local function Hook(name)
 		Apply(self)
 		C_Timer.After(0, function() if self:IsShown() then Apply(self) end end)
 	end)
-	-- janelas novas (como a dos talentos) têm uma barra de título própria por cima
-	local title = f.TitleContainer or f.TitleBar
-	if type(title) == "table" and title.HookScript and title.RegisterForDrag then
-		pcall(title.RegisterForDrag, title, "LeftButton")
-		title:HookScript("OnDragStart", function() StartMove(f) end)
-		title:HookScript("OnDragStop", function() StopMove(f) end)
-	end
+	-- Faixa invisível na barra do título: em muitas janelas o fundo fica todo coberto
+	-- por partes que pegam o clique (modelo do personagem, atributos, listas), e aí
+	-- arrastar "pela janela" não chega nela. O título sempre fica livre. Começa depois
+	-- do retrato e para antes do X de fechar.
+	local bar = CreateFrame("Frame", nil, f)
+	bar:SetPoint("TOPLEFT", f, "TOPLEFT", 56, 0)
+	bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -32, 0)
+	bar:SetHeight(24)
+	bar:SetFrameLevel((f:GetFrameLevel() or 1) + 15)
+	bar:EnableMouse(true)
+	bar:RegisterForDrag("LeftButton")
+	bar:SetScript("OnDragStart", function() StartMove(f) end)
+	bar:SetScript("OnDragStop", function() StopMove(f) end)
+	bar:SetShown(Mod.db.mover)
+	f.magraoTitulo = bar
 	MakeGrip(f)
 	if f:IsShown() then Apply(f) end
 end
 
+local erros = {}
 function Mod.HookAll()
 	if not Mod.active then return end
-	for _, name in ipairs(NAMES) do pcall(Hook, name) end
+	for _, name in ipairs(NAMES) do
+		local ok, err = pcall(Hook, name)
+		-- sem isto um erro sumia calado e a janela só "não arrastava"
+		if not ok and not erros[name] then
+			erros[name] = true
+			M.Print(T("não deu para preparar a janela %s: %s"), name, tostring(err))
+		end
+	end
 end
 
 function Mod.ResetAll()
@@ -213,6 +229,9 @@ end
 function Mod:OnOptionChanged(key)
 	if key == "alca" then
 		for f in pairs(hooked) do if f.magraoGrip then f.magraoGrip:SetShown(Mod.db.alca) end end
+	elseif key == "mover" then
+		-- desligado, a faixa do título some para não pegar cliques à toa
+		for f in pairs(hooked) do if f.magraoTitulo then f.magraoTitulo:SetShown(Mod.db.mover) end end
 	end
 end
 

@@ -3,6 +3,13 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.11
+
+### Janelas
+- **Arrastar pelo título**: em janelas como a do personagem, quase todo o fundo fica coberto pelo modelo, pelos atributos e pelos itens, e o arrastar não pegava. Agora é só clicar na **barra do título** (onde aparece o nome, como "Mama Nocry") e arrastar. Vale para todas as janelas da aba Janelas. O X de fechar e o retrato continuam funcionando normal.
+- Se alguma janela não puder ser preparada, o chat avisa qual foi, em vez de ela só não se mexer.
+- Lembrete: a aba Janelas é um arquivo novo do addon. Depois de atualizar, **saia do jogo e entre de novo** (só `/reload` não carrega).
+
 ## v1.3.10
 
 ### Janelas
