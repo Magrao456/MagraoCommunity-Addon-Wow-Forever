@@ -3,6 +3,14 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.10
+
+### Janelas
+- **Mover as janelas do jogo** (novo): igual às bolsas, agora dá para arrastar as janelas do próprio jogo para onde quiser: personagem, Inspecionar, grimório e talentos, missões, vendedor, correio, amigos, guilda, banco, leilão, treinador, profissões e outras. Clique num lugar vazio da janela e arraste. Cada janela lembra o lugar, mesmo depois de fechar e abrir de novo.
+- **Aumentar e diminuir**: o cantinho de baixo à direita de cada janela muda o tamanho dela (de metade até o dobro), com tudo dentro crescendo junto. Botão direito no cantinho volta ao tamanho normal.
+- **Onde ajustar**: aba **Janelas** do `/magrao`. Dá para só mover segurando Shift (para não arrastar sem querer), esconder o cantinho, desligar o arrastar ou "Voltar todas ao lugar e ao tamanho normal".
+- Em combate, as janelas protegidas do jogo não se movem (o jogo bloquearia); o lugar guardado é aplicado assim que o combate acaba. O mapa continua com a opção própria de mover, na aba Mapa.
+
 ## v1.3.9
 
 ### Bolsas

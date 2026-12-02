@@ -61,6 +61,7 @@ modules\Leilao.lua
 modules\LeilaoVender.lua
 modules\Melhorias.lua
 modules\Bolsas.lua
+modules\Janelas.lua
 modules\Treino.lua
 modules\Missoes.lua
 modules\Abandonar.lua

@@ -45,6 +45,10 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.10" },
+	{ "t", "· Janelas (novo): arraste as janelas do jogo, como o personagem e o Inspecionar, para onde quiser. Elas lembram o lugar." },
+	{ "t", "· Janelas: o cantinho de baixo à direita aumenta ou diminui a janela. Botão direito nele volta ao normal. Ajuste na aba Janelas." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.9" },
 	{ "t", "· Bolsas: o Valor do rodapé agora usa o preço do leilão e muda ao escanear. Passe o mouse nele para ver os detalhes." },
 	{ "t", "· Guias: os textos diziam 1 ao 38, mas as guias da Horda já vão do 1 ao 60. Escolha a sua em /magrao guia." },
@@ -196,6 +200,8 @@ local TUDO = {
 	{ "t", "· Destruir os itens mais baratos com um clique quando a bolsa enche." },
 	{ "t", "· Saque rápido e tecla para saquear o corpo mais perto." },
 	{ "t", "· GS (GearScore), nível médio e valor do equipamento pelo leilão: seus e de quem você inspecionar." },
+	{ "h", "Janelas" },
+	{ "t", "· Arraste as janelas do jogo (personagem, Inspecionar, grimório, missões...) e aumente ou diminua pelo cantinho." },
 	{ "h", "Melhorias" },
 	{ "t", "· Setinha verde nos itens melhores que os seus (bolsas, vendedor, missão e saque) e quanto melhoram, pela sua função." },
 	{ "h", "Leilão" },

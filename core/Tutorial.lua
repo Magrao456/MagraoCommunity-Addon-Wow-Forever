@@ -165,6 +165,11 @@ local TUTORIALS = {
 		{ title = "GS e valor do equipamento", text = "No pé do personagem (e no Inspecionar), uma plaquinha mostra o GS, o nível médio dos itens e quanto o equipamento vale pelo leilão. O valor se atualiza sozinho ao escanear o leilão. Passe o mouse em cima para os detalhes." },
 		{ title = "Ajustes", text = "Colunas, escala, borda pela qualidade e nível dos equipamentos: tudo nesta aba." },
 	} },
+	janelas = { title = "Tutorial: Janelas", steps = {
+		{ title = "Mover", text = "Abra uma janela do jogo, como o personagem (|cffffd100C|r) ou o Inspecionar, clique num lugar vazio dela e arraste para onde quiser. Ela lembra o lugar." },
+		{ title = "Aumentar e diminuir", text = "Arraste o cantinho de baixo à direita da janela para aumentar ou diminuir. Botão direito nele volta ao tamanho normal." },
+		{ title = "Ajustes", text = "Nesta aba: só mover segurando Shift, esconder o cantinho e voltar todas as janelas ao normal. Em combate, janelas protegidas do jogo não se movem." },
+	} },
 	treino = { title = "Tutorial: Treino", steps = {
 		{ title = "O que treinar?", text = "No grimório (tecla |cffffd100P|r) aparece a aba |cffffd100O que treinar?|r, com as magias que você já pode aprender e o preço.", action = A.training },
 		{ title = "Próximos níveis", text = "A lista mostra as magias de todos os níveis até o máximo, com o preço. Vire as páginas pelas setas ou pela roda do mouse." },

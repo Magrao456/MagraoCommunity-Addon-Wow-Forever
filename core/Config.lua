@@ -495,14 +495,14 @@ end
 ---------------------------------------------------------------------------
 -- menu em grupos, na ordem em que aparecem
 local GROUPS = {
-	{ keys = { "geral" } },
+	{ keys = { "geral", "janelas" } },
 	{ title = "Mapa e caminho", keys = { "mapa", "mapaMissoes", "navegacao", "raros", "transportes" } },
 	{ title = "Missões e nível", keys = { "guias", "missoes", "experiencia", "tempo", "treino" } },
 	{ title = "Grupo e masmorras", keys = { "masmorra", "grupo", "guilda", "chat" } },
 	{ title = "Itens e ouro", keys = { "bolsas", "saque", "melhorias", "vendas", "destruir", "leilao" } },
 }
 local ICONS = {
-	geral = "INV_Misc_Gear_01", mapa = "INV_Misc_Map_01", mapaMissoes = "INV_Misc_Note_02", navegacao = "Ability_Hunter_Pathfinding",
+	geral = "INV_Misc_Gear_01", janelas = "INV_Misc_Spyglass_03", mapa = "INV_Misc_Map_01", mapaMissoes = "INV_Misc_Note_02", navegacao = "Ability_Hunter_Pathfinding",
 	raros = "INV_Misc_Head_Dragon_01", guias = "INV_Misc_Book_09", missoes = "INV_Scroll_03", experiencia = "Spell_ChargePositive",
 	tempo = "INV_Misc_PocketWatch_01", treino = "INV_Misc_Book_11", masmorra = "INV_Misc_Key_03", grupo = "INV_Misc_GroupLooking",
 	bolsas = "INV_Misc_Bag_08", saque = "INV_Misc_Bag_10", vendas = "INV_Misc_Coin_01", destruir = "INV_Misc_Bone_HumanSkull_01",
