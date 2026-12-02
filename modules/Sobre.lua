@@ -45,6 +45,10 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.12" },
+	{ "t", "· Janelas: gire a rodinha do mouse em cima do título para aumentar ou diminuir a janela." },
+	{ "t", "· Janelas: o cantinho de aumentar não fica mais escondido na janela do personagem." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.11" },
 	{ "t", "· Janelas: para mover, clique na barra do título (onde aparece o nome) e arraste. Funciona até na janela do personagem." },
 	{ "t", "· Janelas: depois de atualizar, saia do jogo e entre de novo para a aba Janelas carregar." },

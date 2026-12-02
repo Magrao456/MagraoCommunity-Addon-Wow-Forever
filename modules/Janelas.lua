@@ -19,7 +19,7 @@ Mod.options = {
 	{ type = "header", text = "Mover e aumentar janelas" },
 	{ type = "check", key = "mover", label = "Arrastar as janelas do jogo para onde quiser", tip = "Personagem, Inspecionar, grimório, missões, vendedor, correio, amigos e outras. Clique na barra do título da janela (onde aparece o nome) e arraste." },
 	{ type = "check", key = "shift", label = "Só arrastar segurando Shift", tip = "Para não mover a janela sem querer." },
-	{ type = "check", key = "alca", label = "Cantinho para aumentar e diminuir a janela", tip = "Arraste o cantinho de baixo à direita. Botão direito nele volta ao tamanho normal." },
+	{ type = "check", key = "alca", label = "Cantinho para aumentar e diminuir a janela", tip = "Arraste o cantinho de baixo à direita. Botão direito nele volta ao tamanho normal. A rodinha do mouse em cima do título também aumenta e diminui." },
 	{ type = "button", label = "Voltar todas ao lugar e ao tamanho normal", func = function() Mod.ResetAll() end },
 	{ type = "text", text = "O lugar e o tamanho de cada janela ficam guardados. A posição normal volta na próxima vez que a janela abrir." },
 }
@@ -125,12 +125,13 @@ local function GripUp(grip)
 	Save(grip.owner)
 end
 
-local function GripClick(grip, button)
-	local f = grip.owner
-	if button ~= "RightButton" or Locked(f) then return end
+-- muda o tamanho mantendo o canto de cima à esquerda parado, e guarda
+local function ScaleTo(f, s)
+	if Locked(f) then return end
+	s = math.max(MIN, math.min(MAX, math.floor(s * 100 + 0.5) / 100))
 	local l, t = f:GetLeft(), f:GetTop()
 	local eff = f:GetEffectiveScale()
-	f:SetScale(1)
+	f:SetScale(s)
 	if l and t then
 		local e2 = f:GetEffectiveScale()
 		f:ClearAllPoints()
@@ -138,12 +139,32 @@ local function GripClick(grip, button)
 	end
 	Save(f)
 end
+Mod.ScaleTo = ScaleTo
+
+local function GripClick(grip, button)
+	if button == "RightButton" then ScaleTo(grip.owner, 1) end
+end
+
+-- A moldura de algumas janelas (como a do personagem) fica numa camada bem alta
+-- e escondia o cantinho: ele vai para cima de todas as partes da janela.
+local function Topo(f, skip)
+	local lvl = f:GetFrameLevel() or 1
+	if f.GetChildren then
+		for _, c in ipairs({ f:GetChildren() }) do
+			local cl = c ~= skip and c.GetFrameLevel and c:GetFrameLevel()
+			if type(cl) == "number" and cl > lvl then lvl = cl end
+		end
+	end
+	return math.min(lvl + 10, 9000)
+end
 
 local function MakeGrip(f)
 	local g = CreateFrame("Button", nil, f)
-	g:SetSize(16, 16)
-	g:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
-	g:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+	g:SetSize(20, 20)
+	g:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+	g:SetFrameLevel(Topo(f))
+	-- partes da janela criadas depois (ao abrir) podem passar por cima: confere ao mostrar
+	f:HookScript("OnShow", function() g:SetFrameLevel(Topo(f, g)) end)
 	g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
@@ -199,6 +220,9 @@ local function Hook(name)
 	bar:RegisterForDrag("LeftButton")
 	bar:SetScript("OnDragStart", function() StartMove(f) end)
 	bar:SetScript("OnDragStop", function() StopMove(f) end)
+	-- rodinha do mouse em cima do título: aumenta (para cima) ou diminui (para baixo)
+	bar:EnableMouseWheel(true)
+	bar:SetScript("OnMouseWheel", function(_, delta) ScaleTo(f, f:GetScale() + (delta > 0 and 0.05 or -0.05)) end)
 	bar:SetShown(Mod.db.mover)
 	f.magraoTitulo = bar
 	MakeGrip(f)

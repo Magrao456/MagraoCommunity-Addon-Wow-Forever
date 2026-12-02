@@ -3,6 +3,13 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.12
+
+### Janelas
+- **Aumentar e diminuir com a rodinha**: pare o mouse em cima da barra do título e gire a rodinha do mouse: para cima aumenta, para baixo diminui (de metade até o dobro). Fica guardado para a próxima vez.
+- **Cantinho que aparece**: na janela do personagem, o cantinho de aumentar ficava escondido por baixo da moldura. Agora ele fica por cima de tudo, no canto de baixo à direita; arraste para mudar o tamanho e use o botão direito nele para voltar ao normal.
+- Onde ligar e desligar: aba **Janelas** do `/magrao` ("Arrastar as janelas do jogo" e "Cantinho para aumentar e diminuir a janela").
+
 ## v1.3.11
 
 ### Janelas
