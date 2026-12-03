@@ -45,6 +45,15 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.13" },
+	{ "t", "· Chat (novo): Linkar no chat. Clique no pergaminho no canto do chat ou digite /linkar." },
+	{ "t", "· Aba Missões: todas as missões do diário. Aba Itens: tudo das bolsas e o que você está vestindo. Tem busca." },
+	{ "t", "· Clique na missão ou no item e escolha o canal (Região, Comércio, LFG, Guilda, Grupo, Dizer). Shift + clique põe direto na caixa de digitar." },
+	{ "t", "· Mensagens salvas (novo): guarde textos prontos e use com um clique. Botão de carta no canto do chat ou /mensagens." },
+	{ "t", "· Nada é enviado sozinho: você escreve o resto e aperta Enter." },
+	{ "t", "· Mapa: zepelim ou navio da outra facção aparece cinza e avermelhado, com aviso de que você não pode embarcar." },
+	{ "t", "· Correção: abrir o mapa em combate não mostra mais \"A ação falhou devido a um AddOn\" no chat." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.12" },
 	{ "t", "· Janelas: gire a rodinha do mouse em cima do título para aumentar ou diminuir a janela." },
 	{ "t", "· Janelas: o cantinho de aumentar não fica mais escondido na janela do personagem." },
@@ -228,6 +237,8 @@ local TUDO = {
 	{ "t", "· Caveira no mapa e no minimapa onde alguém do grupo morreu." },
 	{ "t", "· Zepelins e navios andando no mapa, depois de uma viagem. |cffffd100/magrao partiu|r acerta o horário." },
 	{ "t", "· Chat: aparência, copiar (|cffffd100/copiar|r), aviso quando falam de você e anúncio com lembrete (|cffffd100/anuncio|r)." },
+	{ "t", "· |cffffd100/linkar|r: escolha uma missão do diário ou um item das bolsas e mande o link no canal que quiser." },
+	{ "t", "· |cffffd100/mensagens|r: textos prontos salvos para mandar no chat com um clique, em qualquer personagem." },
 	{ "t", "· Guilda: a janela da guilda do jogo com busca, filtros, notas e quem está sumido." },
 	{ "h", "Tutoriais" },
 	{ "t", "· |cffffd100/magrao tutorial|r e o botão Tutorial de cada aba das configurações." },

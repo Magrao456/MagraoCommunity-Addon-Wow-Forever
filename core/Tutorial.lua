@@ -122,6 +122,8 @@ local TUTORIALS = {
 		{ title = "Falar sem comandos", text = "Em cima do chat há um botão para cada canal. Clique em |cffffd100Região|r, escreva e aperte Enter: todos da zona leem. Botão apagado: esse canal não está disponível agora." },
 		{ title = "Aparência", text = "Hora nas mensagens, cor da classe, tamanho da letra e se o texto some. Enquanto estiver em |cffffd100Como está no jogo|r, o addon não mexe." },
 		{ title = "Linkar item", text = "|cffffd100Alt + botão direito|r num item abre um menu: escolha o canal, escreva o que quiser e aperte Enter." },
+		{ title = "Linkar missão ou item", text = "O |cffffd100pergaminho|r no canto do chat (ou |cffffd100/linkar|r) lista as missões do diário e os itens das bolsas. Clique num deles e escolha o canal; Shift + clique põe na caixa de digitar." },
+		{ title = "Mensagens salvas", text = "A |cffffd100carta|r no canto do chat (ou |cffffd100/mensagens|r) guarda textos prontos. Escreva embaixo e clique em Salvar; depois é só clicar na mensagem, escolher o canal e apertar Enter." },
 		{ title = "Copiar", text = "|cffffd100/copiar|r (ou o botãozinho no canto do chat) mostra o texto por cima do chat, com os links no fim, para copiar com Ctrl + C." },
 		{ title = "Quando falam de você", text = "O addon avisa, com som, quando escrevem o seu nome ou as palavras que você escolher." },
 		{ title = "Anúncio", text = "Escreva a mensagem e escolha o canal. Na hora certa aparece, em cima do chat, o botão |cffffd100Anunciar|r. Nada é enviado sozinho, e os limites protegem você de spam." },

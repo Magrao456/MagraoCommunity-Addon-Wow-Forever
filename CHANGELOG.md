@@ -3,6 +3,28 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.13
+
+### Chat
+- **Linkar missão ou item** (novo): uma janelinha para mandar no chat o link de uma missão ou de um item sem precisar caçar ele no diário ou nas bolsas.
+- **Como abrir**: clique no botão de pergaminho no canto de cima do chat (ao lado do copiar e do anúncio), digite `/linkar` (ou `/linkar missao`, `/linkar item`) ou use o botão "Linkar missão ou item" na aba **Chat** do `/magrao`.
+- **Missões**: mostra todas as missões do seu diário, com o nível e "pronta" nas que já dá para entregar. **Itens**: tudo o que está nas bolsas e o que você está vestindo, cada item uma vez só (com a quantidade). A busca em cima filtra pelo nome, com ou sem acento.
+- **Como usar**: clique numa missão ou num item e escolha o canal no menu (Região, Comércio, LFG, Guilda, Grupo ou Dizer, só os que estão disponíveis agora). **Shift + clique** põe o link direto na caixa de digitar. Passe o mouse para ver a dica da missão ou do item.
+- Nada é enviado sozinho: a caixa do chat abre com o link e você escreve o resto e aperta Enter.
+- O Alt + botão direito num item continua funcionando igual. Para esconder o botão de pergaminho: aba Chat, "Botões de copiar, linkar, mensagens e anunciar no canto do chat".
+- **Mensagens salvas** (novo): guarde os textos que você manda sempre (procurando grupo, vendendo algo, recado da guilda) e use com um clique. Abra pelo botão de **carta** no canto do chat, por `/mensagens` ou pela aba **Mensagens** da janela Linkar no chat.
+- **Salvar**: escreva na caixa de baixo e clique em **Salvar** (ou aperte Enter). Cabem até 40 mensagens, e elas valem em todos os seus personagens.
+- **Usar**: clique na mensagem e escolha o canal (Região, Comércio, LFG, Guilda, Grupo ou Dizer): a caixa do chat abre com o texto pronto, é só apertar Enter. **Shift + clique** põe o texto na caixa de digitar que já estiver aberta. No mesmo menu tem **Editar** e **Apagar**.
+- Nada é enviado sozinho, para não virar spam nem dar punição. Também está na aba Chat do `/magrao`, botão "Mensagens salvas".
+
+### Mapa e seta
+- **Zepelim e navio da outra facção**: os portos da Aliança (Menethil, Auberdine, Theramore, Ventobravo, Vila Rut'theran, Costa Esquecida, Forte Plumaluna e Southshore) estavam sem facção e apareciam para a Horda como se desse para embarcar. Agora, para quem é Horda, eles ficam **cinza e avermelhados** e a dica avisa em vermelho **"Só da Aliança: a Horda não pode embarcar"**. Para quem é Aliança vale o contrário com os zepelins da Horda.
+- Marcar um desses portos como destino também mostra o aviso no chat. A seta e o caminho entre continentes nunca usam transporte da outra facção, e o zepelim/navio andando no mapa só aparece nas rotas que você pode usar.
+- Onde ajustar: aba **Mapa**, "Mostrar os da outra facção, apagados e com aviso". Desligado, eles somem do mapa.
+
+### Correções
+- **"A ação falhou devido a um AddOn" ao abrir o mapa em combate**: ao abrir, o jogo prepara os ícones do mapa (pontos de área, missões) de um jeito que fica proibido em combate depois que o addon mexeu no mapa, e o chat mostrava o erro. Agora, só durante o combate, o addon pula essa preparação dos ícones; quando o combate acaba tudo volta a ser como o jogo faz. Os ícones continuam aparecendo e não há nada para ligar.
+
 ## v1.3.12
 
 ### Janelas

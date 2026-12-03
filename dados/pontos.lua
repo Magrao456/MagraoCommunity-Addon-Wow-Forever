@@ -549,6 +549,7 @@ M.MapPOI = {
 		},
 		[1424] = {
 			{
+				faction = "Alliance",
 				foreverOnly = true,
 				name = "Southshore",
 				routes = {
@@ -603,6 +604,7 @@ M.MapPOI = {
 		},
 		[1437] = {
 			{
+				faction = "Alliance",
 				name = "Menethil Harbor",
 				routes = {
 					{
@@ -619,6 +621,7 @@ M.MapPOI = {
 				y = 0.5717,
 			},
 			{
+				faction = "Alliance",
 				name = "Menethil Harbor",
 				routes = {
 					{
@@ -632,6 +635,7 @@ M.MapPOI = {
 		},
 		[1438] = {
 			{
+				faction = "Alliance",
 				name = "Rut'theran Village",
 				routes = {
 					{
@@ -645,6 +649,7 @@ M.MapPOI = {
 		},
 		[1439] = {
 			{
+				faction = "Alliance",
 				name = "Auberdine",
 				routes = {
 					{
@@ -661,6 +666,7 @@ M.MapPOI = {
 				y = 0.4377,
 			},
 			{
+				faction = "Alliance",
 				foreverOnly = true,
 				name = "Auberdine",
 				routes = {
@@ -673,6 +679,7 @@ M.MapPOI = {
 				y = 0.4103,
 			},
 			{
+				faction = "Alliance",
 				name = "Auberdine",
 				routes = {
 					{
@@ -686,6 +693,7 @@ M.MapPOI = {
 		},
 		[1444] = {
 			{
+				faction = "Alliance",
 				name = "The Forgotten Coast",
 				routes = {
 					{
@@ -697,6 +705,7 @@ M.MapPOI = {
 				y = 0.428,
 			},
 			{
+				faction = "Alliance",
 				name = "Feathermoon Stronghold",
 				routes = {
 					{
@@ -710,6 +719,7 @@ M.MapPOI = {
 		},
 		[1445] = {
 			{
+				faction = "Alliance",
 				name = "Theramore Isle",
 				routes = {
 					{
@@ -738,6 +748,7 @@ M.MapPOI = {
 		},
 		[1453] = {
 			{
+				faction = "Alliance",
 				foreverOnly = true,
 				name = "Stormwind Harbor",
 				routes = {

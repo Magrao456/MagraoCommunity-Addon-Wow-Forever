@@ -15,7 +15,7 @@ local Mod = M:NewModule("mapa", T("Mapa"), {
 	busca = true, zoomBusca = true,
 	coords = true, niveis = true, nomesZonas = true, nomesVilas = true, botaoEu = true, bussola = true, esconderAreaAzul = true,
 	revelar = true, corRevelar = "AZUL", modoMapa = "TUDO", sombraMapa = 0.65, botaoModo = true,
-	voo = true, voosNomes = true, voosZonas = true, masmorras = true, portos = true, curandeiros = false, pedras = true,
+	voo = true, voosNomes = true, voosZonas = true, masmorras = true, portos = true, portosOutraFaccao = true, curandeiros = false, pedras = true,
 	servicos = true, learned = {}, tamanhoIcones = 1,
 	servicosTipo = { leilao = true, banco = true, estalagem = true, correio = true, reparo = true,
 		treinadorClasse = true, treinadorProf = false, estabulo = false },
@@ -80,6 +80,7 @@ Mod.options = {
 	{ type = "check", key = "voo", label = "Mestres de voo no mapa", tip = "Mostra os mestres de voo da sua facção e neutros." },
 	{ type = "check", key = "masmorras", label = "Entradas de masmorras (com faixa de nível)" },
 	{ type = "check", key = "portos", label = "Zepelins e navios (com destino)" },
+	{ type = "check", key = "portosOutraFaccao", label = "Mostrar os da outra facção, apagados e com aviso", indent = 20, requires = function() return Mod.db.portos end, tip = "O zepelim da Horda não leva Aliança, e o navio da Aliança não leva Horda. Ligado, eles aparecem cinza e avermelhados e a dica avisa. Desligado, somem do mapa." },
 	{ type = "check", key = "pedras", label = "Pedras de encontro" },
 	{ type = "check", key = "curandeiros", label = "Curandeiros espirituais" },
 	{ type = "check", key = "servicos", label = "Serviços das cidades (da sua facção)", tip = "Posições reais dos NPCs de serviço. Passe o mouse no ícone para ver o nome do NPC." },
@@ -637,8 +638,22 @@ function M.PlaceName(english)
 end
 
 local myFaction = UnitFactionGroup("player")
+-- a facção pode não estar pronta quando o arquivo carrega: pergunta de novo
+local function MyFaction()
+	local f = UnitFactionGroup("player")
+	if not M.IsSecret(f) and f then myFaction = f end
+	return myFaction
+end
 local playerClassFile = select(2, UnitClass("player"))
-local function FactionOK(f) return f == nil or f == "Neutral" or f == myFaction end
+local function FactionOK(f) return f == nil or f == "Neutral" or f == MyFaction() end
+
+-- porto da outra facção: aparece apagado e avisa, porque o jogador chega lá e não
+-- pode embarcar (o zepelim da Horda não leva Aliança, e o navio da Aliança não leva Horda)
+local function EnemyWarning(f)
+	if f == "Alliance" then return T("Só da Aliança: a Horda não pode embarcar.") end
+	return T("Só da Horda: a Aliança não pode embarcar.")
+end
+Mod.EnemyWarning = EnemyWarning
 
 -- junta as entradas que devem aparecer no mapa aberto
 local function CollectPOIs(mapID)
@@ -679,13 +694,15 @@ local function CollectPOIs(mapID)
 		end
 		if db.portos then
 			addFrom(src, data.piers and data.piers[src], project, function(e)
-				if not FactionOK(e.faction) then return nil end
+				local enemy = not FactionOK(e.faction) and e.faction or nil
+				if enemy and not db.portosOutraFaccao then return nil end
 				local dest = {}
 				for _, r in ipairs(e.routes or {}) do dest[#dest + 1] = M.PlaceName(r.dest) end
 				local kind = e.transport or "ship"
 				if e.iconStyle and ICONS[kind .. "_" .. e.iconStyle] then kind = kind .. "_" .. e.iconStyle end
 				local first = e.routes and e.routes[1]
-				return { kind = kind, pierMap = src, pierDest = first and first.mapID, size = project and 18 or 24, title = M.PlaceName(e.name),
+				return { kind = kind, pierMap = src, pierDest = not enemy and first and first.mapID or nil, size = project and 18 or 24, title = M.PlaceName(e.name),
+					enemy = enemy, warn = enemy and EnemyWarning(enemy) or nil,
 					sub = #dest > 0 and ((kind:find("zeppelin") and T("Zepelim para") or T("Navio para")) .. " " .. table.concat(dest, ", ")) or nil }
 			end)
 		end
@@ -806,6 +823,7 @@ local function AcquirePOI(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.data.title or "")
 		if self.data.sub and self.data.sub ~= self.data.title then GameTooltip:AddLine(self.data.sub, 0.85, 0.85, 0.85, true) end
+		if self.data.warn then GameTooltip:AddLine(self.data.warn, 1, 0.3, 0.3, true) end
 		self.hover = true
 		if self.data.pierDest and M.TransportPierLines then pcall(M.TransportPierLines, GameTooltip, self.data.pierMap, self.data.pierDest) end
 		if Mod.db.cliqueIcones and M.NavSet then
@@ -826,6 +844,7 @@ function Mod.TogglePOI(p)
 	if d.srcID and d.sx then wp = { mapID = d.srcID, x = d.sx, y = d.sy, label = d.title or T("Ponto no mapa") } end
 	local r = M.NavToggle(wp)
 	if r == "mark" and wp then M.Print("destino marcado: %s", wp.label) end
+	if r == "mark" and d.warn then M.Print("|cffff4d4d%s|r", d.warn) end
 	return true
 end
 
@@ -873,6 +892,9 @@ local function RefreshPOIs()
 		else
 			SetIcon(p.icon, d.kind)
 		end
+		-- outra facção: cinza e avermelhado
+		p.icon:SetDesaturated(d.enemy and true or false)
+		if d.enemy then p.icon:SetVertexColor(1, 0.45, 0.45) else p.icon:SetVertexColor(1, 1, 1) end
 		p:Show()
 	end
 end
@@ -2784,6 +2806,7 @@ local function MiniPin(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.d.title or "")
 		if self.d.sub and self.d.sub ~= self.d.title then GameTooltip:AddLine(self.d.sub, 0.85, 0.85, 0.85, true) end
+		if self.d.warn then GameTooltip:AddLine(self.d.warn, 1, 0.3, 0.3, true) end
 		GameTooltip:Show()
 	end)
 	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2823,6 +2846,8 @@ function MiniPins.Update()
 							else
 								SetIcon(p.icon, e.d.kind)
 							end
+							p.icon:SetDesaturated(e.d.enemy and true or false)
+							if e.d.enemy then p.icon:SetVertexColor(1, 0.45, 0.45) else p.icon:SetVertexColor(1, 1, 1) end
 						end
 						p:SetSize(size, size)
 						p:ClearAllPoints()
@@ -3384,6 +3409,52 @@ function Mod.PlayerCaveMap()
 	if mm and mm.active and mm.InstanceMap and mm.CurrentInstance and mm.CurrentInstance() then return mm.InstanceMap() end
 end
 
+-- Ícones do mapa em combate. O addon troca o mapa (SetMapID, mapa único, zoom) fora
+-- de combate e isso deixa os ícones do jogo "marcados" (taint). Abrindo o mapa em
+-- combate, o jogo prepara os ícones com SetPassThroughButtons e SetPropagateMouseClicks,
+-- que são proibidas para addon em combate: aparecia "A ação falhou devido a um AddOn"
+-- (visto pelo /magraobloqueio). Só durante o combate essas duas viram "não faz nada"
+-- em cada ícone; quando o combate acaba voltam a ser as do jogo. Elas só decidem se o
+-- clique no ícone passa para o mapa, então nada some da tela.
+local PinGuard = { patched = setmetatable({}, { __mode = "k" }) }
+local GUARDED = { "SetPassThroughButtons", "SetPropagateMouseClicks" }
+local function Noop() end
+local function Guard(pin)
+	if type(pin) ~= "table" or PinGuard.patched[pin] then return end
+	PinGuard.patched[pin] = true
+	for _, name in ipairs(GUARDED) do pin[name] = Noop end
+end
+function PinGuard.EachPin(fn)
+	if not (Map and type(Map.pinPools) == "table") then return end
+	for _, pool in pairs(Map.pinPools) do
+		if type(pool) == "table" then
+			-- ativos e guardados: o jogo reaproveita os guardados ao abrir o mapa
+			if pool.EnumerateActive then pcall(function() for a, b in pool:EnumerateActive() do fn(type(a) == "table" and a or b) end end) end
+			if pool.EnumerateInactive then pcall(function() for a, b in pool:EnumerateInactive() do fn(type(a) == "table" and a or b) end end) end
+			if type(pool.inactiveObjects) == "table" then
+				for a, b in pairs(pool.inactiveObjects) do fn(type(a) == "table" and a or b) end
+			end
+		end
+	end
+end
+function PinGuard.On() PinGuard.EachPin(Guard) end
+function PinGuard.Off()
+	for pin in pairs(PinGuard.patched) do
+		for _, name in ipairs(GUARDED) do pin[name] = nil end -- volta a função do jogo
+	end
+	wipe(PinGuard.patched)
+end
+function PinGuard.Setup()
+	M:On("PLAYER_REGEN_DISABLED", PinGuard.On)
+	M:On("PLAYER_REGEN_ENABLED", PinGuard.Off)
+	-- ícone novo criado em combate: protegido para as próximas vezes que for usado
+	if type(Map.AcquirePin) == "function" then
+		hooksecurefunc(Map, "AcquirePin", function() if InCombatLockdown() then PinGuard.On() end end)
+	end
+	if InCombatLockdown() then PinGuard.On() end
+end
+Mod.PinGuard = PinGuard
+
 local initialized = false
 local function InitMap()
 	if initialized then return true end
@@ -3395,6 +3466,7 @@ local function InitMap()
 		local ok, err = pcall(fn, ...)
 		if not ok then M.Print("|cffff4040mapa: falha em %s:|r %s", name, tostring(err)) end
 	end
+	Safe("icones em combate", PinGuard.Setup)
 	Safe("barra", CreateCoordsBar)
 	if Mod.db.busca then Safe("busca", CreateSearch) end
 	Safe("janela", SetupWindow)

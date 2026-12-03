@@ -14,7 +14,7 @@ local Mod = M:NewModule("chat", T("Chat"), {
 	enabled = true,
 	hora = "manter", classe = "manter", rodinha = "manter", fonte = 0, sumir = "manter",
 	nome = false, nomeSom = true, palavras = "",
-	linkar = true, botoes = true, canais = true, canaisVer = { geral = true, comercio = true, grupoProcura = true, guilda = true, grupo = true, dizer = true, gritar = false }, lembrar = false, texto = "", canal = "grupoProcura", minutos = 10,
+	linkar = true, mensagens = {}, botoes = true, canais = true, canaisVer = { geral = true, comercio = true, grupoProcura = true, guilda = true, grupo = true, dizer = true, gritar = false }, lembrar = false, texto = "", canal = "grupoProcura", minutos = 10,
 })
 Mod.description = T("Aparência do chat, copiar texto, aviso quando falam de você e um anúncio com lembrete, sempre com o seu clique.")
 
@@ -41,8 +41,10 @@ Mod.options = {
 	{ type = "check", key = "canaisVer.dizer", label = "Dizer", half = true, requires = function() return Mod.db.canais end },
 	{ type = "check", key = "canaisVer.gritar", label = "Gritar", half = true, requires = function() return Mod.db.canais end },
 	{ type = "check", key = "linkar", label = "Linkar item no chat: Alt + botão direito no item", tip = "Abre um menu para pôr o item na caixa de digitar ou direto num canal. Vale em bolsa, banco, equipamento e vendedor. O botão direito sozinho continua usando o item." },
+	{ type = "button", label = "Linkar missão ou item", func = function() Mod.ShowLinkWindow() end, tip = "Lista as missões do seu diário e os itens das bolsas e do equipamento, com busca. Clique num deles e escolha o canal. Também: /linkar ou o botão de pergaminho no canto do chat." },
+	{ type = "button", label = "Mensagens salvas", func = function() Mod.ShowLinkWindow("msg") end, tip = "Guarde textos que você usa sempre e mande com um clique, escolhendo o canal. Valem em todos os seus personagens. Também: /mensagens ou o botão de carta no canto do chat." },
 	{ type = "header", text = "Copiar" },
-	{ type = "check", key = "botoes", label = "Botões de copiar e anunciar no canto do chat" },
+	{ type = "check", key = "botoes", label = "Botões de copiar, linkar, mensagens e anunciar no canto do chat" },
 	{ type = "button", label = "Copiar o texto do chat", func = function() Mod.ShowCopy() end, tip = "Mostra o texto por cima do próprio chat, com os links no fim, para selecionar e copiar com Ctrl + C. Também: /copiar." },
 	{ type = "header", text = "Quando falam de você" },
 	{ type = "check", key = "nome", label = "Avisar quando escreverem o meu nome" },
@@ -202,7 +204,7 @@ function Mod.UpdateBar()
 	end
 	if not bar then
 		bar = CreateFrame("Frame", "MagraoChatBotoes", UIParent)
-		bar:SetSize(44, 20)
+		bar:SetSize(88, 20)
 		bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 4)
 		bar:SetFrameStrata("LOW")
 		local function Icon(n, tex, title, tip, fn)
@@ -226,7 +228,9 @@ function Mod.UpdateBar()
 			return b
 		end
 		bar.copy = Icon(1, "Interface\\Icons\\INV_Misc_Note_01", "Copiar o texto do chat", "Também: /copiar.", function() Mod.ShowCopy() end)
-		bar.say = Icon(2, "Interface\\Icons\\INV_Misc_Horn_01", "Anúncio", "Também: /anuncio.", function()
+		bar.link = Icon(2, "Interface\\Icons\\INV_Scroll_03", "Linkar missão ou item", "Escolha uma missão do diário ou um item e o canal. Também: /linkar.", function() Mod.ShowLinkWindow() end)
+		bar.msgs = Icon(3, "Interface\\Icons\\INV_Letter_15", "Mensagens salvas", "Seus textos prontos: clique num deles e escolha o canal. Também: /mensagens.", function() Mod.ShowLinkWindow("msg") end)
+		bar.say = Icon(4, "Interface\\Icons\\INV_Misc_Horn_01", "Anúncio", "Também: /anuncio.", function()
 			if Mod.win and Mod.win:IsShown() then Mod.win:Hide() else Mod.ShowAnnounce() end
 		end)
 	end
