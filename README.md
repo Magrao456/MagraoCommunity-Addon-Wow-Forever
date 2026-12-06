@@ -69,7 +69,7 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 - **Anunciar todos**: gire a rodinha e cada toque anuncia um item, pelo menor preço.
 
 ### Masmorras, grupo e chat
-- Cronômetro e lista de chefes (o mapa da masmorra precisa do DungeonJournal).
+- Mapa da masmorra e setinha de onde você está (o mapa precisa do DungeonJournal).
 - `/grupo` junta os pedidos de grupo do chat; aviso de raros e tesouros.
 - Copiar texto do chat, botões de canal e aviso quando falam de você.
 - `/tempo`: cronômetro, XP por hora e tempo para o próximo nível.

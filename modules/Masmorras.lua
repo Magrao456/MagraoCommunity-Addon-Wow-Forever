@@ -4,29 +4,26 @@
 -- Todos os direitos reservados. © Magrão Community
 -- ============================================================================
 -- Magrão Community Addon - Masmorras
--- Dentro de uma masmorra: cronômetro da corrida, lista de chefes (X vermelho
--- nos derrotados), nome de cada chefe sempre visível no mapa e o seu ponto no
--- mapa quando o jogo não mostra. Os chefes vêm do diário de masmorras do
--- próprio jogo; as mortes, dos avisos de chefe derrotado (ENCOUNTER_END/BOSS_KILL).
+-- Dentro de uma masmorra: o mapa dela (desenhado com as imagens do próprio
+-- jogo, lidas do addon DungeonJournal se ele estiver instalado) e a setinha de
+-- onde você está quando o jogo não desenha o seu ponto.
+-- Na 1.3.14 o cronômetro, a lista de chefes no canto do mapa, os nomes dos
+-- chefes no mapa do jogo e os avisos no chat saíram (o dono pediu: não
+-- funcionavam direito). As mortes de chefe continuam sendo contadas só para
+-- pôr o X nos chefes do mapa da masmorra.
 local _, M = ...
 local T = M.T
 
 local Mod = M:NewModule("masmorra", T("Masmorras"), {
 	enabled = true,
-	cronometro = true, painelMapa = true, chefesNoMapa = true, ondeEstou = true, avisarChat = true, mapaDJ = true,
+	ondeEstou = true, mapaDJ = true,
 }, { run = nil })
-Mod.description = T("Dentro de uma masmorra: cronômetro, lista de chefes com X nos derrotados, nome dos chefes no mapa e onde você está.")
+Mod.description = T("Dentro de uma masmorra: o mapa dela (com o DungeonJournal) e a setinha de onde você está.")
 
 Mod.options = {
-	{ type = "header", text = "Cronômetro" },
-	{ type = "check", key = "cronometro", label = "Janelinha com o tempo da masmorra e os chefes", tip = "Aparece ao entrar numa masmorra e conta o tempo até você derrotar o último chefe. Arraste para mover." },
-	{ type = "check", key = "avisarChat", label = "Avisar no chat: início, chefe derrotado e tempo final" },
 	{ type = "header", text = "Mapa da masmorra" },
-	{ type = "check", key = "painelMapa", label = "Lista de chefes e tempo no canto do mapa", tip = "No mapa da masmorra, mostra cada chefe; os derrotados ficam com um X vermelho." },
-	{ type = "check", key = "chefesNoMapa", label = "Nome dos chefes sempre visível no mapa (X nos derrotados)" },
 	{ type = "check", key = "mapaDJ", label = "Desenhar o mapa da masmorra com as imagens do jogo (precisa do DungeonJournal)", tip = "Dentro da masmorra o jogo não abre o mapa dela. Com o addon DungeonJournal instalado, o nosso mapa usa as imagens do próprio jogo para cada andar, com os chefes no lugar e o X nos derrotados." },
 	{ type = "check", key = "ondeEstou", label = "Mostrar onde você está no mapa da masmorra", tip = "Quando o jogo não desenha o seu ponto no mapa da masmorra, o addon desenha uma setinha no lugar." },
-	{ type = "button", label = "Recomeçar o cronômetro", func = function() Mod.NewRun(true) end },
 }
 
 -- Chefes das masmorras clássicas (para quando o diário do jogo não tem):
@@ -245,18 +242,10 @@ local function IsKilled(run, boss)
 end
 Mod.IsKilled = IsKilled
 
-local function Say(fmt, ...)
-	if Mod.db.avisarChat then M.Print(fmt, ...) end
-end
-
-function Mod.NewRun(manual)
+function Mod.NewRun()
 	local name, instID = CurrentInstance()
-	if not instID then
-		if manual then M.Print("entre numa masmorra para começar o cronômetro.") end
-		return
-	end
+	if not instID then return end
 	Mod.cdb.run = { id = instID, name = name, start = time(), killed = {}, order = {} }
-	Say("masmorra %s: cronômetro começou.", name or "?")
 	if Mod.Refresh then Mod.Refresh() end
 end
 
@@ -269,7 +258,6 @@ local function OnZone()
 		if fresh then Mod.NewRun() else run.left = nil end
 	elseif run and not run.left and not run.done then
 		run.left = time()
-		Say("saiu de %s com %s no cronômetro (volte em até 30 min para continuar).", run.name or "?", Clock(Elapsed(run)))
 	end
 	if Mod.Refresh then Mod.Refresh() end
 end
@@ -299,7 +287,6 @@ local function OnBossKilled(encounterID, name, npc)
 	if key ~= "" then run.killed[key] = true end
 	run.order = run.order or {}
 	run.order[#run.order + 1] = { name = name, t = Elapsed(run) }
-	Say("chefe derrotado: |cffffd100%s|r (%s).", name or "?", Clock(Elapsed(run)))
 	-- todos os chefes da lista derrotados: para o cronômetro
 	local list = Bosses()
 	if #list > 0 then
@@ -307,7 +294,6 @@ local function OnBossKilled(encounterID, name, npc)
 		for _, b in ipairs(list) do if not IsKilled(run, b) then all = false; break end end
 		if all then
 			run.done = time()
-			Say("|cff40ff40masmorra concluída em %s!|r", Clock(Elapsed(run)))
 		end
 	end
 	if Mod.Refresh then Mod.Refresh() end
@@ -362,87 +348,10 @@ end
 Mod.ScanPlates = ScanPlates
 
 ---------------------------------------------------------------------------
--- Janelinha do cronômetro
----------------------------------------------------------------------------
-local crono
-local function CreateCrono()
-	crono = CreateFrame("Frame", "MagraoMasmorraCrono", UIParent, "BackdropTemplate")
-	crono:SetSize(190, 46)
-	crono:SetFrameStrata("MEDIUM")
-	crono:SetClampedToScreen(true)
-	crono:SetMovable(true)
-	crono:EnableMouse(true)
-	crono:RegisterForDrag("LeftButton")
-	crono:SetScript("OnDragStart", crono.StartMoving)
-	crono:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		local p, _, rp, x, y = self:GetPoint()
-		Mod.db.posCrono = { p, rp, x, y }
-	end)
-	if crono.SetBackdrop then
-		crono:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-		crono:SetBackdropColor(0, 0, 0, 0.75)
-	end
-	local p = Mod.db.posCrono
-	if p then crono:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else crono:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -230, -100) end -- ao lado do minimapa, acima da janela da guia
-	crono.title = crono:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	crono.title:SetPoint("TOPLEFT", 8, -7)
-	crono.title:SetPoint("RIGHT", -8, 0)
-	crono.title:SetJustifyH("LEFT")
-	M.OneLine(crono.title)
-	crono.time = crono:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-	crono.time:SetPoint("BOTTOMLEFT", 8, 7)
-	crono.bosses = crono:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	crono.bosses:SetPoint("BOTTOMRIGHT", -8, 9)
-	crono:SetScript("OnEnter", function(self)
-		local run = Run()
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine(run and run.name or T("Masmorra"))
-		for _, b in ipairs(Bosses(C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))) do
-			if IsKilled(run, b) then GameTooltip:AddLine("|TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t " .. b.name, 0.6, 0.6, 0.6)
-			else GameTooltip:AddLine("|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:12|t " .. b.name, 1, 1, 1) end
-		end
-		for _, o in ipairs(run and run.order or {}) do GameTooltip:AddDoubleLine(o.name or "?", Clock(o.t), 0.8, 0.8, 0.8, 0.5, 1, 0.5) end
-		GameTooltip:AddLine(T("Arraste para mover"), 0.6, 0.6, 0.6)
-		GameTooltip:Show()
-	end)
-	crono:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	local acc = 0
-	crono:SetScript("OnUpdate", function(self, e)
-		acc = acc + (e or 0)
-		if acc < 0.5 then return end
-		acc = 0
-		Mod.UpdateCrono()
-	end)
-	crono:Hide()
-end
-
-local function BossCount(run)
-	local list = Bosses(C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
-	local dead = 0
-	for _, b in ipairs(list) do if IsKilled(run, b) then dead = dead + 1 end end
-	if #list == 0 then return #(run and run.order or {}), nil end
-	return dead, #list
-end
-Mod.BossCount = BossCount
-
-function Mod.UpdateCrono()
-	if not crono then return end
-	local run = Run()
-	local inside = CurrentInstance()
-	if not (Mod.db.cronometro and run and inside) then crono:Hide(); return end
-	crono.title:SetText(run.name or T("Masmorra"))
-	crono.time:SetText((run.done and "|cff40ff40" or "|cffffffff") .. Clock(Elapsed(run)) .. "|r")
-	local dead, total = BossCount(run)
-	crono.bosses:SetText((T("Chefes %s")):format(total and (dead .. "/" .. total) or tostring(dead)))
-	crono:Show()
-end
-
----------------------------------------------------------------------------
--- Mapa da masmorra: lista de chefes, nomes no mapa, X nos derrotados, você
+-- Mapa da masmorra e você nele
 ---------------------------------------------------------------------------
 local Map
-local panel, bossPins, decor, arrow = nil, {}, {}, nil
+local arrow, back
 
 local function Child() return Map and Map.ScrollContainer and Map.ScrollContainer.Child end
 
@@ -721,251 +630,6 @@ function Mod.UpdateView(force)
 	return true
 end
 
-local function CreatePanel()
-	panel = CreateFrame("Frame", nil, Map.ScrollContainer, "BackdropTemplate")
-	panel:SetPoint("TOPRIGHT", Map.ScrollContainer, "TOPRIGHT", -10, -40)
-	panel:SetSize(210, 40)
-	panel:SetFrameLevel(Map.ScrollContainer:GetFrameLevel() + 950)
-	if panel.SetBackdrop then
-		panel:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-		panel:SetBackdropColor(0, 0, 0, 0.7)
-	end
-	panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	panel.title:SetPoint("TOPLEFT", 8, -8)
-	panel.title:SetPoint("RIGHT", -8, 0)
-	panel.title:SetJustifyH("LEFT")
-	M.OneLine(panel.title)
-	panel.time = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	panel.time:SetPoint("TOPLEFT", panel.title, "BOTTOMLEFT", 0, -3)
-	panel.rows = {}
-	panel.dj = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-	panel.dj:SetSize(194, 22)
-	panel.dj:SetText(T("Abrir mapa no DungeonJournal"))
-	panel.dj:SetScript("OnClick", function()
-		local name, ns = DJDungeon(), DJ()
-		if name and ns and type(ns.OpenDungeonMap) == "function" then pcall(ns.OpenDungeonMap, name)
-		elseif _G.ForeverDungeonJournal_Toggle then pcall(_G.ForeverDungeonJournal_Toggle) end
-	end)
-	panel.dj:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine(T("O addon DungeonJournal tem mapas próprios das masmorras. Este botão abre o dele, da masmorra em que você está."), 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	panel.dj:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	panel.dj:Hide()
-	panel:Hide()
-end
-
-local function UpdatePanel(mapID)
-	if not panel then return end
-	local run = Run()
-	-- no mapa da masmorra; ou em qualquer mapa, se a masmorra não tem mapa no jogo
-	if not (Mod.db.painelMapa and CurrentInstance() and (IsDungeonMap(mapID) or not Mod.InstanceMap() or (view and view:IsShown()))) then panel:Hide(); return end
-	panel.title:SetText(run and run.name or T("Masmorra"))
-	panel.time:SetText(run and ((T("Tempo: %s")):format((run.done and "|cff40ff40" or "|cffffffff") .. Clock(Elapsed(run)) .. "|r")) or "")
-	local list = Bosses(mapID)
-	local y = -44
-	for i, b in ipairs(list) do
-		local r = panel.rows[i]
-		if not r then
-			r = CreateFrame("Frame", nil, panel)
-			r:SetSize(194, 16)
-			r.icon = r:CreateTexture(nil, "ARTWORK")
-			r.icon:SetSize(14, 14)
-			r.icon:SetPoint("LEFT")
-			r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-			r.text:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
-			r.text:SetPoint("RIGHT")
-			r.text:SetJustifyH("LEFT")
-			M.OneLine(r.text)
-			panel.rows[i] = r
-		end
-		local dead = IsKilled(run, b)
-		r.icon:SetTexture(dead and KILLED_X or BOSS_ICON)
-		r.text:SetText(dead and ("|cff8a8a8a" .. b.name .. "|r") or b.name)
-		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", 8, y)
-		r:Show()
-		y = y - 17
-	end
-	for i = #list + 1, #panel.rows do panel.rows[i]:Hide() end
-	if #list == 0 then
-		panel.rows[0] = panel.rows[0] or panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-		local n = #(run and run.order or {})
-		panel.rows[0]:SetText(n > 0 and (T("Chefes derrotados: %d")):format(n) or T("O diário do jogo não tem os chefes desta masmorra."))
-		panel.rows[0]:SetPoint("TOPLEFT", 8, y)
-		panel.rows[0]:SetWidth(194)
-		panel.rows[0]:SetJustifyH("LEFT")
-		panel.rows[0]:Show()
-		y = y - (panel.rows[0]:GetStringHeight() or 14) - 2
-	elseif panel.rows[0] then
-		panel.rows[0]:Hide()
-	end
-	-- perto de qual chefe (pelas placas de nome)
-	if not panel.near then
-		panel.near = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		panel.near:SetWidth(194)
-		panel.near:SetJustifyH("LEFT")
-	end
-	local nb = Mod.NearBoss()
-	if nb then
-		panel.near:SetText((T("Você está perto de: %s")):format("|cff40ff40" .. (nb.name or "?") .. "|r"))
-		panel.near:ClearAllPoints()
-		panel.near:SetPoint("TOPLEFT", 8, y - 4)
-		panel.near:Show()
-		y = y - 6 - (panel.near:GetStringHeight() or 14)
-	else
-		panel.near:Hide()
-	end
-	-- o jogo não diz onde você está (dentro de instância isso é bloqueado)
-	if not panel.noPos then
-		panel.noPos = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-		panel.noPos:SetWidth(194)
-		panel.noPos:SetJustifyH("LEFT")
-	end
-	if Mod.posKnown == false or not Mod.InstanceMap() then
-		panel.noPos:SetText(Mod.InstanceMap() and T("O jogo não informa onde você está dentro desta masmorra.") or T("O jogo não tem mapa desta masmorra."))
-		panel.noPos:ClearAllPoints()
-		panel.noPos:SetPoint("TOPLEFT", 8, y - 4)
-		panel.noPos:Show()
-		y = y - 6 - (panel.noPos:GetStringHeight() or 14)
-	else
-		panel.noPos:Hide()
-	end
-	if Mod.viewOff and DJData() then
-		panel.back = panel.back or CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-		panel.back:SetSize(194, 22)
-		panel.back:SetText(T("Ver o mapa da masmorra"))
-		panel.back:SetScript("OnClick", function() Mod.viewOff = nil; Mod.UpdateView(true) end)
-		panel.back:ClearAllPoints()
-		panel.back:SetPoint("TOPLEFT", 8, y - 6)
-		panel.back:Show()
-		y = y - 28
-	elseif panel.back then
-		panel.back:Hide()
-	end
-	if DJDungeon() then
-		panel.dj:ClearAllPoints()
-		panel.dj:SetPoint("TOPLEFT", 8, y - 6)
-		panel.dj:Show()
-		y = y - 32
-	else
-		panel.dj:Hide()
-	end
-	panel:SetHeight(-y + 8)
-	panel:Show()
-end
-
--- pinos de chefe: os do diário do jogo (se o mapa já os desenha, só enfeita)
-local function BossPin(i)
-	local p = bossPins[i]
-	if p then return p end
-	local c = Child()
-	p = CreateFrame("Frame", nil, c)
-	p:SetSize(22, 22)
-	p:EnableMouse(true)
-	if p.SetMouseClickEnabled then p:SetMouseClickEnabled(false) end
-	p.icon = p:CreateTexture(nil, "ARTWORK")
-	p.icon:SetAllPoints()
-	p.icon:SetTexture(BOSS_ICON)
-	p.x = p:CreateTexture(nil, "OVERLAY")
-	p.x:SetPoint("CENTER")
-	p.x:SetSize(20, 20)
-	p.x:SetTexture(KILLED_X)
-	p.label = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	local font = p.label:GetFont()
-	if font then p.label:SetFont(font, 11, "OUTLINE") end
-	p.label:SetPoint("TOP", p, "BOTTOM", 0, -1)
-	p:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(self.name or "")
-		GameTooltip:AddLine(self.dead and T("Derrotado nesta corrida") or T("Ainda não derrotado"), self.dead and 0.5 or 1, self.dead and 1 or 0.8, 0.5)
-		GameTooltip:Show()
-	end)
-	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	bossPins[i] = p
-	return p
-end
-
-local function Decor(i, parent)
-	local d = decor[i]
-	if not d then
-		d = {}
-		d.x = parent:CreateTexture(nil, "OVERLAY")
-		d.x:SetSize(22, 22)
-		d.x:SetTexture(KILLED_X)
-		d.label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		local font = d.label:GetFont()
-		if font then d.label:SetFont(font, 11, "OUTLINE") end
-		decor[i] = d
-	end
-	return d
-end
-
-local function NameOfEncounter(journalID)
-	if not (journalID and EJ_GetEncounterInfo) then return nil end
-	local ok, name, _, _, _, _, _, dungeonID = pcall(EJ_GetEncounterInfo, journalID)
-	if ok then return name, dungeonID end
-end
-
-local decorHolder
-local function UpdateBossPins(mapID)
-	for _, p in ipairs(bossPins) do p:Hide() end
-	for _, d in ipairs(decor) do d.x:Hide(); d.label:Hide() end
-	if not (Mod.db.chefesNoMapa and IsDungeonMap(mapID)) then return end
-	local run = Run()
-	local c = Child()
-	local placer = M.NewPlacer()
-	if not decorHolder then
-		decorHolder = CreateFrame("Frame", nil, Map.ScrollContainer)
-		decorHolder:SetAllPoints(Map.ScrollContainer)
-	end
-	decorHolder:SetFrameLevel(Map.ScrollContainer:GetFrameLevel() + 920)
-	-- 1) o mapa do jogo já tem os pinos dos chefes: põe o nome e o X neles
-	local n = 0
-	local pool = Map.pinPools and Map.pinPools.EncounterJournalPinTemplate
-	if pool and pool.EnumerateActive then
-		for pin in pool:EnumerateActive() do
-			local name, dungeonID = NameOfEncounter(pin.encounterID)
-			if name and pin:IsShown() then
-				n = n + 1
-				local d = Decor(n, decorHolder)
-				local dead = IsKilled(run, { name = name, journalID = pin.encounterID, dungeonID = dungeonID })
-				d.label:SetText((dead and "|cff8a8a8a" or "|cffffd100") .. name .. "|r")
-				M.PlaceLabel(placer, d.label, pin)
-				d.x:ClearAllPoints()
-				d.x:SetPoint("CENTER", pin, "CENTER")
-				d.x:SetShown(dead)
-			end
-		end
-	end
-	if n > 0 then return end
-	-- 2) senão, desenha os nossos pelas posições do diário do jogo
-	if not (C_EncounterJournal and C_EncounterJournal.GetEncountersOnMap) then return end
-	local ok, list = pcall(C_EncounterJournal.GetEncountersOnMap, mapID)
-	if not ok or type(list) ~= "table" then return end
-	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
-	if not s or s <= 0 then s = 1 end
-	for i, e in ipairs(list) do
-		local name, dungeonID = NameOfEncounter(e.encounterID)
-		if name and e.mapX and e.mapY then
-			local p = BossPin(i)
-			p:SetParent(c)
-			p:SetFrameLevel(c:GetFrameLevel() + 760)
-			p.name = name
-			p.dead = IsKilled(run, { name = name, journalID = e.encounterID, dungeonID = dungeonID })
-			p.x:SetShown(p.dead)
-			p.icon:SetDesaturated(p.dead)
-			p.label:SetText((p.dead and "|cff8a8a8a" or "|cffffd100") .. name .. "|r")
-			p:SetScale(1 / s)
-			p:ClearAllPoints()
-			p:SetPoint("CENTER", c, "TOPLEFT", e.mapX * w * s, -e.mapY * h * s)
-			p:Show()
-			M.PlaceLabel(placer, p.label, p)
-		end
-	end
-end
-
 -- você no mapa da masmorra, quando o jogo não desenha
 local function UpdateArrow(mapID)
 	if not arrow then
@@ -1010,16 +674,23 @@ function Mod.UpdateMap()
 	if not (Map and Map:IsShown()) then return end
 	pcall(Mod.UpdateView)
 	local mapID = Map:GetMapID()
-	pcall(UpdatePanel, mapID)
-	pcall(UpdateBossPins, mapID)
 	pcall(UpdateArrow, mapID)
+	-- "Ver o mapa do mundo" escondeu o mapa da masmorra: este botão traz de volta
+	-- (antes ficava na lista de chefes do canto, que saiu na 1.3.14)
+	if back then back:SetShown(Mod.viewOff and Mod.db.mapaDJ ~= false and DJData() and CurrentInstance() and true or false) end
 end
 
 local function InitMap()
 	if Map then return true end
 	if not (WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child) then return false end
 	Map = WorldMapFrame
-	CreatePanel()
+	back = CreateFrame("Button", nil, Map.ScrollContainer, "UIPanelButtonTemplate")
+	back:SetSize(180, 22)
+	back:SetPoint("TOPRIGHT", Map.ScrollContainer, "TOPRIGHT", -10, -40)
+	back:SetFrameLevel(Map.ScrollContainer:GetFrameLevel() + 950)
+	back:SetText(T("Ver o mapa da masmorra"))
+	back:SetScript("OnClick", function() Mod.viewOff = nil; Mod.UpdateView(true) end)
+	back:Hide()
 	Map:HookScript("OnShow", function() Mod.viewOff = nil end)
 	local acc = 0
 	local u = CreateFrame("Frame", nil, Map.ScrollContainer)
@@ -1034,7 +705,7 @@ end
 Mod.InitMap = InitMap
 
 -- para os testes e o /magraodiag
-function Mod.Parts() return panel, bossPins, arrow, decor end
+function Mod.Parts() return arrow, back end
 
 function Mod.Diag()
 	local name, instID = CurrentInstance()
@@ -1063,12 +734,10 @@ function Mod.Diag()
 end
 
 function Mod.Refresh()
-	Mod.UpdateCrono()
 	Mod.UpdateMap()
 end
 
 function Mod:OnLoad()
-	CreateCrono()
 	M:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, OnZone) end)
 	M:On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, OnZone) end)
 	M:On("ENCOUNTER_END", function(_, id, name, _, _, success)

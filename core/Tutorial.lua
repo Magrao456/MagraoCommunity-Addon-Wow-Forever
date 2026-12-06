@@ -80,11 +80,9 @@ local TUTORIALS = {
 		{ title = "Mortes do grupo", text = "Se alguém do seu grupo morrer, uma caveira com o nome dele fica no lugar, no mapa e no minimapa (longe, ela fica na borda do minimapa apontando a direção). Clique na caveira do mapa para pôr a seta até o corpo." },
 	} },
 	masmorra = { title = "Tutorial: Masmorras", steps = {
-		{ title = "Cronômetro", text = "Ao entrar numa masmorra, uma janelinha conta o tempo e quantos chefes você já derrotou. Morreu ou deu /reload? O tempo continua. Arraste a janelinha para mover." },
-		{ title = "Mapa da masmorra", text = "Aperte |cffffd100M|r dentro da masmorra: o mapa abre nela. No canto aparece a lista de chefes, com um |cffff4040X|r nos que você já derrotou.", action = A.map },
-		{ title = "Chefes no mapa", text = "O nome de cada chefe fica sempre visível no mapa, e o ícone ganha um |cffff4040X|r quando ele é derrotado." },
-		{ title = "Onde você está", text = "Se o jogo não desenhar o seu ponto no mapa da masmorra, o addon põe uma setinha onde você está." },
-		{ title = "Fim da masmorra", text = "Ao derrotar o último chefe, o cronômetro para e o chat mostra o tempo final. Saiu no meio? Volte em até 30 minutos e o tempo continua." },
+		{ title = "Mapa da masmorra", text = "Com o addon DungeonJournal instalado, aperte |cffffd100M|r dentro da masmorra: o mapa abre nela, desenhado com as imagens do próprio jogo, com os chefes no lugar e um |cffff4040X|r nos derrotados. Tem botão para cada andar.", action = A.map },
+		{ title = "Onde você está", text = "Se o jogo não desenhar o seu ponto no mapa da masmorra, o addon põe uma setinha onde você está, virada para onde você olha." },
+		{ title = "Mapa do mundo", text = "O botão |cffffd100Ver o mapa do mundo|r esconde o mapa da masmorra; |cffffd100Ver o mapa da masmorra|r, no canto, traz de volta." },
 	} },
 	raros = { title = "Tutorial: Raros", steps = {
 		{ title = "Aviso de raro", text = "Quando aparece um monstro raro ou um tesouro perto de você, o addon toca um som, mostra uma mensagem no meio da tela e escreve no chat onde ele está." },

@@ -45,6 +45,11 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.14" },
+	{ "t", "· Masmorras: aperte M dentro da masmorra para ver o mapa dela (com o addon DungeonJournal) e a setinha de onde você está." },
+	{ "t", "· Saíram o cronômetro, a lista de chefes no canto do mapa e os avisos no chat da masmorra, que não funcionavam direito." },
+	{ "t", "· Liga e desliga em /magrao > Masmorras. O /grupo e as entradas de masmorra no mapa continuam iguais." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.13" },
 	{ "t", "· Chat (novo): Linkar no chat. Clique no pergaminho no canto do chat ou digite /linkar." },
 	{ "t", "· Aba Missões: todas as missões do diário. Aba Itens: tudo das bolsas e o que você está vestindo. Tem busca." },
@@ -230,7 +235,7 @@ local TUDO = {
 	{ "h", "Treino" },
 	{ "t", "· Aba no grimório com as magias que você já pode aprender e todas as próximas, até o nível máximo." },
 	{ "h", "Masmorras" },
-	{ "t", "· Cronômetro, lista de chefes com X nos derrotados, mapa da masmorra e de qual chefe você está perto." },
+	{ "t", "· Mapa da masmorra com as imagens do jogo (precisa do DungeonJournal), com os chefes e X nos derrotados, e a setinha de onde você está." },
 	{ "h", "Raros e grupo" },
 	{ "t", "· Aviso de raros e tesouros perto de você, com botão para mirar." },
 	{ "t", "· |cffffd100/grupo|r: pedidos de grupo do chat numa janela, com filtros." },

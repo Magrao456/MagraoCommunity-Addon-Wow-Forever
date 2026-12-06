@@ -3,6 +3,15 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.14
+
+### Masmorras
+- **Mapa da masmorra e "onde você está" continuam**: dentro de uma masmorra, aperte **M** e o mapa abre nela, desenhado com as imagens do próprio jogo (precisa do addon **DungeonJournal** instalado), com um botão para cada andar, os chefes no lugar e um X vermelho nos que você já derrotou. Quando o jogo não desenha o seu ponto, o addon põe uma **setinha onde você está**, virada para onde você olha.
+- O botão **Ver o mapa do mundo** esconde o mapa da masmorra; o botão **Ver o mapa da masmorra**, no canto de cima do mapa, traz de volta (fechar e abrir o mapa também traz).
+- Onde liga/desliga: `/magrao` > **Masmorras**: "Desenhar o mapa da masmorra com as imagens do jogo" e "Mostrar onde você está no mapa da masmorra".
+- **Saíram** (não funcionavam direito): a janelinha do cronômetro da masmorra, a lista de chefes e tempo no canto do mapa, o nome dos chefes no mapa normal do jogo e os avisos no chat de início, chefe derrotado e tempo final.
+- **O que continua igual**: o `/grupo` (pedidos de grupo do chat, com filtro "Só masmorras do meu nível"), as entradas de masmorra no mapa com a faixa de nível (aba **Mapa**, "Entradas de masmorras") e a busca de masmorras no mapa.
+
 ## v1.3.13
 
 ### Chat
