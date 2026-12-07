@@ -103,7 +103,8 @@ local TUTORIALS = {
 		{ title = "Marcar", text = "Um clique no ícone põe a seta amarela até ele e abre os detalhes da missão. Outro clique no mesmo ícone desmarca." },
 		{ title = "No mundo", text = "Os monstros da missão ganham um ícone pequeno em cima da cabeça, e o tooltip deles mostra o seu progresso." },
 		{ title = "No minimapa", text = "Os mesmos ícones aparecem no minimapa, no lugar da área azul do jogo. Passe o mouse para ver a missão. Ligue, desligue e mude o tamanho nesta aba." },
-		{ title = "Só para entregar", text = "Aperte |cffffd100L|r e marque |cffffd100Só missões para entregar no mapa|r embaixo da lista de missões: o mapa fica só com os |cffffd100?|r das missões prontas. Desmarque para ver tudo de novo." },
+		{ title = "Rota de entrega", text = "Abra o mapa e clique em |cffffd100Rota de entrega|r, no canto do mapa (ou digite |cffffd100/entregar|r): a seta leva até a missão pronta mais perto e o chat diz com quem falar. Entregou, ela vai para a próxima." },
+		{ title = "Só para entregar", text = "Abra o mapa e clique em |cffffd100Só entregas|r, no canto do mapa: o mapa fica só com os |cffffd100?|r das missões prontas, grandes e brilhando. Clique de novo para ver tudo." },
 		{ title = "Ajustes", text = "Nesta aba você escolhe o que aparece (objetivos, entregas, missões novas, missões cinzas) e o tamanho dos ícones." },
 	} },
 	transportes = { title = "Tutorial: Zepelins e navios", steps = {

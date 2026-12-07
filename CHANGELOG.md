@@ -3,6 +3,22 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.16
+
+### Missões no mapa
+- **Rota de entrega** (novo): um clique e a seta vai te levando para entregar as missões prontas, sempre a **mais perto primeiro**. No chat ela diz certinho o que fazer: com quem falar, em que zona, a distância e qual missão entregar. Entregou, a seta passa sozinha para a próxima mais perto, até não sobrar nenhuma. Se a entrega for em outro continente, ela diz qual zepelim ou navio pegar.
+- **Como usar**: abra o mapa (**M**) e clique no botão **"Rota de entrega"** na coluna de botões do canto do mapa (junto com "Onde estou"); enquanto está ligada ele fica verde, "Rota de entrega: ligada". Ou digite **`/entregar`**. Também tem o botão "Rota de entrega (ligar/parar)" em `/magrao` > **Missões no mapa**.
+- **Para parar**: clique de novo no botão, digite `/entregar` de novo, ou marque outro lugar no mapa / apague a seta com o botão direito.
+- Enquanto a rota está ligada, a linha verde da guia some do mapa e fica só a laranja até a entrega (a seta da guia continua). Quando a rota acaba, a linha verde volta.
+- **Bolinha de moldura nos ícones, no estilo do jogo**: o **?** de entrega e os objetivos (caveira, bolsa e engrenagem) ficam dentro do mesmo botão redondo que o próprio jogo usa nas missões do mapa, com o **?** dourado do jogo. O **!** de missão nova usa a arte do jogo e fica solto, como no jogo. Onde liga/desliga: `/magrao` > **Missões no mapa**, "Bolinha de moldura nos ícones das missões".
+
+### Correções
+- **Ícones de missão duplicados**: o destino da seta de missão punha mais um "?" (o antigo, sem moldura) por cima do ícone que já estava no mapa. Agora o destino fica marcado só com o brilho do próprio jogo em volta do ícone.
+- Quando o próprio jogo também mostra o "?" de uma missão pronta, o dele some e fica só o do Magrão, para não ficar dois.
+- Várias missões para entregar no mesmo NPC viram um "?" só; passe o mouse para ver todas.
+- **Só as missões para entregar**: os **?** sumiam do mapa (principalmente no mapa do continente). Agora eles aparecem sempre e, nesse modo, ficam **bem maiores**, com o brilho do jogo piscando de leve e sem encolher com o mapa afastado, para achar fácil.
+- O modo agora liga e desliga num **botão no canto do mapa**, **"Só entregas"** (fica verde, "Só entregas: ligado"). A caixinha e o botão que ficavam embaixo da lista de missões saíram: tapavam a lista e confundiam.
+
 ## v1.3.15
 
 ### Masmorras

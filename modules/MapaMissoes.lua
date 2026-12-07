@@ -14,7 +14,7 @@ local Mod = M:NewModule("mapaMissoes", T("Missões no mapa"), {
 	objetivos = true, entregas = true, soEntregar = false, disponiveis = true, baixas = false, soPossiveis = true,
 	minimapa = true, areaAzulMini = true, tamMinimapa = 0.8,
 	placas = true, dicaUnidade = true,
-	tamMonster = 0.7, tamItem = 0.7, tamObject = 0.7, tamTurnin = 1, tamAvailable = 1, agrupar = true, longe = true,
+	tamMonster = 0.7, tamItem = 0.7, tamObject = 0.7, tamTurnin = 1, tamAvailable = 1, agrupar = true, longe = true, moldura = true,
 })
 Mod.description = T("Ícones das suas missões no mapa: objetivos, onde entregar e quem tem missão nova. Clique num ícone para marcar o caminho até ele.")
 
@@ -22,7 +22,9 @@ Mod.options = {
 	{ type = "header", text = "O que mostrar" },
 	{ type = "check", key = "objetivos", label = "Objetivos das missões (monstros, itens, objetos)", tip = "Cada objetivo que falta aparece onde ele fica e some quando você completa aquela parte." },
 	{ type = "check", key = "entregas", label = "Onde entregar as missões prontas (?)" },
-	{ type = "check", key = "soEntregar", label = "Só as missões para entregar", tip = "No mapa grande ficam só os (?) das missões prontas: somem os objetivos, as missões novas (!) e os números das missões que ainda faltam. Também liga e desliga na caixinha embaixo da lista de missões (tecla L)." },
+	{ type = "check", key = "soEntregar", label = "Só as missões para entregar", tip = "No mapa grande ficam só os (?) das missões prontas: somem os objetivos, as missões novas (!) e os números das missões que ainda faltam. Também liga e desliga no botão \"Só entregas\" no canto do mapa." },
+	{ type = "button", label = "Rota de entrega (ligar/parar)", tip = "A seta leva até a missão pronta mais perto e diz com quem falar. Entregou, ela vai sozinha para a próxima mais perto, até acabar. Também no botão \"Rota de entrega\" no canto do mapa ou com /entregar.", func = function() if M.ToggleTurnInRoute then M.ToggleTurnInRoute() end end },
+	{ type = "check", key = "moldura", label = "Bolinha de moldura nos ícones das missões", tip = "O botão redondo de missão do próprio jogo em volta do (?) de entrega e dos objetivos (caveira, bolsa, engrenagem). O (!) de missão nova fica solto, como no jogo." },
 	{ type = "check", key = "disponiveis", label = "Missões disponíveis para você (!)", tip = "Só as da sua facção, classe e nível, que você já pode pegar." },
 	{ type = "check", key = "soPossiveis", label = "Só as missões que você pode pegar agora", indent = 20, tip = "Esconde missões de NPC inimigo, de evento, de profissão ou reputação que você não tem, de nível máximo passado e as que já não dá para pegar por ter feito outra.", requires = function() return Mod.db.disponiveis end },
 	{ type = "check", key = "baixas", label = "Incluir missões de nível bem baixo (cinzas)", indent = 20, requires = function() return Mod.db.disponiveis end },
@@ -343,6 +345,8 @@ local OPT = { monster = "tamMonster", item = "tamItem", object = "tamObject", tu
 local HIT = 14
 local function SetPinSize(p, kind)
 	local sz = (SIZE[kind] or 16) * (Mod.db[OPT[kind] or ""] or 1)
+	-- "só para entregar": o "?" fica bem maior, para achar fácil até no continente
+	if kind == "turnin" and Mod.db.soEntregar then sz = sz * 1.4 end
 	p:SetSize(sz, sz)
 	p.size = sz
 	p.pad = math.max(0, (HIT - sz) / 2)
@@ -373,11 +377,16 @@ local function Acquire()
 	p.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
 	p.icon = p:CreateTexture(nil, "ARTWORK")
 	p.icon:SetAllPoints()
+	-- brilho em volta do "?" no modo "só para entregar" (pisca de leve)
+	p.glow = p:CreateTexture(nil, "BACKGROUND", nil, -2)
+	p.glow:SetPoint("CENTER")
+	p.glow:Hide()
 	p:SetScript("OnEnter", function(self)
 		local d = self.data
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		self.hover = true
 		GameTooltip:AddLine(d.title, 1, 0.82, 0)
+		for _, t in ipairs(self.more or {}) do GameTooltip:AddLine(t, 1, 0.82, 0) end
 		if (self.count or 1) > 1 then GameTooltip:AddLine((T("%d lugares aqui")):format(self.count), 0.75, 0.75, 0.75) end
 		if d.line then GameTooltip:AddLine(d.line, 1, 1, 1, true) end
 		if d.sub then GameTooltip:AddLine(d.sub, 0.75, 0.75, 0.75, true) end
@@ -394,22 +403,62 @@ local function Acquire()
 	return p
 end
 
-local RING = { monster = { 0.95, 0.25, 0.15 }, item = { 1, 0.82, 0.1 }, object = { 0.3, 0.65, 1 } }
-local function Style(p, kind)
-	local c = RING[kind]
+-- moldura no estilo do próprio jogo: o botão redondo de missão do mapa
+-- (o mesmo do "?" do jogo). As artes vêm do cliente; se faltarem, fica só o ícone
+local POI = { ring = "UI-QuestPoi-QuestNumber", turnin = "UI-QuestIcon-TurnIn-Normal", available = "QuestNormal" }
+local atlasOK = {}
+local function HasAtlas(name)
+	if atlasOK[name] == nil then
+		local get = C_Texture and C_Texture.GetAtlasInfo
+		local ok, info = false, nil
+		if type(get) == "function" then ok, info = pcall(get, name) end
+		atlasOK[name] = (ok and info ~= nil) and true or false
+	end
+	return atlasOK[name]
+end
+local function SetIcon(p, kind)
+	-- "?" e "!" com a arte do jogo; objetivos com o ícone de sempre
+	local atlas = POI[kind]
+	if atlas and p.icon.SetAtlas and HasAtlas(atlas) then
+		p.icon:SetAtlas(atlas)
+		return
+	end
 	p.icon:SetTexture(ICON[kind])
+	if kind == "monster" or kind == "turnin" or kind == "available" then p.icon:SetTexCoord(0, 1, 0, 1)
+	else p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+end
+local function Style(p, kind)
+	SetIcon(p, kind)
 	p.icon:SetDesaturated(false)
 	p.icon:SetVertexColor(1, 1, 1)
 	p.icon:ClearAllPoints()
-	if c then
-		-- só o ícone, sem anel nem borda
-		if p.ring then p.ring:Hide(); p.edge:Hide() end
-		p.icon:SetAllPoints()
-		if kind == "monster" then p.icon:SetTexCoord(0, 1, 0, 1) else p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+	if p.edge then p.edge:Hide() end
+	if p.glow then
+		local glow = kind == "turnin" and Mod.db.soEntregar and p.glow.SetAtlas and HasAtlas("UI-QuestPoi-InnerGlow")
+		if glow then
+			p.glow:SetAtlas("UI-QuestPoi-InnerGlow")
+			p.glow:SetBlendMode("ADD")
+			p.glow:SetSize((p.size or 20) * 2, (p.size or 20) * 2)
+		end
+		p.glow:SetShown(glow and true or false)
+	end
+	-- missão nova (!) fica solta, como no jogo; entrega e objetivos ganham o botão redondo
+	local framed = p.ring and kind ~= "available" and Mod.db.moldura ~= false and p.ring.SetAtlas and HasAtlas(POI.ring)
+	if framed then
+		p.ring:SetAtlas(POI.ring)
+		p.ring:SetVertexColor(1, 1, 1, 1)
+		p.ring:ClearAllPoints()
+		local o = (p.size or 16) * 0.15
+		p.ring:SetPoint("TOPLEFT", -o, o)
+		p.ring:SetPoint("BOTTOMRIGHT", o, -o)
+		p.ring:Show()
+		-- o "?" do jogo já é desenhado para caber no botão; os outros ficam menores no meio
+		local s = kind == "turnin" and 0 or (p.size or 16) * 0.2
+		p.icon:SetPoint("TOPLEFT", s, -s)
+		p.icon:SetPoint("BOTTOMRIGHT", -s, s)
 	else
-		if p.ring then p.ring:Hide(); p.edge:Hide() end
+		if p.ring then p.ring:Hide() end
 		p.icon:SetAllPoints()
-		p.icon:SetTexCoord(0, 1, 0, 1)
 	end
 end
 
@@ -420,6 +469,9 @@ local function Project(srcMap, x, y, shown)
 	local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, srcMap, shown)
 	if ok and l and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
 end
+
+local ourTurnIn = {} -- missões prontas que o Magrão desenhou no mapa aberto (o "?" do jogo delas sai)
+Mod.ourTurnIn = ourTurnIn
 
 local MAX = 700
 
@@ -435,8 +487,8 @@ local function AddPoints(sp, shown, isZoneShown, make)
 					d.x, d.y, d.mapID, d.srcX, d.srcY = x, y, map, pt[1], pt[2]
 					local p = Acquire()
 					p.data = d
-					Style(p, d.kind)
 					SetPinSize(p, d.kind)
+					Style(p, d.kind) -- depois do tamanho: a moldura usa o tamanho
 					p:Show()
 				end
 			end
@@ -447,6 +499,7 @@ end
 local function Refresh()
 	for i = 1, #pins do pins[i]:Hide() end
 	used, gen = 0, gen + 1
+	wipe(ourTurnIn)
 	if not (Mod.active and Map and Map:IsShown() and M.QuestDB) then return end
 	local shown = Map:GetMapID()
 	local info = shown and C_Map.GetMapInfo(shown)
@@ -474,6 +527,7 @@ local function Refresh()
 					for _, ref in ipairs(SplitRefs(q[5])) do
 						local sp = Spawns(ref[1], ref[2])
 						AddPoints(sp, shown, isZoneShown, function()
+							ourTurnIn[qid] = true
 							return { kind = "turnin", qid = qid, title = title, line = T("Pronta para entregar"), sub = sp.name }
 						end)
 					end
@@ -522,9 +576,9 @@ local function Refresh()
 				local p = Acquire()
 				p.data = { kind = "available", x = px, y = py, mapID = src, srcX = s[2], srcY = s[3],
 					title = Title(qid), line = (T("Nível %d")):format(q[1] or 0), sub = sp and sp.name }
+				SetPinSize(p, "available")
 				Style(p, "available")
 				if (q[1] or 0) > 0 and q[1] < level - 6 then p.icon:SetDesaturated(true) end
-				SetPinSize(p, "available")
 				p:Show()
 			end
 		end
@@ -572,6 +626,7 @@ function M.QuestPinClick()
 	return false
 end
 
+
 -- pontos do mesmo objetivo que ficariam um em cima do outro viram um só
 local function Group(w, h, s, k)
 	local byKey = {}
@@ -579,8 +634,20 @@ local function Group(w, h, s, k)
 		local p = pins[i]
 		local d = p.data
 		p.count = 1
+		p.more = nil
 		local show = true
-		if Mod.db.agrupar and d.kind ~= "turnin" and d.kind ~= "available" then
+		if d.kind == "turnin" then
+			-- várias missões para entregar no mesmo NPC: um "?" só, com todas na dica
+			local key = "turnin" .. (d.sub or "") .. tostring(d.mapID) .. ":" .. math.floor((d.srcX or 0) * 1000) .. ":" .. math.floor((d.srcY or 0) * 1000)
+			local r = byKey[key]
+			if r then
+				r.more = r.more or {}
+				r.more[#r.more + 1] = d.title
+				show = false
+			else
+				byKey[key] = p
+			end
+		elseif Mod.db.agrupar and d.kind ~= "available" then
 			local key = (d.qid or 0) .. d.kind .. (d.sub or "")
 			local reps = byKey[key]
 			if not reps then reps = {}; byKey[key] = reps end
@@ -624,7 +691,9 @@ local function Position(_, elapsed)
 		if not p.out then
 			local goal = anim and p.hover and 1.2 or 1
 			p.grow = M.MapEase and M.MapEase(p.grow or 1, goal, elapsed, 18) or goal
-			local z = k * p.grow
+			-- "só para entregar": o "?" não encolhe com o mapa afastado
+			local z = (p.data.kind == "turnin" and Mod.db.soEntregar and 1 or k) * p.grow
+			if p.glow and p.glow:IsShown() then p.glow:SetAlpha(0.55 + 0.45 * math.sin(GetTime() * 4)) end
 			p:SetAlpha(fade)
 			p:SetScale(z / s)
 			p:ClearAllPoints()
@@ -847,7 +916,7 @@ local function Init()
 		acc = 0
 		Mod.FilterGamePins()
 	end)
-	pcall(Mod.CreateTurnInCheck)
+	pcall(Mod.CreateTurnInButton)
 	return true
 end
 
@@ -859,14 +928,16 @@ function Mod.FilterGamePins()
 	if not (Map and Map.EnumeratePinsByTemplate) then return end
 	local want = Mod.active and Mod.db.soEntregar
 	local seen = {}
-	if want then
+	if Mod.active then
 		local ok, iter = pcall(Map.EnumeratePinsByTemplate, Map, "QuestPinTemplate")
 		if ok and iter then
 			for pin in iter do
 				local id = pin.questID
 				if type(id) == "number" and not M.IsSecret(id) then
 					local okc, done = pcall(C_QuestLog.IsComplete, id)
-					if okc and not M.IsSecret(done) and not done then
+					-- "só para entregar": some o das que faltam; e o "?" do jogo das
+					-- prontas que o Magrão já mostra (senão ficam dois "?" na mesma missão)
+					if okc and not M.IsSecret(done) and ((want and not done) or (done and ourTurnIn[id])) then
 						seen[pin] = true
 						if not hiddenPins[pin] then
 							hiddenPins[pin] = true
@@ -888,43 +959,41 @@ function Mod.FilterGamePins()
 	end
 end
 
--- caixinha embaixo da lista de missões (a que abre com L, ao lado do mapa)
-function Mod.CreateTurnInCheck()
-	local qf = QuestMapFrame
-	if not qf or Mod.turnInCheck then return end
-	local cb = CreateFrame("CheckButton", "MagraoSoEntregar", qf, "UICheckButtonTemplate")
-	cb:SetSize(22, 22)
-	cb:SetPoint("BOTTOMLEFT", qf, "BOTTOMLEFT", 6, 4)
-	cb:SetFrameLevel(qf:GetFrameLevel() + 50)
-	-- o texto do modelo muda de nome entre versões do jogo (Text, text ou global)
-	local label
-	for _, f in ipairs({ rawget(cb, "Text"), rawget(cb, "text"), _G["MagraoSoEntregarText"] }) do
-		if type(f) == "table" and f.SetText then label = f; break end
-	end
-	if not label then
-		label = cb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-	end
-	label:SetFontObject("GameFontNormalSmall")
-	label:SetText(T("Só missões para entregar no mapa"))
-	cb:SetHitRectInsets(0, -(label:GetStringWidth() + 4), 0, 0)
-	cb:SetScript("OnClick", function(self)
-		Mod.db.soEntregar = self:GetChecked() and true or false
-		PlaySound(856)
+-- dois botões no mapa, na coluna da esquerda (junto com "Onde estou"):
+-- "Só entregas" liga/desliga o modo só para entregar; "Rota de entrega" liga/para
+-- a rota (a lógica dela fica em DetalhesMissao). Ficavam embaixo da lista de
+-- missões, mas ali tapavam a lista e confundiam.
+local function MapButton(name, tip, onClick)
+	local b = CreateFrame("Button", name, Map, "UIPanelButtonTemplate")
+	b:SetSize(150, 22)
+	b:SetFrameStrata("HIGH")
+	b:SetFrameLevel(Map.ScrollContainer:GetFrameLevel() + 1000)
+	b:SetScript("OnClick", function() PlaySound(856); onClick() end)
+	M.MapTip(b, T(tip))
+	return b
+end
+function Mod.CreateTurnInButton()
+	if Mod.turnInButton or not Map then return end
+	local b = MapButton("MagraoMapaEntregas", "Mostra no mapa só onde entregar as missões prontas, com o ? grande e brilhando. Clique de novo para ver tudo.", function()
+		Mod.db.soEntregar = not Mod.db.soEntregar
 		Mod:OnOptionChanged("soEntregar")
 	end)
-	cb:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(T("Só missões para entregar no mapa"), 1, 0.82, 0)
-		GameTooltip:AddLine(T("O mapa mostra só onde entregar as missões prontas (?). Desmarque para ver tudo de novo."), 1, 1, 1, true)
-		GameTooltip:Show()
+	local r = MapButton("MagraoMapaRota", "A seta leva até a missão pronta mais perto e diz com quem falar. Entregou, ela vai sozinha para a próxima mais perto, até acabar. Clique de novo para parar. Também: /entregar", function()
+		if M.ToggleTurnInRoute then M.ToggleTurnInRoute() end
 	end)
-	cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	local function Sync() cb:SetChecked(Mod.db.soEntregar and true or false); cb:SetShown(Mod.active and true or false) end
-	cb:HookScript("OnShow", Sync)
-	qf:HookScript("OnShow", Sync)
-	Mod.turnInCheck = cb
-	Sync()
+	function Mod.UpdateTurnInButton()
+		local on = Mod.db.soEntregar
+		b:SetText(on and ("|cff40ff40" .. T("Só entregas: ligado") .. "|r") or T("Só entregas"))
+		b:SetShown(Mod.active and true or false)
+		local route = M.TurnInRouteActive and M.TurnInRouteActive()
+		r:SetText(route and ("|cff40ff40" .. T("Rota de entrega: ligada") .. "|r") or T("Rota de entrega"))
+		r:SetShown(Mod.active and true or false)
+		if M.LayoutMapButtons then M.LayoutMapButtons() end
+	end
+	M.OnTurnInRouteChanged = Mod.UpdateTurnInButton
+	Map:HookScript("OnShow", Mod.UpdateTurnInButton)
+	Mod.turnInButton, Mod.routeButton = b, r
+	Mod.UpdateTurnInButton()
 end
 
 ---------------------------------------------------------------------------
@@ -1102,7 +1171,7 @@ end
 function Mod:OnOptionChanged()
 	BuildWanted(); RefreshPlates(); Refresh(); Mini.dirty = true; Mini.HideBlob()
 	Mod.FilterGamePins()
-	if Mod.turnInCheck then Mod.turnInCheck:SetChecked(Mod.db.soEntregar and true or false) end
+	if Mod.UpdateTurnInButton then Mod.UpdateTurnInButton() end
 end
 
 function Mod:OnLoad()

@@ -203,7 +203,15 @@ local function SameSpot(a, b)
 	return a and b and a.mapID == b.mapID and math.abs((a.x or 0) - (b.x or 0)) < 1e-4 and math.abs((a.y or 0) - (b.y or 0)) < 1e-4
 end
 
-function M.StopFollowQuest(silent)
+local route = { on = false } -- rota de entrega (mais abaixo)
+
+function M.StopFollowQuest(silent, keepRoute)
+	-- qualquer parada que não seja "entregou a missão" também para a rota de entrega
+	if route.on and not keepRoute then
+		route.on = false
+		M.Print(T("Rota de entrega parada."))
+		if M.OnTurnInRouteChanged then M.OnTurnInRouteChanged() end
+	end
 	local id = Following()
 	if not id then return end
 	CharDB().seguirMissao = nil
@@ -218,8 +226,9 @@ local function UpdateFollow(announce, explicit)
 	local id = Following()
 	if not id then return end
 	if not LogIndex(id) then
-		-- entregou ou abandonou
-		M.StopFollowQuest(true)
+		-- entregou ou abandonou: na rota de entrega, vai para a próxima
+		M.StopFollowQuest(true, route.on)
+		if route.on and M.TurnInRouteNext then C_Timer.After(0.3, M.TurnInRouteNext) end
 		return
 	end
 	if M.NavGetEntry and M.NavGetEntry("corpo") then return end -- morto: a seta está no corpo, espera
@@ -261,20 +270,102 @@ if M.NavOnChange then
 			follow.last = cur -- a seta voltou para a missão (reviveu)
 			return
 		end
+		-- a seta sumiu porque a missão foi entregue: na rota de entrega, segue para a próxima
+		if route.on and not LogIndex(Following()) then
+			M.StopFollowQuest(true, true)
+			C_Timer.After(0.3, M.TurnInRouteNext)
+			return
+		end
 		M.StopFollowQuest(true)
 	end)
 end
 
-function M.FollowQuest(id)
+function M.FollowQuest(id, quiet)
 	if not id or not LogIndex(id) then return false end
 	CharDB().seguirMissao = id
 	follow.last, follow.point = nil, nil
 	Watch(id)
 	if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID, id) end
-	UpdateFollow(true, true)
+	UpdateFollow(not quiet, true)
 	if win and win:IsShown() then Fill() end
 	return true
 end
+
+---------------------------------------------------------------------------
+-- Rota de entrega: a seta vai até a missão pronta com entrega mais perto;
+-- entregou, vai sozinha para a próxima mais perto, até acabar. Usa o mesmo
+-- "seguir missão" (que já cuida de morte, troca de continente etc.)
+---------------------------------------------------------------------------
+local function ReadyQuests()
+	local list = {}
+	local n = C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries() or 0
+	for i = 1, n do
+		local info = C_QuestLog.GetInfo and C_QuestLog.GetInfo(i)
+		local id = info and not info.isHeader and info.questID
+		if id and id > 0 and IsComplete(id, info) then list[#list + 1] = id end
+	end
+	return list
+end
+
+-- distância em jardas até o ponto; outro continente conta como "bem longe"
+local FAR = 1e7
+local function Distance(p)
+	local px, py, inst = M.SafeWorld("player")
+	local wx, wy, winst
+	if M.MapToWorld then wx, wy, winst = M.MapToWorld(p.mapID, p.x, p.y) end
+	if not (px and wx) then return FAR * 2 end
+	local d = math.sqrt((wx - px) ^ 2 + (wy - py) ^ 2)
+	if winst ~= inst then d = d + FAR end
+	return d
+end
+
+function M.TurnInRouteActive() return route.on end
+
+function M.TurnInRouteNext()
+	if not route.on then return end
+	-- chamada repetida (entrega avisa por dois caminhos): já está indo para uma
+	local cur = Following()
+	if cur and cur == route.id and LogIndex(cur) then return end
+	local best, bestD, bestP, total, unknown = nil, nil, nil, 0, 0
+	for _, id in ipairs(ReadyQuests()) do
+		local p = M.QuestTurnInPoint and M.QuestTurnInPoint(id)
+		if p then
+			total = total + 1
+			local d = Distance(p)
+			if not bestD or d < bestD then best, bestD, bestP = id, d, p end
+		else
+			unknown = unknown + 1
+		end
+	end
+	if not best then
+		route.on = false
+		if unknown > 0 then M.Print(T("Rota de entrega: não sei onde entregar as missões prontas que faltam (%d)."), unknown)
+		else M.Print(T("Rota de entrega terminada: nenhuma missão pronta para entregar.")) end
+		if M.OnTurnInRouteChanged then M.OnTurnInRouteChanged() end
+		return
+	end
+	route.id = best
+	M.FollowQuest(best, true)
+	-- o que fazer, bem explicado: com quem falar, qual missão e onde fica
+	local npc = (bestP.label or ""):match("^(.-) · ") or ""
+	local zone = C_Map.GetMapInfo and C_Map.GetMapInfo(bestP.mapID)
+	zone = zone and zone.name or "?"
+	local dist = bestD < FAR and (" (" .. M.FormatDistance(bestD) .. ")") or ""
+	M.Print(T("Rota de entrega (%d pronta(s)): vá até %s em %s%s e entregue \"%s\"."), total, npc ~= "" and npc or T("o NPC"), zone, dist, Title(best, Info(best)))
+	if M.OnTurnInRouteChanged then M.OnTurnInRouteChanged() end
+end
+
+-- liga/desliga (botão no mapa, /entregar e botão nas opções)
+function M.ToggleTurnInRoute()
+	if route.on then
+		M.StopFollowQuest(true) -- também para a rota e avisa
+		return
+	end
+	route.on = true
+	M.TurnInRouteNext()
+end
+SLASH_MAGRAOENTREGAR1 = "/entregar"
+SlashCmdList.MAGRAOENTREGAR = function() M.ToggleTurnInRoute() end
 
 -- objetivos mudam: confere de novo (meio segundo depois, junta vários eventos)
 local followFrame = CreateFrame("Frame")

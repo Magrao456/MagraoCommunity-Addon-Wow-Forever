@@ -621,6 +621,9 @@ local function DrawLine()
 	local mainE = current
 	local own = Personal()
 	if own and mainE == own then mainE = nil end
+	-- rota de entrega ligada: só a linha laranja até a entrega (a verde da guia
+	-- junto confundia). A seta da guia continua; a linha volta quando a rota acaba
+	if own and M.TurnInRouteActive and M.TurnInRouteActive() then mainE = nil end
 	return DrawOne(lines.main, mainE) + DrawOne(lines.pessoal, own)
 end
 Mod.DrawLine = DrawLine
@@ -628,6 +631,12 @@ function Mod.DotCount() return lines.main.used + lines.pessoal.used end
 
 -- marcadores no mapa: marcação pessoal (setinha amarela) e destino de missão
 local markers = {}
+local function HasAtlas(name)
+	local get = C_Texture and C_Texture.GetAtlasInfo
+	if type(get) ~= "function" then return false end
+	local ok, info = pcall(get, name)
+	return ok and info ~= nil
+end
 local function CreateMarker(source)
 	local c = Child()
 	local big = source == "manual"
@@ -646,6 +655,12 @@ local function CreateMarker(source)
 		if m.icon.SetDesaturated then m.icon:SetDesaturated(true) end
 		m.icon:SetVertexColor(1, 0.85, 0.1)
 		m.icon:SetRotation(math.pi)
+	elseif source == "quest" and m.icon.SetAtlas and HasAtlas("UI-QuestPoi-InnerGlow") then
+		-- destino da missão: só o brilho do jogo em volta do ícone que já está no
+		-- mapa. Antes punha outro "?" por cima e o mapa ficava com ícone duplicado
+		m:SetSize(34, 34)
+		m.icon:SetAtlas("UI-QuestPoi-InnerGlow")
+		m.icon:SetBlendMode("ADD")
 	else
 		m.icon:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
 	end

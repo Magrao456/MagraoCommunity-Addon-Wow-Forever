@@ -45,6 +45,14 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.16" },
+	{ "t", "· Rota de entrega (novo): abra o mapa e clique em \"Rota de entrega\" no canto do mapa, ou digite /entregar." },
+	{ "t", "· A seta leva até a missão pronta mais perto e o chat diz com quem falar, onde e qual missão entregar." },
+	{ "t", "· Entregou, a seta vai sozinha para a próxima mais perto, até acabar. Clique de novo para parar." },
+	{ "t", "· Os ícones das missões no mapa voltaram a ter a bolinha de moldura (liga e desliga em /magrao > Missões no mapa)." },
+	{ "t", "· Correção: acabaram os \"?\" duplicados no mapa. Várias missões no mesmo NPC viram um \"?\" só." },
+	{ "t", "· Só entregas: agora é um botão no canto do mapa, e os (?) aparecem grandes e brilhando, até no continente." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.15" },
 	{ "t", "· Masmorras: o mapa do Magrão não cobre mais o mapa do DungeonJournal, que mostra a bolinha de onde você está." },
 	{ "t", "· Missões no mapa (novo): aperte L e marque \"Só missões para entregar no mapa\" embaixo da lista. O mapa mostra só os (?) das prontas." },
@@ -201,7 +209,8 @@ local TUDO = {
 	{ "h", "Missões no mapa" },
 	{ "t", "· Onde ficam os objetivos que faltam, onde entregar (?) e quem tem missão nova (!)." },
 	{ "t", "· Clique num ícone para marcar o caminho até ele." },
-	{ "t", "· Caixinha \"Só missões para entregar no mapa\" embaixo da lista de missões (L)." },
+	{ "t", "· Botão \"Só entregas\" no canto do mapa: só os (?) das missões prontas, grandes e brilhando." },
+	{ "t", "· Rota de entrega: a seta leva às missões prontas, da mais perto para a mais longe (botão no canto do mapa ou /entregar)." },
 	{ "t", "· Os ícones das missões também no minimapa, sem a área azul." },
 	{ "t", "· /magraobloqueio mostra qual addon causou uma ação bloqueada." },
 	{ "h", "Navegação" },

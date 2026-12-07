@@ -120,7 +120,7 @@ function M.LayoutMapButtons()
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if not sc then return end
 	local list, width = {}, 80
-	for _, name in ipairs({ "MagraoMapaEuBotao", "MagraoMapaModo", "MagraoNavGroupButton", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
+	for _, name in ipairs({ "MagraoMapaEuBotao", "MagraoMapaModo", "MagraoNavGroupButton", "MagraoMapaEntregas", "MagraoMapaRota", "MagraoMapaCompartilhar", "MagraoMapaAbandonar" }) do
 		local b = _G[name]
 		if b and b:IsShown() then
 			list[#list + 1] = b
