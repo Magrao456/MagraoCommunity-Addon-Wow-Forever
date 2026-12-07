@@ -518,7 +518,14 @@ function Mod.UpdateView(force)
 	local journal = _G.ForeverDungeonJournalFrame
 	local djPanel = journal and journal.dungeonMapPanel
 	if djPanel and djPanel:IsVisible() and djPanel:GetParent() == Map.ScrollContainer then want = false end
-	if not want then
+	-- versões novas do DungeonJournal põem o mapa dele por cima do mapa do jogo
+	-- (numa moldura própria, não no ScrollContainer) e desenham ali a bolinha de
+	-- onde você está: o nosso desenho ficaria por cima e esconderia a bolinha
+	local ns = DJ()
+	if ns and type(ns.IsWorldMapOverlayAttached) == "function" then
+		local ok, on = pcall(ns.IsWorldMapOverlayAttached)
+		if ok and on then want = false end
+	end	if not want then
 		if view then view:Hide() end
 		return false
 	end
@@ -728,9 +735,92 @@ function Mod.Diag()
 		local locked = cur and ns.IsDungeonMapLocked and select(2, pcall(ns.IsDungeonMapLocked, cur))
 		local rpg = ns.IsRPGMode and select(2, pcall(ns.IsRPGMode))
 		M.Print("diag DungeonJournal: ele acha %s, nós achamos %s, andares %s, mapa trancado %s, modo RPG %s, mapa no mapa-múndi %s, nosso desenho %s",
-			tostring(cur), tostring(DJDungeon()), tostring(DJData() and #DJData().floors), tostring(locked), tostring(rpg),
+			tostring(cur), tostring((DJDungeon())), tostring(DJData() and #DJData().floors), tostring(locked), tostring(rpg),
 			tostring(not (ForeverDungeonJournalDB and ForeverDungeonJournalDB.worldMapOverlay == false)), tostring(view and view:IsShown()))
+		Mod.DiagDot(ns, cur)
 	end
+end
+
+-- A bolinha de "onde você está" é do DungeonJournal: dentro da masmorra o jogo
+-- não dá a posição, então ele mede a distância até vários mestres de voo
+-- (C_SuperTrack + C_Navigation) e calcula. Aqui só conferimos cada condição
+-- dele, para saber no jogo por que a bolinha não aparece. Não mexe em nada.
+function Mod.DiagDot(ns, cur)
+	local can = type(C_SuperTrack) == "table" and type(C_SuperTrack.SetSuperTrackedMapPin) == "function"
+		and type(C_Navigation) == "table" and type(C_Navigation.GetDistance) == "function"
+	local dist
+	if can then
+		local ok, d = pcall(C_Navigation.GetDistance)
+		if ok and not M.IsSecret(d) then dist = d elseif ok then dist = "secreto" end
+	end
+	local known = cur and ns.DungeonPosHas and select(2, pcall(ns.DungeonPosHas, cur))
+	local journal = _G.ForeverDungeonJournalFrame
+	local holder = journal and journal.dungeonMapArtHolder
+	local dotState = "não existe"
+	if holder and holder.GetChildren then
+		for _, c in ipairs({ holder:GetChildren() }) do
+			if c.edge and c.fill then dotState = c:IsShown() and ("visível, transparência " .. tostring(c:GetAlpha())) or "escondida"; break end
+		end
+	end
+	local qd = QuestMapFrame and QuestMapFrame.DetailsFrame and QuestMapFrame.DetailsFrame:IsShown()
+	M.Print("diag bolinha: dentro de instância %s, jogo deixa medir %s, distância agora %s, masmorra medida pelo DJ %s, mapa do DJ visível %s, detalhes de missão abertos %s, bolinha %s",
+		tostring(IsInInstance and IsInInstance()), tostring(can), tostring(dist), tostring(known),
+		tostring(holder and holder:IsVisible()), tostring(qd), dotState)
+	Mod.ProbeDistance()
+end
+
+-- Teste da medição (/magraodiag e /magraobolinha): mira, um de cada vez, três
+-- mestres de voo que o DungeonJournal usa (Bloodhoof, Grom'gol, Moonglade...),
+-- lê a distância até cada um e devolve o destino que estava antes. Diz se o
+-- jogo deixa medir dentro da masmorra: sem isso a bolinha dele não tem como
+-- aparecer. O resultado sai no chat e no meio da tela (fácil de ver no print).
+local PROBE_NODES = { 26, 38, 41 }
+function Mod.ProbeDistance(onScreen)
+	local ST, NAV = C_SuperTrack, C_Navigation
+	local function Say(text, r, g, b)
+		M.Print("diag medição: %s", text)
+		if onScreen and RaidNotice_AddMessage and RaidWarningFrame then
+			pcall(RaidNotice_AddMessage, RaidWarningFrame, text, { r = r or 1, g = g or 0.82, b = b or 0 })
+		end
+	end
+	if not (type(ST) == "table" and ST.SetSuperTrackedMapPin and type(NAV) == "table" and NAV.GetDistance) then
+		Say(T("o jogo não tem o que é preciso para medir (bolinha impossível)."), 1, 0.3, 0.3)
+		return
+	end
+	if InCombatLockdown() then Say(T("saia do combate para testar."), 1, 0.3, 0.3) return end
+	local kept = {}
+	if ST.GetSuperTrackedMapPin then local ok, k, id = pcall(ST.GetSuperTrackedMapPin); if ok then kept.kind, kept.id = k, id end end
+	if ST.GetSuperTrackedQuestID then local ok, q = pcall(ST.GetSuperTrackedQuestID); if ok then kept.quest = q end end
+	if ST.IsSuperTrackingUserWaypoint then local ok, on = pcall(ST.IsSuperTrackingUserWaypoint); if ok then kept.waypoint = on end end
+	local kind = (Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode) or 2
+	local read, got = {}, 0
+	local function GiveBack()
+		if ST.ClearSuperTrackedMapPin then pcall(ST.ClearSuperTrackedMapPin) end
+		if kept.kind and kept.id then pcall(ST.SetSuperTrackedMapPin, kept.kind, kept.id) end
+		if kept.quest and kept.quest ~= 0 and ST.SetSuperTrackedQuestID then pcall(ST.SetSuperTrackedQuestID, kept.quest) end
+		if kept.waypoint and ST.SetSuperTrackedUserWaypoint then pcall(ST.SetSuperTrackedUserWaypoint, true) end
+	end
+	local function Step(i)
+		if i > #PROBE_NODES then
+			GiveBack()
+			if got > 0 then
+				Say((T("o jogo DEIXA medir (%d de %d): %s")):format(got, #PROBE_NODES, table.concat(read, ", ")), 0.3, 1, 0.3)
+			else
+				Say((T("o jogo BLOQUEIA a medição aqui (%s)")):format(table.concat(read, ", ")), 1, 0.3, 0.3)
+			end
+			return
+		end
+		pcall(ST.SetSuperTrackedMapPin, kind, PROBE_NODES[i])
+		C_Timer.After(1.2, function()
+			local ok, d = pcall(NAV.GetDistance)
+			if not ok then read[#read + 1] = "erro"
+			elseif M.IsSecret(d) then read[#read + 1] = T("secreta")
+			elseif type(d) == "number" and d > 0 then read[#read + 1] = tostring(math.floor(d)); got = got + 1
+			else read[#read + 1] = tostring(d) end
+			Step(i + 1)
+		end)
+	end
+	Step(1)
 end
 
 function Mod.Refresh()
@@ -738,6 +828,9 @@ function Mod.Refresh()
 end
 
 function Mod:OnLoad()
+	-- /magraobolinha: só o teste da medição, com o resultado no meio da tela
+	SLASH_MAGRAOBOLINHA1 = "/magraobolinha"
+	SlashCmdList.MAGRAOBOLINHA = function() Mod.ProbeDistance(true) end
 	M:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, OnZone) end)
 	M:On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, OnZone) end)
 	M:On("ENCOUNTER_END", function(_, id, name, _, _, success)

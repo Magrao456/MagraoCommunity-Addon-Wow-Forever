@@ -3,6 +3,22 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.15
+
+### Masmorras
+- **A bolinha de onde você está não fica mais escondida**: dentro da masmorra, o DungeonJournal põe o mapa dele por cima do mapa do jogo e desenha ali a bolinha de onde você está (nas masmorras que ele já conhece). O mapa da masmorra do Magrão podia ficar por cima e esconder essa bolinha; agora, quando o mapa do DungeonJournal está aberto no mapa do jogo, o do Magrão sai da frente.
+- O mapa do Magrão continua aparecendo quando o mapa do DungeonJournal não está no mapa do jogo. Onde liga/desliga: `/magrao` > **Masmorras**.
+- **`/magraobolinha`** (novo): dentro da masmorra, fora de combate, testa em uns 4 segundos se o jogo deixa medir a sua posição (distância até três mestres de voo, como o DungeonJournal faz) e mostra no meio da tela "o jogo DEIXA medir" ou "o jogo BLOQUEIA". Depois devolve o destino/missão que você tinha antes.
+- **Bolinha não aparece?** Dentro da masmorra, abra o mapa, espere uns 10 segundos e digite `/magraodiag`: a linha "diag bolinha" mostra se o DungeonJournal conhece aquela masmorra, se o mapa dele está aberto e se a bolinha existe; 1,5 segundo depois, a linha "diag medição" testa se o jogo deixa medir a distância até um mestre de voo (é assim que o DungeonJournal acha você) e devolve o destino que você tinha antes.
+
+### Missões no mapa
+- **Só as missões para entregar** (novo): deixa no mapa só os **(?)** das missões prontas, para você ir entregando tudo de uma vez sem a bagunça dos outros ícones. Somem os objetivos (caveira, bolsa, engrenagem), as missões novas **(!)** e os números que o próprio jogo põe nas missões que ainda faltam.
+- **Como usar**: aperte **L** (ou abra o mapa) e marque a caixinha **"Só missões para entregar no mapa"** embaixo da lista de missões. Desmarque para ver tudo de novo.
+- Também liga/desliga em `/magrao` > **Missões no mapa**, opção "Só as missões para entregar". Vale para o mapa grande; o minimapa continua igual.
+
+### Correções
+- **Janela de Troca**: ao entrar no jogo aparecia no chat "não deu para preparar a janela TradeFrame ... forbidden object". Uma parte da janela de Troca é protegida pelo jogo e o addon tentava ler a camada dela para pôr o cantinho de aumentar por cima. Agora ele pula as partes protegidas, a mensagem não aparece mais e a janela de Troca volta a poder ser arrastada e aumentada (aba **Janelas** do `/magrao`).
+
 ## v1.3.14
 
 ### Masmorras

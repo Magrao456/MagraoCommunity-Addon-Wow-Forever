@@ -151,8 +151,13 @@ local function Topo(f, skip)
 	local lvl = f:GetFrameLevel() or 1
 	if f.GetChildren then
 		for _, c in ipairs({ f:GetChildren() }) do
-			local cl = c ~= skip and c.GetFrameLevel and c:GetFrameLevel()
-			if type(cl) == "number" and cl > lvl then lvl = cl end
+			-- partes protegidas pelo jogo (como na janela de Troca) dão erro só de
+			-- perguntar a camada ("forbidden object"): pula essas
+			local forbidden = c.IsForbidden and c:IsForbidden()
+			if c ~= skip and not forbidden and c.GetFrameLevel then
+				local ok, cl = pcall(c.GetFrameLevel, c)
+				if ok and type(cl) == "number" and cl > lvl then lvl = cl end
+			end
 		end
 	end
 	return math.min(lvl + 10, 9000)

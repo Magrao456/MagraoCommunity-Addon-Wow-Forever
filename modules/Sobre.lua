@@ -45,6 +45,11 @@ local INICIO = {
 }
 
 local NOVIDADES = {
+	{ "h", "Versão 1.3.15" },
+	{ "t", "· Masmorras: o mapa do Magrão não cobre mais o mapa do DungeonJournal, que mostra a bolinha de onde você está." },
+	{ "t", "· Missões no mapa (novo): aperte L e marque \"Só missões para entregar no mapa\" embaixo da lista. O mapa mostra só os (?) das prontas." },
+	{ "t", "· Correção: a mensagem de erro da janela de Troca (TradeFrame) ao entrar no jogo não aparece mais." },
+	{ "t", " " },
 	{ "h", "Versão 1.3.14" },
 	{ "t", "· Masmorras: aperte M dentro da masmorra para ver o mapa dela (com o addon DungeonJournal) e a setinha de onde você está." },
 	{ "t", "· Saíram o cronômetro, a lista de chefes no canto do mapa e os avisos no chat da masmorra, que não funcionavam direito." },
@@ -196,6 +201,7 @@ local TUDO = {
 	{ "h", "Missões no mapa" },
 	{ "t", "· Onde ficam os objetivos que faltam, onde entregar (?) e quem tem missão nova (!)." },
 	{ "t", "· Clique num ícone para marcar o caminho até ele." },
+	{ "t", "· Caixinha \"Só missões para entregar no mapa\" embaixo da lista de missões (L)." },
 	{ "t", "· Os ícones das missões também no minimapa, sem a área azul." },
 	{ "t", "· /magraobloqueio mostra qual addon causou uma ação bloqueada." },
 	{ "h", "Navegação" },

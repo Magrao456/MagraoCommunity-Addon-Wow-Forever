@@ -11,7 +11,7 @@ local T = M.T
 
 local Mod = M:NewModule("mapaMissoes", T("Missões no mapa"), {
 	enabled = true,
-	objetivos = true, entregas = true, disponiveis = true, baixas = false, soPossiveis = true,
+	objetivos = true, entregas = true, soEntregar = false, disponiveis = true, baixas = false, soPossiveis = true,
 	minimapa = true, areaAzulMini = true, tamMinimapa = 0.8,
 	placas = true, dicaUnidade = true,
 	tamMonster = 0.7, tamItem = 0.7, tamObject = 0.7, tamTurnin = 1, tamAvailable = 1, agrupar = true, longe = true,
@@ -22,6 +22,7 @@ Mod.options = {
 	{ type = "header", text = "O que mostrar" },
 	{ type = "check", key = "objetivos", label = "Objetivos das missões (monstros, itens, objetos)", tip = "Cada objetivo que falta aparece onde ele fica e some quando você completa aquela parte." },
 	{ type = "check", key = "entregas", label = "Onde entregar as missões prontas (?)" },
+	{ type = "check", key = "soEntregar", label = "Só as missões para entregar", tip = "No mapa grande ficam só os (?) das missões prontas: somem os objetivos, as missões novas (!) e os números das missões que ainda faltam. Também liga e desliga na caixinha embaixo da lista de missões (tecla L)." },
 	{ type = "check", key = "disponiveis", label = "Missões disponíveis para você (!)", tip = "Só as da sua facção, classe e nível, que você já pode pegar." },
 	{ type = "check", key = "soPossiveis", label = "Só as missões que você pode pegar agora", indent = 20, tip = "Esconde missões de NPC inimigo, de evento, de profissão ou reputação que você não tem, de nível máximo passado e as que já não dá para pegar por ter feito outra.", requires = function() return Mod.db.disponiveis end },
 	{ type = "check", key = "baixas", label = "Incluir missões de nível bem baixo (cinzas)", indent = 20, requires = function() return Mod.db.disponiveis end },
@@ -460,6 +461,8 @@ local function Refresh()
 		zoomed = okm and minS and cur and cur > minS * 2.5 or false
 	end
 	local detailed = isZoneShown or zoomed
+	-- "só para entregar": o mapa grande mostra só onde entregar as prontas
+	local onlyTurnIn = Mod.db.soEntregar
 	local log = QuestLog()
 	-- objetivos e entregas
 	for qid, st in pairs(log) do
@@ -467,7 +470,7 @@ local function Refresh()
 		if q then
 			local title = Title(qid)
 			if st.complete then
-				if Mod.db.entregas then
+				if Mod.db.entregas or onlyTurnIn then
 					for _, ref in ipairs(SplitRefs(q[5])) do
 						local sp = Spawns(ref[1], ref[2])
 						AddPoints(sp, shown, isZoneShown, function()
@@ -475,7 +478,7 @@ local function Refresh()
 						end)
 					end
 				end
-			elseif Mod.db.objetivos and detailed then
+			elseif Mod.db.objetivos and detailed and not onlyTurnIn then
 				for _, m in ipairs(MissingGoals(qid)) do
 					local g = m.goal
 					local line = m.obj and m.obj.text or nil
@@ -490,7 +493,7 @@ local function Refresh()
 		end
 	end
 	-- missões disponíveis (só no mapa da zona)
-	if Mod.db.disponiveis and detailed then
+	if Mod.db.disponiveis and detailed and not onlyTurnIn then
 		if not startersByMap then BuildStarters() end
 		local level = UnitLevel("player") or 1
 		local seen = {}
@@ -837,7 +840,91 @@ local function Init()
 	Map:HookScript("OnShow", Fresh)
 	local updater = CreateFrame("Frame", nil, Map.ScrollContainer)
 	updater:SetScript("OnUpdate", Position)
+	local acc = 0
+	CreateFrame("Frame", nil, Map.ScrollContainer):SetScript("OnUpdate", function(_, e)
+		acc = acc + (e or 0)
+		if acc < 0.25 then return end
+		acc = 0
+		Mod.FilterGamePins()
+	end)
+	pcall(Mod.CreateTurnInCheck)
 	return true
+end
+
+-- "só para entregar": os números/pontos que o próprio jogo põe no mapa para as
+-- missões que ainda faltam ficam invisíveis (só transparência: o jogo recria os
+-- pinos a toda hora, então esconder de vez não adiantaria e poderia quebrar a lista dele)
+local hiddenPins = {}
+function Mod.FilterGamePins()
+	if not (Map and Map.EnumeratePinsByTemplate) then return end
+	local want = Mod.active and Mod.db.soEntregar
+	local seen = {}
+	if want then
+		local ok, iter = pcall(Map.EnumeratePinsByTemplate, Map, "QuestPinTemplate")
+		if ok and iter then
+			for pin in iter do
+				local id = pin.questID
+				if type(id) == "number" and not M.IsSecret(id) then
+					local okc, done = pcall(C_QuestLog.IsComplete, id)
+					if okc and not M.IsSecret(done) and not done then
+						seen[pin] = true
+						if not hiddenPins[pin] then
+							hiddenPins[pin] = true
+							pin:SetAlpha(0)
+							pcall(pin.EnableMouse, pin, false)
+						elseif pin:GetAlpha() ~= 0 then pin:SetAlpha(0) end
+					end
+				end
+			end
+		end
+	end
+	-- devolve os que não precisam mais ficar escondidos (opção desligada, missão pronta, pino reaproveitado)
+	for pin in pairs(hiddenPins) do
+		if not seen[pin] then
+			hiddenPins[pin] = nil
+			pin:SetAlpha(1)
+			pcall(pin.EnableMouse, pin, true)
+		end
+	end
+end
+
+-- caixinha embaixo da lista de missões (a que abre com L, ao lado do mapa)
+function Mod.CreateTurnInCheck()
+	local qf = QuestMapFrame
+	if not qf or Mod.turnInCheck then return end
+	local cb = CreateFrame("CheckButton", "MagraoSoEntregar", qf, "UICheckButtonTemplate")
+	cb:SetSize(22, 22)
+	cb:SetPoint("BOTTOMLEFT", qf, "BOTTOMLEFT", 6, 4)
+	cb:SetFrameLevel(qf:GetFrameLevel() + 50)
+	-- o texto do modelo muda de nome entre versões do jogo (Text, text ou global)
+	local label
+	for _, f in ipairs({ rawget(cb, "Text"), rawget(cb, "text"), _G["MagraoSoEntregarText"] }) do
+		if type(f) == "table" and f.SetText then label = f; break end
+	end
+	if not label then
+		label = cb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+	end
+	label:SetFontObject("GameFontNormalSmall")
+	label:SetText(T("Só missões para entregar no mapa"))
+	cb:SetHitRectInsets(0, -(label:GetStringWidth() + 4), 0, 0)
+	cb:SetScript("OnClick", function(self)
+		Mod.db.soEntregar = self:GetChecked() and true or false
+		PlaySound(856)
+		Mod:OnOptionChanged("soEntregar")
+	end)
+	cb:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(T("Só missões para entregar no mapa"), 1, 0.82, 0)
+		GameTooltip:AddLine(T("O mapa mostra só onde entregar as missões prontas (?). Desmarque para ver tudo de novo."), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	local function Sync() cb:SetChecked(Mod.db.soEntregar and true or false); cb:SetShown(Mod.active and true or false) end
+	cb:HookScript("OnShow", Sync)
+	qf:HookScript("OnShow", Sync)
+	Mod.turnInCheck = cb
+	Sync()
 end
 
 ---------------------------------------------------------------------------
@@ -1012,7 +1099,11 @@ function Mini.HideBlob()
 	end
 end
 
-function Mod:OnOptionChanged() BuildWanted(); RefreshPlates(); Refresh(); Mini.dirty = true; Mini.HideBlob() end
+function Mod:OnOptionChanged()
+	BuildWanted(); RefreshPlates(); Refresh(); Mini.dirty = true; Mini.HideBlob()
+	Mod.FilterGamePins()
+	if Mod.turnInCheck then Mod.turnInCheck:SetChecked(Mod.db.soEntregar and true or false) end
+end
 
 function Mod:OnLoad()
 	-- o tamanho antigo era um só para todos: leva para os novos
