@@ -10,11 +10,17 @@ local T = M.T
 
 local Mod = M:NewModule("treino", T("Treino"), {
 	enabled = true, avisoNivel = true, botaoGrimorio = true, proximosNiveis = 60,
-	mostrarRequisitos = true, mostrarAprendidas = false,
+	mostrarRequisitos = true, mostrarAprendidas = false, botoesTreinador = true, atualizarBarras = false,
 })
 Mod.description = T("Mostra quais magias você pode aprender no treinador da sua classe e quanto custam.")
 
 Mod.options = {
+	{ type = "header", text = "Treinador de classe" },
+	{ type = "check", key = "botoesTreinador", label = "Mostrar os botões de treino e de atualização das barras" },
+	{ type = "check", key = "atualizarBarras", label = "Atualizar as barras automaticamente ao aprender um posto novo",
+		tip = "Substitui todos os atalhos de postos baixos, inclusive os repetidos. Deixe desligado se usa postos baixos de propósito." },
+	{ type = "button", label = "Atualizar barras agora", func = function() Mod.UpdateBars() end },
+	{ type = "header", text = "Grimório" },
 	{ type = "check", key = "botaoGrimorio", label = "Aba \"O que treinar?\" no grimório", reload = true, tip = "Uma aba nova no grimório (tecla P) com as magias que você já pode aprender e as que faltam nível." },
 	{ type = "check", key = "avisoNivel", label = "Avisar no chat ao subir de nível quando houver magias novas" },
 	{ type = "slider", key = "proximosNiveis", label = "Mostrar magias dos próximos níveis", min = 0, max = 60, step = 1,
@@ -619,10 +625,14 @@ function M.ToggleTraining()
 	win:SetShown(not win:IsShown())
 end
 
-function Mod:OnOptionChanged() self:Refresh() end
+function Mod:OnOptionChanged(key)
+	if key == "botoesTreinador" then self.RefreshTrainer() end
+	self:Refresh()
+end
 
 local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 function Mod:OnLogin()
+	self.InitTrainer()
 	self.db.niveisAFrente = nil -- ajuste antigo, que podia estar em poucos níveis
 	if self.db.botaoGrimorio then
 		AttachOldBook()

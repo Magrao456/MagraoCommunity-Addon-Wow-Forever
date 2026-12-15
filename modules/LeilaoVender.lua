@@ -610,6 +610,7 @@ function Mod.ToggleSell()
 	if not win then CreateWindow() end
 	all = false
 	if win:IsShown() then win:Hide(); return end
+	if MagraoLeilaoCarrinho and MagraoLeilaoCarrinho:IsShown() then MagraoLeilaoCarrinho:Hide() end -- mesmo lugar da tela
 	if not waiting then
 		wipe(state)
 		session = { n = 0, value = 0, deposit = 0 }

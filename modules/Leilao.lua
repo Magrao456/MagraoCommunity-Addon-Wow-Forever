@@ -16,6 +16,7 @@ local Mod = M:NewModule("leilao", T("Leilão"), {
 	dica = true, pilha = true, idade = true, lucro = true,
 	venderModo = "igual", venderDuracao = 2, venderGuardar = 0,
 	venderQualidades = { [0] = false, [1] = true, [2] = true, [3] = true, [4] = true }, nuncaAnunciar = {},
+	carrinho = {}, -- { id, qty, max, lvl, suf }: o carrinho de compras (fica guardado até comprar)
 })
 Mod.description = T("Preço do leilão na dica de cada item. Ao abrir o leilão, consulta sozinho seus itens equipados e das bolsas; o botão \"Escanear tudo\" lê o leilão inteiro.")
 
@@ -48,6 +49,9 @@ Mod.options = {
 	{ type = "check", key = "venderQualidades.3", label = "|cff0070ddAzuis|r", half = true },
 	{ type = "check", key = "venderQualidades.4", label = "|cffa335eeRoxos|r", half = true },
 	{ type = "itemlist", label = "Nunca anunciar", list = function() return Mod.db.nuncaAnunciar end },
+	{ type = "header", text = "Carrinho de compras" },
+	{ type = "text", text = "No leilão, o botão \"Carrinho\" abre a lista do que você quer comprar. Abra um item no leilão e clique em \"Pôr no carrinho\" (ou Shift + clique num item). Depois clique em \"Comprar\" uma vez por item: o jogo exige um clique seu por compra. Itens de pilha pedem um segundo clique para confirmar o preço." },
+	{ type = "button", label = "Esvaziar o carrinho", func = function() if Mod.CartClear then Mod.CartClear() end end },
 	{ type = "header", text = "Preços guardados" },
 	{ type = "button", label = "Apagar os preços guardados", func = function() Mod.Clear() end },
 }
@@ -612,7 +616,7 @@ end
 local function CreateUI()
 	if ui or not AuctionHouseFrame then return end
 	ui = CreateFrame("Frame", "MagraoLeilao", AuctionHouseFrame, "BackdropTemplate")
-	ui:SetSize(560, 30)
+	ui:SetSize(654, 30)
 	ui:SetPoint("TOPRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -4, 0)
 	if ui.SetBackdrop then
 		ui:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
@@ -641,9 +645,21 @@ local function CreateUI()
 	ui.mine:SetPoint("RIGHT", ui.all, "LEFT", -4, 0)
 	ui.mine:SetText(T("Meus itens"))
 	ui.mine:SetScript("OnClick", function() PlaySound(856); Mod.ScanMine(true) end)
+	ui.cart = CreateFrame("Button", nil, ui, "UIPanelButtonTemplate")
+	ui.cart:SetSize(90, 22)
+	ui.cart:SetPoint("RIGHT", ui.mine, "LEFT", -4, 0)
+	ui.cart:SetText(T("Carrinho"))
+	ui.cart:SetScript("OnClick", function() PlaySound(856); if Mod.ToggleCart then Mod.ToggleCart() end end)
+	ui.cart:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(T("Carrinho"), 1, 0.82, 0)
+		GameTooltip:AddLine(T("Junte o que quer comprar e compre em sequência, um clique por item, sempre o mais barato."), 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	ui.cart:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	ui.sell = CreateFrame("Button", nil, ui, "UIPanelButtonTemplate")
 	ui.sell:SetSize(140, 22)
-	ui.sell:SetPoint("RIGHT", ui.mine, "LEFT", -4, 0)
+	ui.sell:SetPoint("RIGHT", ui.cart, "LEFT", -4, 0)
 	ui.sell:SetText(T("Vender meus itens"))
 	ui.sell:SetScript("OnClick", function() PlaySound(856); Mod.ToggleSell() end)
 	ui.text = ui:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -656,7 +672,7 @@ end
 
 -- a barra fica na mesma altura das abas do leilão (e outros addons põem abas ali): começa
 -- depois da última. Se não sobrar lugar para os botões, desce para baixo delas.
-local BAR, ROOM = 560, 480 -- largura cheia; mínimo para os três botões e o texto
+local BAR, ROOM = 654, 574 -- largura cheia; mínimo para os quatro botões e o texto
 function Mod.PlaceUI()
 	local f = AuctionHouseFrame
 	if not (ui and f) then return end

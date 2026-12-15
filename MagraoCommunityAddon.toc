@@ -45,7 +45,6 @@ modules\Mapa.lua
 modules\NaoVisitado.lua
 modules\Navegacao.lua
 modules\NomesGrupo.lua
-modules\Masmorras.lua
 modules\Raros.lua
 modules\Grupo.lua
 modules\Chat.lua
@@ -59,10 +58,12 @@ modules\Destruir.lua
 modules\Saque.lua
 modules\Leilao.lua
 modules\LeilaoVender.lua
+modules\LeilaoComprar.lua
 modules\Melhorias.lua
 modules\Bolsas.lua
 modules\Janelas.lua
 modules\Treino.lua
+modules\Treinador.lua
 modules\Missoes.lua
 modules\Abandonar.lua
 modules\Experiencia.lua

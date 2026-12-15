@@ -821,17 +821,22 @@ local function AcquirePOI(i)
 	end)
 	p:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(self.data.title or "")
-		if self.data.sub and self.data.sub ~= self.data.title then GameTooltip:AddLine(self.data.sub, 0.85, 0.85, 0.85, true) end
+		local title, sub = self.data.title, self.data.sub
+		if self.data.pierMap and sub then title, sub = sub, title end
+		GameTooltip:AddLine(title or "")
+		if sub and sub ~= title then GameTooltip:AddLine(sub, 0.85, 0.85, 0.85, true) end
 		if self.data.warn then GameTooltip:AddLine(self.data.warn, 1, 0.3, 0.3, true) end
 		self.hover = true
-		if self.data.pierDest and M.TransportPierLines then pcall(M.TransportPierLines, GameTooltip, self.data.pierMap, self.data.pierDest) end
+		if self.data.pierDest and M.TransportPierLines then
+			M.TransportPierLines(GameTooltip, self.data.pierMap, self.data.pierDest)
+			self.nextTip = GetTime() + 0.5
+		end
 		if Mod.db.cliqueIcones and M.NavSet then
 			GameTooltip:AddLine(T("Clique: marcar destino · Botão direito: apagar"), 0.75, 0.9, 1)
 		end
 		GameTooltip:Show()
 	end)
-	p:SetScript("OnLeave", function(self) self.hover = nil; GameTooltip:Hide() end)
+	p:SetScript("OnLeave", function(self) self.hover, self.nextTip = nil, nil; GameTooltip:Hide() end)
 	poiPins[i] = p
 	return p
 end
@@ -842,6 +847,10 @@ function Mod.TogglePOI(p)
 	if not (d and Mod.db.cliqueIcones and M.NavToggle) then return false end
 	local wp
 	if d.srcID and d.sx then wp = { mapID = d.srcID, x = d.sx, y = d.sy, label = d.title or T("Ponto no mapa") } end
+	if wp and d.pierMap and d.sub then
+		wp.label = d.sub .. " (" .. d.title .. ")"
+		wp.pierDest = d.pierDest
+	end
 	local r = M.NavToggle(wp)
 	if r == "mark" and wp then M.Print("destino marcado: %s", wp.label) end
 	if r == "mark" and d.warn then M.Print("|cffff4d4d%s|r", d.warn) end
@@ -881,11 +890,24 @@ local function RefreshPOIs()
 	local mapID = Map:GetMapID()
 	if not mapID then return end
 	local c = Child()
+	local towers = {}
 	for i, d in ipairs(CollectPOIs(mapID)) do
 		local p = AcquirePOI(i)
 		p:SetParent(c)
 		p:SetFrameLevel(c:GetFrameLevel() + 700)
 		p.data = d
+		p.hover, p.nextTip = nil, nil
+		-- Duas plataformas na mesma torre ficam quase no mesmo pixel no
+		-- continente. Separe só o desenho, mantendo o ponto real para a seta.
+		if d.pierMap and d.kind:find("zeppelin", 1, true) then
+			local other = towers[d.pierMap]
+			if other then
+				other.neighbor, d.neighbor = d, other
+				other.direction = other.x <= d.x and -1 or 1
+				d.direction = -other.direction
+			end
+			towers[d.pierMap] = d
+		end
 		p:SetSize(d.size or 20, d.size or 20)
 		if d.kind == "voo" then
 			if not (d.atlas and IsAtlas(d.atlas)) then p.icon:SetTexture("Interface\\TaxiFrame\\UI-Taxi-Icon-Green") else p.icon:SetAtlas(d.atlas) end
@@ -916,7 +938,15 @@ local function PositionPOIs(elapsed)
 			p:SetAlpha(fade)
 			p:SetScale(z / s)
 			p:ClearAllPoints()
-			p:SetPoint("CENTER", c, "TOPLEFT", p.data.x * w * s / z, -p.data.y * h * s / z)
+			local d, dx = p.data, 0
+			if d.neighbor then
+				local gap = (d.size * 1.2 + 2) * iconScale
+				if math.abs(d.y - d.neighbor.y) * h * s < gap then
+					dx = d.direction * math.max(0, gap - math.abs(d.x - d.neighbor.x) * w * s) / 2
+				end
+			end
+			p:SetPoint("CENTER", c, "TOPLEFT", (d.x * w * s + dx) / z, -d.y * h * s / z)
+			if p.nextTip then M.RefreshTransportTip(p) end
 		end
 	end
 end
@@ -3404,9 +3434,13 @@ function Mod.PlayerCaveMap()
 	local id = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	local info = id and C_Map.GetMapInfo(id)
 	if info and (info.mapType == 4 or info.mapType == 6) then return id end
-	-- dentro da instância o jogo não diz o mapa: o módulo Masmorras acha pelo nome
-	local mm = M.byKey and M.byKey.masmorra
-	if mm and mm.active and mm.InstanceMap and mm.CurrentInstance and mm.CurrentInstance() then return mm.InstanceMap() end
+end
+
+-- Dentro da instância, o DungeonJournal cuida do mapa e dos andares.
+local function InDungeon()
+	if not GetInstanceInfo then return false end
+	local _, kind = GetInstanceInfo()
+	return kind == "party" or kind == "raid"
 end
 
 -- Ícones do mapa em combate. O addon troca o mapa (SetMapID, mapa único, zoom) fora
@@ -3477,7 +3511,7 @@ local function InitMap()
 	if Map:IsShown() then Safe("revelar", HookReveal) end -- senão é feito ao abrir o mapa
 	if Map.OnMapChanged then
 		hooksecurefunc(Map, "OnMapChanged", function()
-			if Mod.db.mapaContinuo and not Zoom.converting and not QuestDetailsOpen() and not InCombatLockdown() then
+			if Mod.db.mapaContinuo and not InDungeon() and not Zoom.converting and not QuestDetailsOpen() and not InCombatLockdown() then
 				local id = Map:GetMapID()
 				local info = id and C_Map.GetMapInfo(id)
 				local t = info and info.mapType or 0
@@ -3485,7 +3519,7 @@ local function InitMap()
 					local _, cont = ZoneAndContinent(id)
 					if cont then
 						C_Timer.After(0, function()
-							if Map:GetMapID() ~= id or Zoom.converting or QuestDetailsOpen() or InCombatLockdown() then return end
+							if Map:GetMapID() ~= id or InDungeon() or Zoom.converting or QuestDetailsOpen() or InCombatLockdown() then return end
 							Zoom.converting = true
 							Zoom.anim = nil
 							pcall(Zoom.Switch, Map.ScrollContainer, cont, false)
@@ -3649,22 +3683,18 @@ local function InitMap()
 		pcall(HookReveal); Detail.Build(); RefreshPOIs(); RefreshLabels()
 		-- volta para onde o mapa estava quando foi fechado
 		local v = Mod.lastView
-		-- dentro de masmorra o mapa abre na masmorra (não volta para onde estava lá fora)
-		local mm = M.byKey and M.byKey.masmorra
-		local inside = mm and mm.CurrentInstance and mm.CurrentInstance()
-		-- dentro de caverna/masmorra que tem mapa próprio: abre nele
+		if InDungeon() then Mod.restoreUntil, Mod.restoreView = nil, nil; return end
 		local cave = Mod.PlayerCaveMap()
 		if cave then
-			inside = true
 			C_Timer.After(0, function()
-				if Map:IsShown() and Map:GetMapID() ~= cave and not InCombatLockdown() then
+				if Map:IsShown() and Map:GetMapID() ~= cave and not InDungeon() and not InCombatLockdown() then
 					Zoom.converting = true
 					pcall(Map.SetMapID, Map, cave)
 					Zoom.converting = false
 				end
 			end)
 		end
-		if Mod.db.lembrarVista and v and not inside and not InCombatLockdown() then
+		if Mod.db.lembrarVista and v and not cave and not InCombatLockdown() then
 			-- o jogo zera o zoom logo depois de abrir (e anima até lá): por meio
 			-- segundo, reaplica a vista guardada se ele mexer
 			Mod.restoreUntil = GetTime() + 0.6
@@ -3678,7 +3708,7 @@ local function InitMap()
 		if Mod.beforeDetails then
 			-- fechou com a página da missão aberta: reabre onde estava antes dela
 			Mod.lastView, Mod.beforeDetails = OnContinent(Mod.beforeDetails), nil
-		elseif info and (info.mapType == 4 or info.mapType == 6) then
+		elseif InDungeon() or (info and (info.mapType == 4 or info.mapType == 6)) then
 			-- mapa de masmorra: não vira a "vista guardada" de lá de fora
 		elseif id and c then
 			local x, y = GetScroll(c)
@@ -3731,8 +3761,6 @@ function Mod:OnLoad()
 		M.Print("diag lugar: %s / %s, mapa do jogo %s (%s, tipo %s, arte %s), mapa aberto %s",
 			tostring(GetZoneText and GetZoneText()), tostring(GetSubZoneText and GetSubZoneText()), tostring(best),
 			tostring(bi and bi.name), tostring(bi and bi.mapType), tostring(art), tostring(mapID))
-		local mm = M.byKey and M.byKey.masmorra
-		if mm and mm.active and mm.Diag then pcall(mm.Diag) end
 		local mm = M.byKey and M.byKey.mapaMissoes
 		if mm and mm.wanted then
 			local n = 0
@@ -3748,6 +3776,7 @@ function Mod:OnLoad()
 			local tgt = UnitExists("target") and mm.NpcID and mm.NpcID("target")
 			M.Print("diag missões: procurados %d, placas %d, com ícone %d, ids nas placas %s, alvo %s", n, plates, marked, table.concat(ids, ","), tgt and (tgt .. (mm.wanted[tgt] and T(" (da missão)") or T(" (não é da missão)"))) or T("nenhum"))
 		end
+		if M.DiagLeilao then pcall(M.DiagLeilao) end
 	end
 	SLASH_MAGRAOTERRENO1 = "/terreno"
 	SlashCmdList.MAGRAOTERRENO = function() Terrain.Debug() end

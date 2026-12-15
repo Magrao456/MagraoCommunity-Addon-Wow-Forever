@@ -266,7 +266,7 @@ function M.NavSet(source, wp)
 	end
 	if source == "manual" then NativeSet(e) end
 	if source == "manual" and Mod.cdb then
-		Mod.cdb.manual = { mapID = e.mapID, x = e.x, y = e.y, label = e.label }
+		Mod.cdb.manual = { mapID = e.mapID, x = e.x, y = e.y, label = e.label, pierDest = wp.pierDest }
 	end
 	current = Pick()
 	if Refresh then Refresh() end
@@ -333,7 +333,7 @@ local function UpdateArrow(self, wp)
 		d, rot = self.lastD, self.lastRot
 	end
 	-- "chegou": destinos manuais e de missão se apagam sozinhos
-	if d and d <= ARRIVE and (wp.source == "manual" or wp.source == "quest") and not (wp.original and wp.original.keep) then
+	if d and d <= ARRIVE and (wp.source == "manual" or wp.source == "quest") and not (wp.original and (wp.original.keep or wp.original.pierDest)) then
 		M.NavClear(wp.source)
 		M.Print("Você chegou ao destino.")
 		return
@@ -348,6 +348,11 @@ local function UpdateArrow(self, wp)
 	local col = COLORS[wp.source] or COLORS.guia
 	self.tex:SetVertexColor(col[1], col[2], col[3])
 	local label = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
+	if wp.original and wp.original.pierDest and M.TransportPierStatus then
+		local status = M.TransportPierStatus(wp.mapID, wp.original.pierDest, true)
+		if status then label = label .. "\n" .. status end
+		if self.nextTip then M.RefreshTransportTip(self) end
+	end
 	if self == personal then label = T("|cffffd100Minha marcação|r") .. (label ~= "" and ("\n" .. label) or "") end
 	self.label:SetText(label)
 	-- outro continente: a seta leva até o zepelim ou navio certo
@@ -433,11 +438,15 @@ local function BuildArrow(name, posKey, isPersonal)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 		if isPersonal then GameTooltip:AddLine(T("Minha marcação"), 1, 0.85, 0.1) end
 		GameTooltip:AddLine(wp.label or T("Destino"))
+		if wp.original and wp.original.pierDest and M.TransportPierLines then
+			M.TransportPierLines(GameTooltip, wp.mapID, wp.original.pierDest)
+			self.nextTip = GetTime() + 0.5
+		end
 		GameTooltip:AddLine((isPersonal or PRIORITY[wp.source]) and T("Botão direito: apagar o destino") or T("Botão direito: mostrar/esconder a guia"), 1, 1, 1)
 		GameTooltip:AddLine(T("Arraste para mover"), 0.7, 0.7, 0.7)
 		GameTooltip:Show()
 	end)
-	a:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	a:SetScript("OnLeave", function(self) self.nextTip = nil; GameTooltip:Hide() end)
 	a:SetScale(Mod.db.escalaSeta or 1)
 	a.tex = a:CreateTexture(nil, "ARTWORK")
 	a.tex:SetTexture("Interface\\Minimap\\MinimapArrow")
@@ -806,7 +815,10 @@ function M.NavToggle(wp)
 	if GetTime() - (Mod.lastToggleAt or 0) < 0.25 then return Mod.lastToggleResult end
 	Mod.lastToggleAt = GetTime()
 	local r
-	if NearMark("manual") then
+	local marked = entries.manual
+	local pier = wp and wp.pierDest
+	local samePier = pier and marked and marked.mapID == wp.mapID and marked.original.pierDest == pier
+	if samePier or (not pier and NearMark("manual")) then
 		M.NavClear("manual")
 		r = "clear"
 	elseif wp then
@@ -1407,7 +1419,7 @@ function Mod:OnLogin()
 	InitMap()
 	local m = self.cdb and self.cdb.manual
 	if m and m.mapID and m.x and m.y and not entries.manual then
-		M.NavSet("manual", { mapID = m.mapID, x = m.x, y = m.y, label = m.label })
+		M.NavSet("manual", { mapID = m.mapID, x = m.x, y = m.y, label = m.label, pierDest = m.pierDest })
 	end
 end
 

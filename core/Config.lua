@@ -11,7 +11,7 @@ local WIDTH, HEIGHT = 780, 670
 local CW = 520 -- largura útil do conteúdo
 local frame, scroll, reloadBar, credit
 local pages, catButtons = {}, {}
-local current
+local current, layoutMenu, resultsPage, clearingSearch
 
 ---------------------------------------------------------------------------
 -- Acesso a valores (chaves com ponto: "qualidades.0")
@@ -45,7 +45,7 @@ local function SetValue(opt, value)
 		credit:Hide()
 	end
 	if opt.onChange then pcall(opt.onChange, value) end
-	if opt.mod and opt.mod.OnOptionChanged then pcall(opt.mod.OnOptionChanged, opt.mod, opt.key, value) end
+	if opt.key ~= "enabled" and opt.mod and opt.mod.OnOptionChanged then pcall(opt.mod.OnOptionChanged, opt.mod, opt.key, value) end
 end
 
 local function Tooltip(widget, opt)
@@ -378,7 +378,7 @@ local function CreatePage(cat)
 	local sections = 0
 	for _, opt in ipairs(cat.options) do if opt.type == "header" then sections = sections + 1 end end
 	-- aba com muitas seções: abre só a primeira, o resto fica a um clique
-	page.collapsible = sections >= 4
+	page.collapsible = sections >= 4 or (sections >= 2 and #cat.options > 14)
 	local section
 	for _, opt in ipairs(cat.options) do
 		if not opt.translated then
@@ -414,11 +414,17 @@ local function CreatePage(cat)
 		M.db.secoes[(cat.key or "") .. ":" .. (header.opt.id or "")] = open
 	end
 	function page:RefreshAll()
+		local hasOptions = {}
 		for _, w in ipairs(self.widgets) do
-			if w.Refresh then w.Refresh() end
-			-- opção que depende de outra desligada não aparece: menos coisa na tela
-			local show = (not w.opt.visible or w.opt.visible()) and (not w.opt.requires or w.opt.requires()) and self:IsOpen(w.section)
+			local show = (not cat.mod or cat.mod.db.enabled ~= false or w.opt.key == "enabled")
+				and (not w.opt.visible or w.opt.visible()) and (not w.opt.requires or w.opt.requires())
+			if show and w.section then hasOptions[w.section] = true end
+			show = show and self:IsOpen(w.section)
+			if show and w.Refresh then w.Refresh() end
 			w:SetShown(show)
+		end
+		for _, w in ipairs(self.widgets) do
+			if w.opt.type == "header" and not hasOptions[w] then w:Hide() end
 		end
 	end
 	function page:Layout()
@@ -469,8 +475,16 @@ local function SetHead(icon, title, desc, tutorial)
 	h:SetHeight(36 + (desc and (h.desc:GetStringHeight() or 12) + 8 or 0))
 end
 
-local function Select(index)
+local function Select(index, keepSearch)
+	if resultsPage then resultsPage:Hide() end
+	if not keepSearch and frame.search:GetText() ~= "" then
+		clearingSearch = true
+		frame.search:SetText("")
+		clearingSearch = false
+	end
+	if not keepSearch then frame.search:ClearFocus() end
 	current = index
+	layoutMenu(M.configCategories[index].menuGroup)
 	MarkMenu(index)
 	for _, p in pairs(pages) do p:Hide() end
 	local cat = M.configCategories[index]
@@ -498,13 +512,13 @@ local GROUPS = {
 	{ keys = { "geral", "janelas" } },
 	{ title = "Mapa e caminho", keys = { "mapa", "mapaMissoes", "navegacao", "raros", "transportes" } },
 	{ title = "Missões e nível", keys = { "guias", "missoes", "experiencia", "tempo", "treino" } },
-	{ title = "Grupo e masmorras", keys = { "masmorra", "grupo", "guilda", "chat" } },
+	{ title = "Grupo e conversa", keys = { "grupo", "guilda", "chat" } },
 	{ title = "Itens e ouro", keys = { "bolsas", "saque", "melhorias", "vendas", "destruir", "leilao" } },
 }
 local ICONS = {
 	geral = "INV_Misc_Gear_01", janelas = "INV_Misc_Spyglass_03", mapa = "INV_Misc_Map_01", mapaMissoes = "INV_Misc_Note_02", navegacao = "Ability_Hunter_Pathfinding",
 	raros = "INV_Misc_Head_Dragon_01", guias = "INV_Misc_Book_09", missoes = "INV_Scroll_03", experiencia = "Spell_ChargePositive",
-	tempo = "INV_Misc_PocketWatch_01", treino = "INV_Misc_Book_11", masmorra = "INV_Misc_Key_03", grupo = "INV_Misc_GroupLooking",
+	tempo = "INV_Misc_PocketWatch_01", treino = "INV_Misc_Book_11", grupo = "INV_Misc_GroupLooking",
 	bolsas = "INV_Misc_Bag_08", saque = "INV_Misc_Bag_10", vendas = "INV_Misc_Coin_01", destruir = "INV_Misc_Bone_HumanSkull_01",
 	leilao = "INV_Hammer_15", melhorias = "INV_Chest_Plate06", transportes = "INV_Misc_EngGizmos_03", chat = "INV_Misc_Note_04", guilda = "INV_Shirt_GuildTabard_01", sobre = "INV_Misc_QuestionMark",
 }
@@ -514,7 +528,7 @@ local function BuildCategories()
 	local cats = {}
 	local general = {
 		title = T("Geral"), key = "geral", icon = Icon("geral"), tutorial = TutorialKey("geral"),
-		desc = T("Idioma, botão do minimapa, módulos e tutoriais. Escolha uma categoria à esquerda."),
+		desc = T("Abra um grupo à esquerda ou use a busca para encontrar uma opção."),
 		options = {
 			{ type = "header", text = "Idioma e botão" },
 			{ type = "cycle", label = "Idioma / Language", reload = true, keepValues = true, values = M.LANGS,
@@ -523,16 +537,6 @@ local function BuildCategories()
 				set = function(v) M.db.idioma = v end },
 			{ type = "check", label = "Mostrar botão no minimapa", get = function() return not M.db.minimap.hide end,
 				set = function(v) M.db.minimap.hide = not v; M:UpdateMinimapButton() end },
-			{ type = "header", text = "Módulos" },
-			{ type = "text", text = "Ligue ou desligue cada parte do addon. As mudanças valem depois de recarregar." },
-		},
-	}
-	for _, mod in ipairs(M.modules) do
-		table.insert(general.options, { type = "check", label = T(mod.title), reload = true, half = true,
-			get = function() return mod.db.enabled ~= false end,
-			set = function(v) mod.db.enabled = v end })
-	end
-	for _, opt in ipairs({
 			{ type = "header", text = "Tutoriais" },
 			{ type = "button", label = "Ver o tutorial do addon (tudo que ele tem)", func = function() if M.ShowTutorial then M.ShowTutorial("inicio") end end,
 				tip = "Passo a passo de tudo que o addon faz. Também: /magrao tutorial." },
@@ -542,15 +546,14 @@ local function BuildCategories()
 				set = function(v) if M.SetTutorialAuto then M.SetTutorialAuto(v) end end },
 			{ type = "button", label = "Mostrar todos os tutoriais de novo", func = function() if M.ResetTutorials then M.ResetTutorials() end end,
 				tip = "Cada tutorial volta a abrir sozinho na primeira vez de cada aba." },
-	}) do table.insert(general.options, opt) end
+		},
+	}
 	cats[1] = general
 	for _, mod in ipairs(M.modules) do
 		if mod.options then
 			local opts = {}
-			-- ligar e desligar fica em Geral > Módulos; aqui só aparece se estiver desligado
-			local wasOff = mod.db.enabled == false
-			opts[#opts + 1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled",
-				visible = function() return wasOff or mod.db.enabled == false end }
+			opts[1] = { type = "check", label = "Ativar este módulo", reload = true, key = "enabled",
+				onChange = function() MarkMenu(current) end }
 			for _, o in ipairs(mod.options) do opts[#opts + 1] = o end
 			cats[#cats + 1] = { title = T(mod.title), key = mod.key, mod = mod, options = opts,
 				icon = Icon(mod.key), desc = mod.description and T(mod.description), tutorial = TutorialKey(mod.key) }
@@ -565,6 +568,7 @@ local function BuildCategories()
 			local cat = byKey[key]
 			if cat then
 				cat.group = first and g.title and T(g.title) or nil
+				cat.menuGroup = g.title
 				first = false
 				sorted[#sorted + 1] = cat
 				byKey[key] = nil
@@ -584,7 +588,6 @@ end
 ---------------------------------------------------------------------------
 -- Busca nas opções
 ---------------------------------------------------------------------------
-local resultsPage
 local function Plain(str)
 	if type(str) ~= "string" then return "" end
 	str = str:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
@@ -627,8 +630,8 @@ end
 local function ShowResults(query)
 	local q = Plain(query)
 	if #q < 2 then
-		if resultsPage then resultsPage:Hide() end
-		Select(current or 1)
+		-- Uma letra ainda não inicia a busca. Preserve o foco para continuar digitando.
+		if resultsPage and resultsPage:IsShown() then Select(current or 1, true) end
 		return
 	end
 	if not resultsPage then
@@ -643,12 +646,17 @@ local function ShowResults(query)
 		local catHit = Plain(cat.title .. " " .. (cat.desc or "")):find(q, 1, true)
 		local any = false
 		for _, opt in ipairs(cat.options) do
-			if opt.type ~= "header" then
+			if opt.type ~= "header" and opt.key ~= "enabled" and (not opt.visible or opt.visible())
+				and (not opt.requires or opt.requires()) then
 				local hay = Plain(T(opt.label)) .. " " .. Plain(T(opt.text)) .. " " .. Plain(T(opt.tip))
 				if hay:find(q, 1, true) then
 					local label = T(opt.label) or T(opt.text) or ""
 					label = label:gsub("\n.*", "")
-					found[#found + 1] = { i = i, opt = opt, cat = cat.title, label = label }
+					local disabled = cat.mod and cat.mod.db.enabled == false
+					if not disabled or not any then
+						found[#found + 1] = { i = i, opt = disabled and cat.options[1] or opt, cat = cat.title,
+							label = disabled and T("Ativar este módulo") or label }
+					end
 					any = true
 				end
 			end
@@ -690,7 +698,13 @@ local function ShowResults(query)
 		y = y - 24
 	end
 	for n = #found + 1, #rp.rows do rp.rows[n]:Hide() end
-	if #found == 0 then y = y - 4 end
+	if not rp.empty then
+		rp.empty = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		rp.empty:SetPoint("TOPLEFT", 8, -16)
+		rp.empty:SetText(T("Nenhuma opção encontrada. Tente outra palavra."))
+	end
+	rp.empty:SetShown(#found == 0)
+	if #found == 0 then y = y - 36 end
 	rp:SetHeight(-y + 10)
 	scroll:SetScrollChild(rp)
 	rp:Show()
@@ -729,30 +743,62 @@ local function CreateConfig()
 	search:SetPoint("TOPLEFT", 12, -8)
 	search:SetAutoFocus(false)
 	if search.Instructions then search.Instructions:SetText(T("Buscar opção...")) end
-	search:HookScript("OnTextChanged", function(self) ShowResults(self:GetText() or "") end)
+	search:HookScript("OnTextChanged", function(self)
+		if not clearingSearch then ShowResults(self:GetText() or "") end
+	end)
 	search:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
 		local first = resultsPage and resultsPage:IsShown() and resultsPage.rows[1]
 		if first and first:IsShown() then first:Click() end
 	end)
 	frame.search = search
-	local y = -34
+	-- Só um grupo aberto por vez deixa espaço para a última aba, mesmo sem rolagem.
+	local groups, expanded = {}, nil
+	layoutMenu = function(group)
+		expanded = group
+		local y = -40
+		for i, cat in ipairs(M.configCategories) do
+			local g = groups[i]
+			if g then
+				y = y - 6
+				g:ClearAllPoints()
+				g:SetPoint("TOPLEFT", 6, y)
+				g.sign:SetText(expanded == cat.menuGroup and "-" or "+")
+				y = y - 30
+			elseif cat.gap then y = y - 10 end
+			local b = catButtons[i]
+			local visible = not cat.menuGroup or cat.menuGroup == expanded
+			b:SetShown(visible)
+			if visible then
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", 5, y)
+				y = y - 30
+			end
+		end
+	end
 	for i, cat in ipairs(M.configCategories) do
 		if cat.group then
-			local g = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			g:SetPoint("TOPLEFT", 12, y - 8)
-			g:SetWidth(160)
-			g:SetJustifyH("LEFT")
-			M.OneLine(g)
-			g:SetText(cat.group)
-			y = y - 24
-		elseif cat.gap then
-			y = y - 8
+			local g = CreateFrame("Button", nil, side)
+			g:SetSize(172, 28)
+			local bg = g:CreateTexture(nil, "BACKGROUND")
+			bg:SetAllPoints()
+			bg:SetColorTexture(1, 0.82, 0.45, 0.08)
+			g:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+			g.sign = g:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			g.sign:SetPoint("RIGHT", -8, 0)
+			local name = g:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+			name:SetPoint("LEFT", 8, 0)
+			name:SetPoint("RIGHT", -22, 0)
+			name:SetJustifyH("LEFT")
+			name:SetText(cat.group)
+			g:SetScript("OnClick", function()
+				PlaySound(856)
+				if expanded == cat.menuGroup then layoutMenu(nil) else layoutMenu(cat.menuGroup) end
+			end)
+			groups[i] = g
 		end
 		local b = CreateFrame("Button", nil, side)
-		b:SetSize(174, 22)
-		b:SetPoint("TOPLEFT", 5, y)
-		y = y - 22
+		b:SetSize(174, 29)
 		b.sel = b:CreateTexture(nil, "BACKGROUND")
 		b.sel:SetAllPoints()
 		b.sel:SetColorTexture(1, 0.5, 0, 0.2)
@@ -766,7 +812,7 @@ local function CreateConfig()
 		hl:SetColorTexture(1, 1, 1, 0.07)
 		b.icon = b:CreateTexture(nil, "ARTWORK")
 		b.icon:SetSize(16, 16)
-		b.icon:SetPoint("LEFT", 10, 0)
+		b.icon:SetPoint("LEFT", cat.menuGroup and 18 or 10, 0)
 		b.icon:SetTexture(cat.icon)
 		b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -777,8 +823,6 @@ local function CreateConfig()
 		b.text:SetText(cat.title)
 		b:SetScript("OnClick", function()
 			PlaySound(856)
-			if resultsPage then resultsPage:Hide() end
-			if search:GetText() ~= "" then search:SetText("") end
 			Select(i)
 		end)
 		catButtons[i] = b

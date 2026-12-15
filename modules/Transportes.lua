@@ -514,6 +514,14 @@ local icons, dots = {}, {}
 local holder
 local TEX = { zeppelin = "Interface\\AddOns\\MagraoCommunityAddon\\media\\pier_zeppelin_orc", ship = "Interface\\AddOns\\MagraoCommunityAddon\\media\\vessel_ship" }
 
+-- Atualize apenas a dica que ainda pertence ao ícone sob o mouse.
+function M.RefreshTransportTip(frame)
+	if frame.nextTip and GetTime() >= frame.nextTip then
+		frame.nextTip = nil
+		if GameTooltip:IsOwned(frame) then frame:GetScript("OnEnter")(frame) end
+	end
+end
+
 local function Icon(key)
 	local f = icons[key]
 	if f then return f end
@@ -528,19 +536,23 @@ local function Icon(key)
 		local r, s = Mod.Routes()[key], Best(key)
 		if not s then return end
 		local ph = Phase(s, FineNow())
+		local from = ph.at or ph.leg
+		local dest = SideName(r.sides[3 - from])
+		local eta = ph.left + (ph.at and (from == 1 and s.d1 or s.d2) or 0)
+		self.nextTip = GetTime() + 0.5
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(r.kind == "zeppelin" and T("Zepelim") or T("Navio"), 1, 0.82, 0)
+		GameTooltip:AddLine((r.kind == "zeppelin" and T("Zepelim para") or T("Navio para")) .. " " .. dest, 1, 0.82, 0)
 		if ph.at then
 			GameTooltip:AddLine((T("Em %s, parte em %s")):format(SideName(r.sides[ph.at]), Clock(ph.left)), 1, 1, 1)
 		else
 			GameTooltip:AddLine(SideName(r.sides[ph.leg]) .. " -> " .. SideName(r.sides[3 - ph.leg]), 1, 1, 1)
-			GameTooltip:AddLine((T("Chega em %s")):format(Clock(ph.left)), 1, 1, 1)
 		end
-		if not s.exact then GameTooltip:AddLine(T("Horário estimado: só um trecho foi gravado."), 1, 0.82, 0)
+		GameTooltip:AddLine((T("Chega em %s")):format((s.exact and "" or "~") .. Clock(eta)), 1, 1, 1)
+		if not s.exact then GameTooltip:AddLine(T("Horário estimado"), 1, 0.82, 0)
 		elseif s.shared then GameTooltip:AddLine(T("Horário recebido do grupo ou da guilda."), 0.6, 0.8, 1) end
 		GameTooltip:Show()
 	end)
-	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	f:SetScript("OnLeave", function(self) self.nextTip = nil; GameTooltip:Hide() end)
 	icons[key] = f
 	return f
 end
@@ -556,27 +568,33 @@ function M.TransportWait(key, side)
 	return here, here and leave or arrive, s.exact
 end
 
--- linhas a mais na dica da torre ou do porto
-function M.TransportPierLines(tt, map, destMap)
+-- A marca aponta para o embarque. O tempo até o destino inclui espera,
+-- parada e o trecho correto (a duração de volta pode ser diferente).
+function M.TransportPierStatus(map, destMap, short)
 	if not Mod.active or not map or not destMap then return end
 	local key = math.min(map, destMap) .. "-" .. math.max(map, destMap)
 	local r = Mod.Routes()[key]
 	if not r then return end
 	local s = Best(key)
 	if not s then
-		tt:AddLine(T("Horário: ainda não sei. Viaje uma vez para aprender."), 0.6, 0.6, 0.6, true)
-		return
+		return short and T("Sem horário gravado") or T("Horário: ainda não sei. Viaje uma vez para aprender.")
 	end
 	local side = r.sides[1].map == map and 1 or 2
 	local now = FineNow()
 	local ph = Phase(s, now)
 	local leave, arrive = NextAt(s, side, now)
-	local c = s.exact and "|cff40ff40" or "|cffffd100~"
-	if ph.at == side then
-		tt:AddLine(T("Está aqui, parte em") .. " " .. c .. Clock(leave) .. "|r", 1, 1, 1)
-	else
-		tt:AddLine(T("Próximo chega em") .. " " .. c .. Clock(arrive) .. "|r", 1, 1, 1)
-	end
+	local function timer(sec) return (s.exact and "|cff40ff40" or "|cffffd100~") .. Clock(sec) .. "|r" end
+	local line = ph.at == side and (T("Está aqui, parte em") .. " " .. timer(leave))
+		or (T("Próximo chega em") .. " " .. timer(arrive))
+	if short then return line end
+	if ph.at ~= side then line = line .. " · " .. (T("Parte em %s")):format(timer(leave)) end
+	local eta = leave + (side == 1 and s.d1 or s.d2)
+	return line .. "\n" .. (T("Chegada a %s em %s")):format(SideName(r.sides[3 - side]), timer(eta))
+end
+
+function M.TransportPierLines(tt, map, destMap)
+	local status = M.TransportPierStatus(map, destMap)
+	if status then tt:AddLine(status, 1, 1, 1, true) end
 end
 
 local drawn = {}
@@ -639,7 +657,8 @@ function Mod.Position(elapsed)
 		holder = CreateFrame("Frame", nil, c)
 		holder:SetSize(1, 1)
 		holder:SetPoint("TOPLEFT", c, "TOPLEFT")
-		holder:SetFrameLevel(c:GetFrameLevel() + 740)
+		-- O veículo parado não deve cobrir a dica nem o clique da torre.
+		holder:SetFrameLevel(c:GetFrameLevel() + 690)
 	end
 	local w, h, s = c:GetWidth(), c:GetHeight(), c:GetScale()
 	if not s or s <= 0 then s = 1 end
@@ -661,6 +680,7 @@ function Mod.Position(elapsed)
 			f:SetPoint("CENTER", holder, "TOPLEFT", x * w * s, -y * h * s)
 			f:SetAlpha(sch.exact and 1 or 0.6)
 			f:Show()
+			if f.nextTip then M.RefreshTransportTip(f) end
 		elseif icons[key] then
 			icons[key]:Hide()
 		end

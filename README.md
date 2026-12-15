@@ -68,14 +68,15 @@ Comunidade no Discord: https://discord.gg/BwWEpDnJC7
 - Consulta os seus itens ao abrir; **Escanear tudo** lê o leilão inteiro.
 - **Anunciar todos**: gire a rodinha e cada toque anuncia um item, pelo menor preço.
 
-### Masmorras, grupo e chat
-- Mapa da masmorra e setinha de onde você está (o mapa precisa do DungeonJournal).
+### Grupo e chat
+- A busca no mapa indica as entradas das masmorras. Dentro delas, use o DungeonJournal.
 - `/grupo` junta os pedidos de grupo do chat; aviso de raros e tesouros.
 - Copiar texto do chat, botões de canal e aviso quando falam de você.
 - `/tempo`: cronômetro, XP por hora e tempo para o próximo nível.
 
 ### Treino
 - Aba no grimório com as magias que você já pode aprender e as próximas.
+- No treinador de classe, **Aprender todas** mostra o total para confirmar. **Atualizar barras** substitui os postos baixos pelo maior já aprendido.
 
 ---
 

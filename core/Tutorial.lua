@@ -52,10 +52,10 @@ local TUTORIALS = {
 		{ title = "Pronto!", text = "Esse é o principal. Dúvidas e sugestões no Discord da comunidade (link na janela de boas-vindas). Bom jogo!", action = A.welcome },
 	} },
 	geral = { title = "Tutorial: Geral", steps = {
-		{ title = "Aba Geral", text = "Aqui ficam o idioma do addon, o botão do minimapa, os tutoriais e a lista de módulos." },
+		{ title = "Aba Geral", text = "Aqui você escolhe o idioma, o botão do minimapa e os tutoriais." },
 		{ title = "Idioma", text = "Clique no botão de idioma para trocar entre português, inglês e espanhol. Depois clique em |cffffd100Recarregar agora|r." },
-		{ title = "Módulos", text = "Cada parte do addon pode ser ligada ou desligada. Desligou algo que usava? Volte aqui e ligue de novo." },
-		{ title = "Menu e seções", text = "O menu à esquerda separa as abas por assunto. Nas abas grandes, clique no título de uma seção para abrir ou fechar; o addon lembra como você deixou." },
+		{ title = "Módulos", text = "Abra um grupo à esquerda e escolha uma aba. Marque ou desmarque Ativar este módulo e clique em Recarregar agora." },
+		{ title = "Menu e seções", text = "Clique no nome do grupo para abrir ou fechar. Nas abas maiores, os títulos das seções também abrem e fecham." },
 		{ title = "Novidades", text = "A cartinha no alto da janela mostra o que mudou. Um |cffffd100!|r nela quer dizer que há novidade que você ainda não viu. Botão direito: todas as versões." },
 		{ title = "Buscar opção", text = "Não achou uma opção? Digite na caixa |cffffd100Buscar opção...|r, no alto à esquerda: o addon leva você até ela." },
 		{ title = "Tutoriais", text = "Cada aba tem o seu tutorial, que abre sozinho na primeira vez. Não quer que abram sozinhos? Desmarque |cffffd100Abrir os tutoriais sozinhos na primeira vez|r." },
@@ -78,11 +78,6 @@ local TUTORIALS = {
 		{ title = "Outro continente", text = "Se o destino for em outro continente, a seta leva até o zepelim ou navio certo e diz qual pegar." },
 		{ title = "Ao morrer", text = "A seta amarela aponta para o seu corpo. Ao reviver, ela volta para o destino de antes." },
 		{ title = "Mortes do grupo", text = "Se alguém do seu grupo morrer, uma caveira com o nome dele fica no lugar, no mapa e no minimapa (longe, ela fica na borda do minimapa apontando a direção). Clique na caveira do mapa para pôr a seta até o corpo." },
-	} },
-	masmorra = { title = "Tutorial: Masmorras", steps = {
-		{ title = "Mapa da masmorra", text = "Com o addon DungeonJournal instalado, aperte |cffffd100M|r dentro da masmorra: o mapa abre nela, desenhado com as imagens do próprio jogo, com os chefes no lugar e um |cffff4040X|r nos derrotados. Tem botão para cada andar.", action = A.map },
-		{ title = "Onde você está", text = "Se o jogo não desenhar o seu ponto no mapa da masmorra, o addon põe uma setinha onde você está, virada para onde você olha." },
-		{ title = "Mapa do mundo", text = "O botão |cffffd100Ver o mapa do mundo|r esconde o mapa da masmorra; |cffffd100Ver o mapa da masmorra|r, no canto, traz de volta." },
 	} },
 	raros = { title = "Tutorial: Raros", steps = {
 		{ title = "Aviso de raro", text = "Quando aparece um monstro raro ou um tesouro perto de você, o addon toca um som, mostra uma mensagem no meio da tela e escreve no chat onde ele está." },
@@ -109,7 +104,7 @@ local TUTORIALS = {
 	} },
 	transportes = { title = "Tutorial: Zepelins e navios", steps = {
 		{ title = "Aprender viajando", text = "O jogo não diz onde o zepelim está. Viaje nele com a opção de gravar ligada: o addon guarda partida, chegada, parada e caminho. Uma ida e volta sem descer completa o horário." },
-		{ title = "No mapa", text = "Depois disso o ícone anda pela rota no mapa. Com o mouse na torre você vê em quanto tempo chega o próximo. Ícone apagado: horário só estimado.", action = A.map },
+		{ title = "No mapa", text = "Passe o mouse na torre para ver o destino, a espera e a chegada prevista. O sinal ~ indica uma estimativa. Clique para acompanhar a espera na seta e clique de novo para apagar.", action = A.map },
 		{ title = "Acertar o horário", text = "Se desacertar (reinício do servidor, outra camada), a próxima viagem corrige. Ou digite |cffffd100/magrao partiu|r na torre, na hora em que ele sair." },
 		{ title = "Compartilhar", text = "Ligue a troca de horários com o grupo e a guilda: um viaja e todos que usam o addon veem." },
 	} },
@@ -148,6 +143,8 @@ local TUTORIALS = {
 		{ title = "Vender meus itens", text = "Com o leilão aberto, clique em |cffffd100Vender meus itens|r: a lista mostra a bolsa já com o menor preço. Desmarque o que não quer vender; clique numa linha para mudar preço ou quantidade." },
 		{ title = "Anunciar", text = "Cada clique em |cffffd100Anunciar próximo|r anuncia um item (o jogo exige um clique por anúncio). Item melhor que o seu, preço suspeito ou que o vendedor paga mais não entra sozinho." },
 		{ title = "Anunciar todos", text = "Clique em |cffffd100Anunciar todos|r e gire a rodinha do mouse em cima da janela: cada toque anuncia um item marcado. Se o jogo pedir confirmação, o item é pulado e fica anotado na lista." },
+		{ title = "Carrinho", text = "Clique em |cffffd100Carrinho|r embaixo da janela do leilão. Abra um item no leilão e clique em |cffffd100Pôr no carrinho|r, ou dê Shift + clique num item com a caixa do carrinho ativa. Clique numa linha para mudar a quantidade, pôr um preço máximo ou tirar." },
+		{ title = "Comprar o carrinho", text = "Cada clique em |cffffd100Comprar|r compra o próximo item, sempre o mais barato (o jogo exige um clique por compra). Itens de pilha pedem dois cliques: o primeiro mostra o preço certo e o segundo confirma. Acima do preço máximo ou sem ouro, o item é pulado e avisado." },
 	} },
 	melhorias = { title = "Tutorial: Melhorias", steps = {
 		{ title = "A setinha", text = "Um item melhor que o seu ganha uma setinha para cima. |cff40ff40Verde|r: dá para usar agora. |cffffd100Amarela|r: ainda falta nível.", action = A.bags },
@@ -160,6 +157,7 @@ local TUTORIALS = {
 		{ title = "Tecla de saque", text = "Aperte a tecla escolhida (padrão |cffffd100G|r) perto de um corpo para saquear sem clicar nele. Troque a tecla nesta aba." },
 	} },
 	bolsas = { title = "Tutorial: Bolsas", steps = {
+		{ title = "Poções em combate", text = "Em combate, B abre as bolsas do WoW. Use a poção com o botão direito. Ao sair da luta, a bolsa unificada volta." },
 		{ title = "Bolsas unificadas", text = "Aperte |cffffd100B|r: todas as bolsas, inclusive as de profissão, numa janela só.", action = A.bags },
 		{ title = "Buscar e organizar", text = "Digite na busca para achar um item. Os botões do topo organizam as bolsas." },
 		{ title = "Banco", text = "No banco, os baús também aparecem numa janela única." },
@@ -173,6 +171,8 @@ local TUTORIALS = {
 		{ title = "Ajustes", text = "Nesta aba: só mover segurando Shift, esconder o cantinho e voltar todas as janelas ao normal. Em combate, janelas protegidas do jogo não se movem." },
 	} },
 	treino = { title = "Tutorial: Treino", steps = {
+		{ title = "Aprender todas", text = "No treinador de classe, clique em Aprender todas e confirme o total. Se liberar novos postos, repita para comprá-los." },
+		{ title = "Atualizar barras", text = "Fora de combate, clique em Atualizar barras para trocar todos os postos baixos pelo maior aprendido. Para fazer isso a cada treino, ligue a atualização automática nesta aba." },
 		{ title = "O que treinar?", text = "No grimório (tecla |cffffd100P|r) aparece a aba |cffffd100O que treinar?|r, com as magias que você já pode aprender e o preço.", action = A.training },
 		{ title = "Próximos níveis", text = "A lista mostra as magias de todos os níveis até o máximo, com o preço. Vire as páginas pelas setas ou pela roda do mouse." },
 		{ title = "Aviso", text = "Ao subir de nível, o chat avisa se há magias novas no treinador." },

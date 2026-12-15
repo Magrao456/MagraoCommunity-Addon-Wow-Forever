@@ -685,7 +685,12 @@ local function CreateWindow(kind, title, bags)
 			if bankOpen and not showingDefaultBank then CloseBankFrame() end
 		end)
 	else
-		win:SetScript("OnHide", function() PlaySound(863) end)
+		win:SetScript("OnHide", function()
+			PlaySound(863)
+			-- fechou pelo X: fecha também as bolsas do jogo (escondidas), para as duas
+			-- continuarem juntas e a próxima tecla B abrir de primeira
+			if Mod.HideGameBags then Mod.HideGameBags() end
+		end)
 	end
 	-- faixa com as bolsas equipadas (inclusive de ervas, mineração, reagentes...):
 	-- ver, trocar e, passando o mouse, destacar os espaços daquela bolsa
@@ -765,10 +770,21 @@ end
 
 local function Inv() return windows.inv end
 
-function Mod:ShowInv() if Inv() and not Inv():IsShown() then PlaySound(862); Inv():Show() end end
+function Mod:ShowInv()
+	if not Inv() or Inv():IsShown() then return end
+	if InCombatLockdown() then
+		if OpenAllBags then OpenAllBags() end
+		return
+	end
+	PlaySound(862)
+	Inv():Show()
+end
 function Mod:HideInv() if Inv() then Inv():Hide() end end
 function Mod:ToggleInv() if Inv() then if Inv():IsShown() then self:HideInv() else self:ShowInv() end end end
-function M.ToggleBags() if Mod.active then Mod:ToggleInv() end end
+function M.ToggleBags()
+	if not Mod.active then return end
+	if InCombatLockdown() and ToggleAllBags then ToggleAllBags() else Mod:ToggleInv() end
+end
 
 ---------------------------------------------------------------------------
 -- Contagem de itens por personagem (tooltip)
@@ -832,40 +848,126 @@ end
 ---------------------------------------------------------------------------
 -- Inicialização
 ---------------------------------------------------------------------------
-local function ReplaceBlizzardBags()
-	local function open() Mod:ShowInv() end
-	local function close() Mod:HideInv() end
-	local function toggle() Mod:ToggleInv() end
-	ToggleAllBags = toggle
-	OpenAllBags = open
-	CloseAllBags = close
-	ToggleBackpack = toggle
-	OpenBackpack = open
-	CloseBackpack = close
-	-- Qualquer bolsa equipada (normal, de ervas, mineração, reagentes etc.)
-	-- abre a janela unificada. Somente baús do banco caem na janela do banco.
-	OpenBag = function(id)
+-- Bolsas do jogo. Antes o Magrão TROCAVA as funções do jogo (OpenAllBags, ToggleAllBags,
+-- OpenBag...). O próprio jogo chama essas funções (vendedor, correio, troca, banco) e,
+-- trocadas, rodava código de addon no meio do código dele: o que vinha depois ficava
+-- "marcado" (taint) e usar um item pela bolsa dava "A ação falhou devido a um AddOn"
+-- (o /magraobloqueio mostrou UseContainerItem proibido). Agora as funções são do jogo:
+-- as bolsas dele abrem e fecham normalmente, só que escondidas, e a janela do Magrão
+-- acompanha depois (hooksecurefunc roda depois da função do jogo e não marca nada).
+local hider, nativeBags
+local function GameBagFrames()
+	local list = {}
+	if ContainerFrameCombinedBags then list[#list + 1] = ContainerFrameCombinedBags end
+	for i = 1, NUM_CONTAINER_FRAMES or 13 do
+		local f = _G["ContainerFrame" .. i]
+		if f then list[#list + 1] = f end
+	end
+	return list
+end
+
+-- o jogo diz se alguma bolsa do personagem (não do banco) está aberta
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+local function GameInvOpen()
+	for id = 0, LAST_BAG do
+		local ok, open = pcall(IsBagOpen, id)
+		if ok and open then return true end
+	end
+	return false
+end
+
+-- fecha as bolsas do jogo (escondidas) quando a do Magrão fecha pelo X
+function Mod.HideGameBags()
+	if not hider or nativeBags or InCombatLockdown() then return end
+	for _, f in ipairs(GameBagFrames()) do
+		if f:IsShown() then pcall(f.Hide, f) end
+	end
+end
+
+-- Várias funções do jogo chamam umas às outras numa tecla só (ToggleAllBags chama
+-- OpenBag, CloseBackpack...). Por isso a janela não muda na hora: a conferência fica
+-- para logo depois e vale uma vez por tecla. Se a tecla era de abrir/fechar
+-- (Toggle) e o jogo ficou igual ao que a tela já mostrava (a janela tinha sido aberta
+-- ou fechada pelo Magrão), a janela inverte, que é o que o jogador quis.
+local pending, toggled, wasShown = false, false, false
+local function Resolve()
+	pending = false
+	local inv = windows.inv
+	if not inv or nativeBags or InCombatLockdown() then toggled = false return end
+	local open = GameInvOpen()
+	if toggled and open == wasShown then open = not wasShown end
+	toggled = false
+	if open then Mod:ShowInv() else Mod:HideInv() end
+end
+local function Schedule(isToggle)
+	if nativeBags or InCombatLockdown() then return end
+	if not pending then
+		pending = true
+		wasShown = windows.inv and windows.inv:IsShown() or false
+		C_Timer.After(0, Resolve)
+	end
+	if isToggle then toggled = true end
+end
+
+-- Em combate, só o botão original do jogo deve receber o clique na poção.
+-- O quadro intermediário já existe antes da luta. Mudar só sua visibilidade
+-- preserva as bolsas abertas, sem recriar botões nem trocar pais em combate.
+local function CombatBags(combat)
+	nativeBags, toggled = combat, false
+	if combat then
+		Mod:HideInv()
+		if hider then hider:Show() end
+	elseif hider then
+		hider:Hide()
+		Schedule()
+	end
+end
+
+local function HookBlizzardBags()
+	if not (hooksecurefunc and IsBagOpen) then return end
+	-- as bolsas do jogo continuam funcionando, só que dentro de um quadro escondido
+	hider = CreateFrame("Frame", nil, UIParent)
+	hider:SetAllPoints(UIParent)
+	hider:Hide()
+	for _, f in ipairs(GameBagFrames()) do pcall(f.SetParent, f, hider) end
+	local function H(name, fn) if type(_G[name]) == "function" then hooksecurefunc(name, fn) end end
+	H("OpenAllBags", function() Schedule() end)
+	H("CloseAllBags", function() Schedule() end)
+	H("OpenBackpack", function() Schedule() end)
+	H("CloseBackpack", function() Schedule() end)
+	H("ToggleAllBags", function() Schedule(true) end)
+	H("ToggleBackpack", function() Schedule(true) end)
+	-- Qualquer bolsa equipada (normal, de ervas, mineração, reagentes etc.) usa a janela
+	-- unificada. Somente baús do banco caem na janela do banco.
+	H("OpenBag", function(id)
 		if IsBankBag(id) then
 			if windows.bank and bankOpen then windows.bank:Show() end
 		else
-			open()
+			Schedule()
 		end
-	end
-	CloseBag = function() end
-	ToggleBag = function(id)
+	end)
+	H("CloseBag", function(id) if not IsBankBag(id) then Schedule() end end)
+	H("ToggleBag", function(id)
 		if IsBankBag(id) then
 			if windows.bank and bankOpen then windows.bank:SetShown(not windows.bank:IsShown()) end
 		else
-			toggle()
+			Schedule(true)
 		end
-	end
+	end)
 end
+Mod.HookBlizzardBags = HookBlizzardBags
 
 function Mod:OnLoad()
 	CreateWindow("inv", T("Bolsas"), function() return M.BAGS end)
 	if self.db.banco then CreateWindow("bank", T("Banco"), BankBags) end
 	self:ApplyPositions()
-	ReplaceBlizzardBags()
+	if not InCombatLockdown() then HookBlizzardBags() end
+	M:On("PLAYER_REGEN_DISABLED", function() CombatBags(true) end)
+	M:On("PLAYER_REGEN_ENABLED", function()
+		if not hider then HookBlizzardBags() end
+		CombatBags(false)
+	end)
+	if InCombatLockdown() then CombatBags(true) end
 
 	M:On("BAG_UPDATE_DELAYED", function()
 		UpdateAll(windows.inv)

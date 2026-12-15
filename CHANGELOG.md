@@ -3,6 +3,36 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.17
+
+### Treino
+- No treinador de classe, clique em **Aprender todas**, confira a quantidade e o preço total e clique em **Confirmar**. A compra inclui as magias disponíveis na lista naquele momento. Se liberar novos postos, confira o novo total e repita. **Cancelar** interrompe as próximas compras.
+- **Atualizar barras** troca cada atalho de posto baixo pelo maior posto aprendido da mesma magia, inclusive nas barras de formas e posturas. Macros e itens ficam como estão. Use fora de combate e com o cursor livre.
+- Em `/magrao` > **Missões e nível** > **Treino**, você pode ocultar os botões do treinador, atualizar as barras agora ou ligar a atualização automática ao aprender. Ela vem desligada para quem prefere manter algum posto baixo.
+
+### Configurações
+- Abra `/magrao` e clique em um grupo para ver as abas, ou busque pelo nome da opção. **Geral** reúne idioma, minimapa e tutoriais. Para ligar ou desligar uma parte do addon, marque **Ativar este módulo** na própria aba e clique em **Recarregar agora**.
+- O mapa interno e a aba **Masmorras** saíram. Use o **DungeonJournal** dentro da masmorra. A busca e as entradas no mapa do mundo continuam em **Mapa** > **Ícones no mapa**.
+
+### Mapa e seta
+- Passe o mouse na torre ou no porto para ver o destino, quanto falta para o transporte chegar, a partida e a previsão de chegada ao destino. Os ícones de plataformas vizinhas ficam separados. O zepelim parado também informa para onde vai.
+- Clique na torre para a seta amarela mostrar o destino e contar o tempo de espera, inclusive depois que você chega à torre. Clique de novo para apagar. Em **Mapa**, ajuste **Zepelins e navios (com destino)** e **Clique nos ícones do mapa marca o destino**.
+- Em **Zepelins e navios**, ligue **Gravar as viagens que eu faço**. Antes da primeira viagem você já vê o destino. O sinal **~** indica estimativa. Faça uma ida e volta sem descer para completar o horário.
+
+### Leilão
+- **Carrinho de compras** (novo): junte no carrinho tudo o que quer comprar e compre em sequência, sem procurar item por item. O carrinho sempre compra o **mais barato** que está à venda (e nunca um leilão seu nem um que só aceita lance).
+- **Como pôr no carrinho**: com o leilão aberto, clique em **"Carrinho"** na barra embaixo da janela do leilão. Abra um item no leilão (clique nele na lista) e clique em **"Pôr no carrinho: ..."**. Também dá para clicar na caixa do topo e dar **Shift + clique** num item (bolsa, chat ou leilão), ou digitar o nome do item, escolher a quantidade e clicar em **"Pôr"**.
+- **Como comprar**: clique em **"Comprar"**. O jogo só deixa comprar com um clique seu por compra (senão aparece "ação bloqueada"), então cada clique compra o próximo item. Itens comuns: um clique. Itens de pilha (ervas, tecidos, minérios...): o primeiro clique mostra o preço certo do leilão e o segundo confirma, igual ao próprio jogo. O botão sempre mostra a quantidade e o preço antes.
+- **Preço máximo**: clique numa linha do carrinho para mudar a quantidade, pôr um preço máximo por unidade ou tirar o item. Se o preço passar do máximo, ou se faltar ouro, o item é pulado e o aviso fica na linha. Se o preço subir mais de 10% entre a busca e a confirmação, ele aparece em vermelho no botão.
+- O rodapé mostra o total do carrinho e o seu ouro (vermelho se não der). "Pular" passa para o próximo item e "Esvaziar" limpa tudo. O carrinho fica **guardado** até você comprar ou esvaziar, mesmo saindo do jogo.
+- Onde fica: botão "Carrinho" embaixo da janela do leilão; explicação e o botão "Esvaziar o carrinho" em `/magrao` > **Leilão**. O `/magraodiag` ganhou a linha "diag leilão", que mostra se o leilão do jogo tem tudo o que o carrinho usa.
+
+### Correções
+- **Poções em combate** — pressione **B** e use o item com o botão direito na bolsa original do WoW. Se a bolsa já estava aberta, ela troca ao entrar em combate. Ao sair da luta, a bolsa unificada volta se estiver ligada em `/magrao` > **Itens e ouro** > **Bolsas**.
+- **Usar item pela bolsa dava "A ação falhou devido a um AddOn"**: a bolsa do Magrão trocava as funções do próprio jogo que abrem e fecham as bolsas. Quando o jogo abria as bolsas sozinho (vendedor, correio, troca...), isso "contaminava" o jogo, e usar um item (poção, comida, item de missão) com o botão direito podia ser bloqueado. Agora a bolsa do Magrão só **acompanha** as bolsas do jogo, sem mexer nelas, e usar itens volta a funcionar normalmente.
+- Nada muda no jeito de usar: **B** abre e fecha, o vendedor abre e fecha sozinho, e fechar pelo **X** também fecha a bolsa do jogo, para a próxima tecla B abrir de primeira. Onde liga/desliga: `/magrao` > **Bolsas**.
+- Se aparecer de novo "A ação falhou devido a um AddOn", digite `/magraobloqueio`: ele mostra qual ação foi bloqueada.
+
 ## v1.3.16
 
 ### Missões no mapa
