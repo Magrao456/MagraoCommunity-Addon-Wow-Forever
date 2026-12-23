@@ -95,7 +95,7 @@ end
 
 local panel, open, batch, proposal, verified
 local function ClassTrainer()
-	if not (open and ClassTrainerFrame and ClassTrainerFrame:IsShown() and Mod.db.botoesTreinador) then return false end
+	if not (open and ClassTrainerFrame and ClassTrainerFrame:IsShown()) then return false end
 	if InCombatLockdown() or not GetNumTrainerServices or not BuyTrainerService then return false end
 	if IsTradeskillTrainer and IsTradeskillTrainer() then return false end
 	if not (C_Trainer and C_Trainer.GetTrainerType and Enum.TrainerType
@@ -126,8 +126,8 @@ local function Offers()
 		local name, state, _, _, sub = GetTrainerServiceInfo(i)
 		if state == "available" and name and name ~= "" then
 			local price, profession = GetTrainerServiceCost(i)
-			if not profession and price and price >= 0 then
-				list[#list + 1] = { index = i, key = name .. "\t" .. (sub or ""), cost = price }
+			if (not profession or profession == 0) and not M.IsSecret(price) and type(price) == "number" and price >= 0 then
+				list[#list + 1] = { index = i, key = name .. "\t" .. (sub or ""), cost = price, name = name, rank = Rank(sub) }
 				total = total + price
 			end
 		end
@@ -135,9 +135,48 @@ local function Offers()
 	return list, total
 end
 
+-- Um treinador pode cobrar diferente de outro. Só um nome e posto sem
+-- ambiguidade substituem a tabela. Fora da janela, o último preço é estimado.
+local lastCost = {}
+local function UpdateCosts(list)
+	local byName, live, matches = {}, {}, {}
+	for _, offer in ipairs(list) do
+		local ranks = byName[offer.name] or {}
+		byName[offer.name] = ranks
+		local rank = offer.rank or 0
+		if ranks[rank] == nil then ranks[rank] = offer.cost else ranks[rank] = false end
+	end
+	for _, spells in pairs(data.spellsByLevel) do
+		for _, spell in ipairs(spells) do
+			local name = M.SpellInfo(spell.id)
+			local ranks = byName[name]
+			if ranks then
+				local rank = Rank(M.SpellRank(spell.id)) or 0
+				if ranks[rank] then
+					local key = name .. "\t" .. rank
+					if matches[key] == nil then matches[key] = { id = spell.id, cost = ranks[rank] }
+					elseif matches[key] and matches[key].id ~= spell.id then matches[key] = false end
+				end
+			end
+		end
+	end
+	for _, entry in pairs(matches) do
+		if entry then live[entry.id], lastCost[entry.id] = entry.cost, entry.cost end
+	end
+	Mod.liveCost = live
+	Mod:Refresh()
+end
+
+function Mod.TrainingCost(spell)
+	local cost = Mod.liveCost and Mod.liveCost[spell.id]
+	if cost then return cost, false end
+	return lastCost[spell.id] or spell.cost, true
+end
+
 local function Reset()
 	batch, proposal = nil, nil
 	if panel then panel:Hide() end
+	if Mod.liveCost then Mod.liveCost = nil; Mod:Refresh() end
 end
 
 local function CreatePanel()
@@ -159,7 +198,7 @@ local function CreatePanel()
 		if proposal or batch then Reset(); Mod.RefreshTrainer() else Mod.UpdateBars() end
 	end)
 	panel.buy:SetScript("OnClick", function()
-		if batch or not ClassTrainer() then return end
+		if batch or not Mod.db.botoesTreinador or not ClassTrainer() then return end
 		local list, total = Offers()
 		if not proposal then
 			proposal = { total = total, costs = {}, count = #list }
@@ -178,8 +217,14 @@ end
 
 function Mod.RefreshTrainer()
 	if not ClassTrainer() then Reset(); return end
-	if not panel then CreatePanel() end
 	local list, total = Offers()
+	UpdateCosts(list)
+	if not Mod.db.botoesTreinador then
+		batch, proposal = nil, nil
+		if panel then panel:Hide() end
+		return
+	end
+	if not panel then CreatePanel() end
 	panel:Show()
 	panel.buy:SetEnabled(not batch and #list > 0 and total <= GetMoney())
 	panel.buy:SetText(batch and T("Aprendendo...") or proposal and T("Confirmar") or T("Aprender todas"))

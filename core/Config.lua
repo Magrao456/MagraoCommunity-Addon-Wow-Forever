@@ -946,8 +946,11 @@ M:On("PLAYER_LOGIN", function()
 	b:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -12)
 	b:SetText(T("Abrir configurações"))
 	b:SetScript("OnClick", function()
-		if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-		if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then HideUIPanel(InterfaceOptionsFrame) end
+		-- em combate o jogo não deixa addon fechar as janelas dele: a nossa abre por cima
+		if not InCombatLockdown() then
+			if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+			if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then HideUIPanel(InterfaceOptionsFrame) end
+		end
 		M:ToggleConfig()
 	end)
 	if Settings and Settings.RegisterCanvasLayoutCategory then

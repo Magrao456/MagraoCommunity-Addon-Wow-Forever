@@ -60,6 +60,7 @@ modules\Leilao.lua
 modules\LeilaoVender.lua
 modules\LeilaoComprar.lua
 modules\Melhorias.lua
+modules\LeilaoEquipamentos.lua
 modules\Bolsas.lua
 modules\Janelas.lua
 modules\Treino.lua

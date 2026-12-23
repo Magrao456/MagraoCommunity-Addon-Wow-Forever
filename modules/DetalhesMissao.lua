@@ -449,6 +449,8 @@ local function CreateWindow()
 	end)
 	win.share = IconButton(ICONS.share, "Compartilhar", "Manda esta missão para o grupo.", function()
 		if not qid then return end
+		-- o jogo bloqueia o compartilhamento feito por addon no meio da luta
+		if InCombatLockdown() then M.Print("saia do combate para compartilhar a missão.") return end
 		Select(qid)
 		Call(QuestLogPushQuest, LogIndex(qid))
 	end)
@@ -456,6 +458,7 @@ local function CreateWindow()
 	win.shareAll = IconButton(ICONS.shareAll, "Compartilhar missões", "Escolha a região (ou todas): manda para o grupo as missões que podem ser compartilhadas, da de nível mais alto para a mais baixa.", function(self) M.ShowShareMenu(self) end)
 	win.native = IconButton(ICONS.native, "Página do jogo", "Abre a página normal da missão no mapa do jogo (o mapa vai até a zona da missão).", function()
 		if not qid then return end
+		if InCombatLockdown() then M.Print("saia do combate para abrir o mapa.") return end
 		local id = qid
 		win:Hide()
 		M.questWindowNative = GetTime() + 1 -- desta vez, a página do jogo fica
@@ -693,7 +696,15 @@ function M.ShareAllQuests(region)
 	sharing = true
 	M.Print((T("Compartilhando %d missões com o grupo...")):format(#list))
 	local i = 0
+	local waiting = false
 	local function Next()
+		-- em combate espera, sem pular nenhuma missão
+		if InCombatLockdown() and IsInGroup and IsInGroup() then
+			if not waiting then waiting = true; M.Print("o compartilhamento continua quando o combate acabar.") end
+			C_Timer.After(1.2, Next)
+			return
+		end
+		waiting = false
 		i = i + 1
 		local q = list[i]
 		if not q or not (IsInGroup and IsInGroup()) then

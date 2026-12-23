@@ -62,7 +62,8 @@ Mod.options = {
 ---------------------------------------------------------------------------
 local EPOCH = 1600000000
 local COOLDOWN = 15 * 60
-local realm, place -- tabela do leilão aberto (ou da facção do jogador)
+local realm, place, open, market
+local MAX_AGE = 24 * 60 -- minutos. Um anúncio antigo não é uma cotação atual.
 
 local NEVER = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true } -- vínculos que nunca vão a leilão
 Mod.NEVER = NEVER
@@ -71,7 +72,13 @@ Mod.own = {} -- itens que já têm anúncio seu entre os resultados
 
 local function Now() return math.floor((time() - EPOCH) / 60) end
 Mod.Now = Now
-local function Realm() return GetRealmName and GetRealmName() or "?" end
+local function Realm()
+	local name = GetRealmName and GetRealmName()
+	if name and name ~= "" then return name end
+	-- No Forever o nome pode vir vazio ao entrar no mundo.
+	local id = GetRealmID and GetRealmID()
+	return id and id > 0 and ("#" .. id) or "?"
+end
 local function Store(faction, create)
 	local key = realm .. "-" .. faction
 	if create then Mod.data[key] = Mod.data[key] or {} end
@@ -83,16 +90,19 @@ end
 
 local function Decode(s)
 	local t = {}
-	for sub, price, seen, gone in (s or ""):gmatch("(%-?%d+),(%d+),(%d+),(%d+)") do
-		t[tonumber(sub)] = { price = tonumber(price), seen = tonumber(seen), gone = tonumber(gone) }
+	for sub, price, seen, gone in (s or ""):gmatch("([b:%-%d]+),(%d+),(%d+),(%d+)") do
+		t[tonumber(sub) or sub] = { price = tonumber(price), seen = tonumber(seen), gone = tonumber(gone) }
 	end
 	return t
 end
 -- avisa quem mostra valores (janela do personagem, Inspecionar)
-local function Changed() if M.AuctionPricesChanged then M.AuctionPricesChanged() end end
+local function Changed()
+	if M.AuctionPricesChanged then M.AuctionPricesChanged() end
+	if not Mod.Busy() then Mod.RefreshGear() end
+end
 local function Encode(t)
 	local out = {}
-	for sub, e in pairs(t) do out[#out + 1] = ("%d,%.0f,%d,%d"):format(sub, e.price, e.seen, e.gone) end
+	for sub, e in pairs(t) do out[#out + 1] = ("%s,%.0f,%d,%d"):format(sub, e.price, e.seen, e.gone) end
 	return table.concat(out, ";")
 end
 
@@ -110,7 +120,8 @@ end
 local function SaveGone(id, sub)
 	local t = Decode(place[id])
 	local e = t[sub] or { price = 0, seen = 0 }
-	e.gone = Now()
+	-- A consulta sem ofertas pode ocorrer no mesmo minuto da última venda.
+	e.price, e.seen, e.gone = 0, 0, Now()
 	t[sub] = e
 	place[id] = Encode(t)
 	Changed()
@@ -141,31 +152,28 @@ local function LinkParts(link)
 end
 local function SubOf(link)
 	local sub, sig, n = LinkParts(link)
-	if sub == 0 and n and n > 0 then sub = Mod.alias[sig] or 0 end
+	-- Na primeira varredura ainda não sabemos o sufixo de todos os bônus.
+	-- Preserve cada combinação sem misturar o preço com o do item básico.
+	if sub == 0 and n and n > 0 then sub = Mod.alias[sig] or ("b" .. sig) end
 	return sub
 end
 local function Learn(link, sub)
 	local s, sig, n = LinkParts(link)
-	if s == 0 and sub ~= 0 and n and n > 0 then Mod.alias[sig] = sub end
+	if s == 0 and n and n > 0 then Mod.alias[sig] = sub end
 end
 
--- preço, minuto em que foi visto, minuto em que não havia nenhum, é "a partir de"
-local function Lookup(id, link)
-	local sub = link and SubOf(link) or 0
-	for _, faction in ipairs({ MyFaction(), "Neutral" }) do
-		local data = Store(faction)
-		local s = data and data[id]
-		if s then
-			local t = Decode(s)
-			local e = t[sub]
-			if e then return e.price, e.seen, e.gone end
-			-- este sufixo nunca foi visto: o mais barato dos outros
-			for _, o in pairs(t) do
-				if o.price > 0 and (not e or o.price < e.price) then e = o end
-			end
-			if e then return e.price, e.seen, e.gone, true end
-		end
-	end
+local function Current(price, seen, gone)
+	local now = Now()
+	return price and price > 0 and gone == 0 and seen <= now and now - seen < MAX_AGE
+end
+
+-- Nunca misture o mercado neutro com o da facção nem use o preço de
+-- outra variante para valorar equipamento, pilhas ou o carrinho.
+local function Lookup(id, link, suffix)
+	local sub = suffix or (link and SubOf(link)) or 0
+	local data = open and place or Store(MyFaction())
+	local e = data and Decode(data[id])[sub]
+	if e then return e.price, e.seen, e.gone end
 end
 Mod.Lookup = Lookup
 Mod.SubOf = SubOf
@@ -176,17 +184,18 @@ function Mod.PlacePrice(id, link)
 	return nil, 0, 0
 end
 -- preço por unidade para outros módulos (nil = não sabe)
-function M.AuctionPrice(id, link)
+function M.AuctionPrice(id, link, suffix)
 	if not Mod.data then return nil end
-	local price, seen, _, from = Lookup(id, link)
-	if price and price > 0 then return price, seen * 60 + EPOCH, from end
+	local price, seen, gone = Lookup(id, link, suffix)
+	if Current(price, seen, gone) then return price, seen * 60 + EPOCH end
 end
 
 function Mod.Clear()
 	if not Mod.data then return end
 	wipe(Mod.data)
 	wipe(Mod.alias)
-	place = Store(MyFaction(), true)
+	MagraoDB.leilaoEquipamentos = nil
+	place = Store(open and market or MyFaction(), true)
 	Changed()
 	M.Print("preços do leilão apagados.")
 end
@@ -231,12 +240,17 @@ local function OnTooltip(tt, id, link)
 	if M.IsSecret(link) then link = nil end
 	-- receitas mostram dois itens na mesma dica: o link tem que ser deste
 	if link and tonumber(link:match("item:(%d+)")) ~= id then link = nil end
-	local price, seen, gone, from = Lookup(id, link)
+	local price, seen, gone = Lookup(id, link)
 	if not price then return end
 	local age = function(min) return Mod.db.idade and ("  |cff999999" .. Age(min) .. "|r") or "" end
 	local title = M.COLOR .. T("Leilão") .. "|r"
-	if price > 0 then
-		local each = from and T("a partir de") or T("cada")
+	local ageMinutes = Now() - math.max(seen, gone)
+	if ageMinutes < 0 or ageMinutes >= MAX_AGE then
+		tt:AddLine(T("Preço desatualizado. Consulte o item no leilão."), 0.7, 0.7, 0.7)
+	elseif gone > 0 then
+		tt:AddLine(title .. ": |cff999999" .. T("nenhum à venda") .. "|r" .. age(gone), 1, 1, 1)
+	elseif price > 0 then
+		local each = T("cada")
 		tt:AddDoubleLine(title .. " (" .. each .. ")" .. age(seen), M.Money(price), 1, 1, 1, 1, 1, 1)
 		local ok, n, bound = pcall(StackOf, tt, id)
 		if ok and n > 1 and Mod.db.pilha then
@@ -255,9 +269,6 @@ local function OnTooltip(tt, id, link)
 			end
 		end
 	end
-	if gone > seen then
-		tt:AddLine(title .. ": |cff999999" .. T("nenhum à venda") .. "|r" .. age(gone), 1, 1, 1)
-	end
 	tt:Show()
 end
 Mod.OnTooltip = OnTooltip
@@ -265,7 +276,7 @@ Mod.OnTooltip = OnTooltip
 ---------------------------------------------------------------------------
 -- Consultas
 ---------------------------------------------------------------------------
-local open, driver, ui
+local driver, ui
 local job             -- lista por consulta: { kind = "meus" | "paginas", ... }
 local rep             -- varredura completa do jogo
 local ours            -- a chamada que está saindo agora é nossa
@@ -303,6 +314,7 @@ end
 
 local function EndJob(text, now)
 	job = nil
+	Mod.RefreshGear()
 	Status(text)
 	if Mod.RefreshSell then C_Timer.After(0, Mod.RefreshSell) end
 	-- no quadro seguinte: o evento que terminou a consulta ainda está sendo entregue
@@ -316,6 +328,7 @@ local function IsEquip(id)
 		local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 		local class
 		if fn then class = select(6, fn(id)) end
+		if not class then return nil end
 		equip[id] = class == 2 or class == 4
 	end
 	return equip[id]
@@ -381,7 +394,7 @@ end
 local function ScanPages()
 	if job and job.kind == "meus" then EndJob("", true) end
 	if job then return end
-	job = { kind = "paginas", tries = 0, n = 0, pages = 0, manual = true }
+	job = { kind = "paginas", tries = 0, n = 0, pages = 0, manual = true, gear = {} }
 	Status(T("Escaneando por páginas..."))
 end
 
@@ -397,15 +410,18 @@ function Mod.ScanAll()
 		ScanPages()
 		return
 	end
-	rep = { state = "fila", t = GetTime() }
+	rep = { state = "fila", t = GetTime(), gear = {} }
 	Status(T("Pedindo o leilão inteiro..."))
 end
 
 local function FinishRep(part)
 	local r = rep
 	rep = nil
+	-- Só uma lista completa substitui anúncios antigos que já desapareceram.
+	if not part and r.late and #r.late == 0 then wipe(place) end
 	local n = r.seen and SaveAll(r.seen, part) or 0
 	if part then Status(T("Cancelado")) else
+		Mod.SaveGear(r.gear)
 		Status(T("Pronto: %d itens"):format(n))
 		M.Print("leilão escaneado: %d itens com preço.", n)
 	end
@@ -430,13 +446,17 @@ end
 
 -- lê um leilão da varredura; false = falta o link (o jogo ainda está carregando o item)
 local function ReadRow(i)
-	local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = AH.GetReplicateItemInfo(i)
-	if not id or id <= 0 or not buyout or buyout <= 0 or not count or count <= 0 then return true end
+	local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, sale, id = AH.GetReplicateItemInfo(i)
+	if not M.IsSecret(sale) and sale == 1 then return true end
+	if M.IsSecret(id) or M.IsSecret(buyout) or M.IsSecret(count) or not id or id <= 0 or not buyout or buyout <= 0 or not count or count <= 0 then return true end
 	local sub = 0
-	if IsEquip(id) then
+	local gear = IsEquip(id)
+	if gear == nil then return false end
+	if gear then
 		local link = AH.GetReplicateItemLink(i)
-		if not link then return false end
+		if M.IsSecret(link) or not link then return false end
 		sub = SubOf(link)
+		Mod.RecordGear(rep.gear, id, sub, link, math.max(1, math.floor(buyout / count)))
 	end
 	Put(rep.seen, id, sub, math.max(1, math.floor(buyout / count)))
 	return true
@@ -541,6 +561,13 @@ local function ReadResults(list)
 	for _, r in ipairs(list or {}) do
 		local k = r.itemKey
 		if k and r.minPrice and r.minPrice > 0 and (r.totalQuantity or 0) > 0 then
+			if job and job.kind == "paginas" and IsEquip(k.itemID) then
+				local link = Mod.SampleLink(k)
+				if not M.IsSecret(link) then
+					if link then Learn(link, k.itemSuffix or 0) end
+					Mod.RecordGear(job.gear, k.itemID, k.itemSuffix or 0, link, r.minPrice, k.itemLevel)
+				end
+			end
 			Put(seen, k.itemID, k.itemSuffix or 0, r.minPrice)
 			Mod.own[k.itemID .. ":" .. (k.itemSuffix or 0)] = r.containsOwnerItem == true or nil
 		end
@@ -548,12 +575,45 @@ local function ReadResults(list)
 	return seen
 end
 
+-- O resumo da busca não traz os dados de cada anúncio. Ao abrir um item
+-- no Forever, use a lista detalhada do jogo, sem fazer consultas extras.
+-- Mercadoria já vem por unidade. Item comum traz a compra da pilha inteira.
+local function DetailPrice(key, commodity)
+	if not open or M.IsSecret(key) then return end
+	local id, sub
+	if commodity then id, sub = key, 0
+	elseif type(key) == "table" then id, sub = key.itemID, key.itemSuffix or 0 end
+	if M.IsSecret(id) or M.IsSecret(sub) or not id or id <= 0 then return end
+	local count, get, full
+	if commodity then
+		count, get, full = AH.GetNumCommoditySearchResults, AH.GetCommoditySearchResultInfo, AH.HasFullCommoditySearchResults
+	else
+		count, get, full = AH.GetNumItemSearchResults, AH.GetItemSearchResultInfo, AH.HasFullItemSearchResults
+	end
+	if not count or not get or not full or not full(key) then return end
+	local best, own
+	for i = 1, count(key) do
+		local r = get(key, i)
+		if not r or M.IsSecret(r.quantity) then return end
+		local price = r.buyoutAmount
+		if commodity then price = r.unitPrice end
+		if M.IsSecret(price) then return end
+		if price and price > 0 and r.quantity and r.quantity > 0 then
+			if not commodity then price = math.max(1, math.floor(price / r.quantity)) end
+			if not best or price < best then best = price end
+			if not M.IsSecret(r.containsOwnerItem) and r.containsOwnerItem then own = true end
+		end
+	end
+	Mod.own[id .. ":" .. sub] = own
+	if best then Save(id, { [sub] = best }); Changed() else SaveGone(id, sub) end
+end
+
 local function OnResults(_, added)
 	if not open then return end
 	local list = added or AH.GetBrowseResults()
 	local seen = ReadResults(list)
 	if not (job and job.sent) then
-		if stale > 0 then stale = stale - 1 else userWait = nil end
+		if stale > 0 then stale = stale - 1; return else userWait = nil end
 		SaveAll(seen) -- a busca do próprio jogador também atualiza os preços
 		return
 	end
@@ -582,11 +642,12 @@ local function OnResults(_, added)
 		for id, subs in pairs(seen) do
 			for sub, p in pairs(subs) do Put(job.seen, id, sub, p); subs[sub] = job.seen[id][sub] end
 		end
-		SaveAll(seen)
+		if full then wipe(place); SaveAll(job.seen) else SaveAll(seen) end
 		job.n, job.more, job.pages = job.n + #list, true, job.pages + 1
 		Status(T("Escaneando: %d itens"):format(job.n))
 		if full then
 			local n = job.n
+			Mod.SaveGear(job.gear)
 			EndJob(T("Pronto: %d itens"):format(n))
 			M.Print("leilão escaneado: %d itens com preço.", n)
 		end
@@ -662,9 +723,14 @@ local function CreateUI()
 	ui.sell:SetPoint("RIGHT", ui.cart, "LEFT", -4, 0)
 	ui.sell:SetText(T("Vender meus itens"))
 	ui.sell:SetScript("OnClick", function() PlaySound(856); Mod.ToggleSell() end)
+	ui.gear = CreateFrame("Button", nil, ui, "UIPanelButtonTemplate")
+	ui.gear:SetSize(86, 22)
+	ui.gear:SetPoint("RIGHT", ui.sell, "LEFT", -4, 0)
+	ui.gear:SetText(T("Para mim"))
+	ui.gear:SetScript("OnClick", function() PlaySound(856); Mod.ToggleGear() end)
 	ui.text = ui:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ui.text:SetPoint("LEFT", 8, 0)
-	ui.text:SetPoint("RIGHT", ui.sell, "LEFT", -6, 0)
+	ui.text:SetPoint("RIGHT", ui.gear, "LEFT", -6, 0)
 	ui.text:SetJustifyH("LEFT")
 	M.OneLine(ui.text)
 	Mod.ui = ui
@@ -672,7 +738,7 @@ end
 
 -- a barra fica na mesma altura das abas do leilão (e outros addons põem abas ali): começa
 -- depois da última. Se não sobrar lugar para os botões, desce para baixo delas.
-local BAR, ROOM = 654, 574 -- largura cheia; mínimo para os quatro botões e o texto
+local BAR, ROOM = 744, 664 -- largura cheia; mínimo para os cinco botões e o texto
 function Mod.PlaceUI()
 	local f = AuctionHouseFrame
 	if not (ui and f) then return end
@@ -735,13 +801,14 @@ end
 
 local function OnShow()
 	open, lastUser, status, stale = true, -100, "", 0
+	realm = Realm()
 	-- leiloeiro neutro (goblin) tem preços próprios
 	local faction = MyFaction()
 	if UnitExists and UnitExists("npc") then
 		local ok, f = pcall(UnitFactionGroup, "npc")
 		if ok and not M.IsSecret(f) and (f == nil or f == "Neutral") then faction = "Neutral" end
 	end
-	place = Store(faction, true)
+	market, place = faction, Store(faction, true)
 	Mod.placeName = realm .. "-" .. faction
 	wipe(Mod.own)
 	wipe(scanned)
@@ -765,6 +832,8 @@ local function OnClose()
 	status = ""
 	Mod.UpdateUI()
 	open = false
+	place = Store(MyFaction(), true)
+	Changed()
 	driver:Hide()
 end
 
@@ -788,6 +857,8 @@ function Mod:OnLogin()
 	end
 	M:On("AUCTION_HOUSE_SHOW", OnShow)
 	M:On("AUCTION_HOUSE_CLOSED", OnClose)
+	M:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, id) DetailPrice(id, true) end)
+	M:On("ITEM_SEARCH_RESULTS_UPDATED", function(_, key) DetailPrice(key, false) end)
 	M:On("BAG_UPDATE_DELAYED", function()
 		if open and bagCheck then bagCheck = GetTime() + 1 end
 	end)

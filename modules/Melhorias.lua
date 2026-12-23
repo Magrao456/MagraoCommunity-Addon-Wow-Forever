@@ -12,7 +12,7 @@ local T = M.T
 local Mod = M:NewModule("melhorias", T("Melhorias"), {
 	enabled = true,
 	bolsas = true, vendedor = true, missao = true, saque = true, dica = true,
-	futuros = true, proteger = true, minimo = 2,
+	futuros = true, proteger = true, minimo = 2, compararFuncoes = true,
 }, { funcao = "auto" })
 Mod.description = T("Uma setinha para cima nos itens melhores que os seus: verde dá para usar agora, amarela falta nível.")
 
@@ -26,11 +26,11 @@ local W = {
 	cacador = { STR = 0.3, AGI = 2.2, STA = 0.6, INT = 0.4, SPI = 0.2, AP = 1, RAP = 1, CRIT = 1.8, HIT = 2, MP5 = 0.6, DPS = 0.5, RDPS = 10, ARMOR = 0.02 },
 	tanque = { STR = 1, AGI = 1, STA = 2, AP = 0.4, HIT = 0.8, CRIT = 0.4, DEF = 1.8, DODGE = 1.6, PARRY = 1.5, BLOCK = 1, BLOCKV = 0.6, DPS = 4, ARMOR = 0.12 },
 	paladinoTanque = { STR = 1, AGI = 0.8, STA = 2, INT = 0.5, SP = 0.6, HIT = 0.5, DEF = 1.8, DODGE = 1.6, PARRY = 1.5, BLOCK = 1, BLOCKV = 0.6, DPS = 4, ARMOR = 0.12 },
-	gato = { STR = 2.2, AGI = 2, STA = 0.6, INT = 0.1, SPI = 0.1, AP = 1, FAP = 1, CRIT = 1.8, HIT = 1.6, HASTE = 0.6, DPS = 0.1, ARMOR = 0.02 },
-	urso = { STR = 1, AGI = 1.5, STA = 2.2, AP = 0.4, FAP = 0.4, HIT = 0.6, CRIT = 0.5, DEF = 1.4, DODGE = 1.6, DPS = 0.1, ARMOR = 0.25 },
-	cura = { STA = 0.5, INT = 1.3, SPI = 1, HEAL = 1.2, SP = 1.2, MP5 = 3, CRIT = 0.7, HASTE = 0.7, RDPS = 0.4, DPS = 0.05, ARMOR = 0.02 },
-	magia = { STA = 0.5, INT = 1, SPI = 0.6, SP = 1.4, MP5 = 1.2, CRIT = 1.1, HIT = 1.4, HASTE = 1, RDPS = 0.6, DPS = 0.05, ARMOR = 0.02 },
-	bruxo = { STA = 1, INT = 0.7, SPI = 0.3, SP = 1.4, MP5 = 0.8, CRIT = 1, HIT = 1.4, HASTE = 1, RDPS = 0.6, DPS = 0.05, ARMOR = 0.02 },
+	gato = { STR = 2.2, AGI = 2, STA = 0.6, AP = 1, FAP = 1, CRIT = 1.8, HIT = 1.6, HASTE = 0.6, ARMOR = 0.02 },
+	urso = { STR = 1, AGI = 1.5, STA = 2.2, AP = 0.4, FAP = 0.4, HIT = 0.6, CRIT = 0.5, DEF = 1.4, DODGE = 1.6, ARMOR = 0.25 },
+	cura = { STA = 0.5, INT = 1.3, SPI = 1, HEAL = 1.2, SP = 1.2, MP5 = 3, CRIT = 0.7, HASTE = 0.7, ARMOR = 0.02 },
+	magia = { STA = 0.5, INT = 1, SPI = 0.6, SP = 1.4, MP5 = 1.2, CRIT = 1.1, HIT = 1.4, HASTE = 1, ARMOR = 0.02 },
+	bruxo = { STA = 1, INT = 0.7, SPI = 0.3, SP = 1.4, MP5 = 0.8, CRIT = 1, HIT = 1.4, HASTE = 1, ARMOR = 0.02 },
 }
 -- por classe: { função, nome nas opções }; tabs = função de cada árvore de talentos; base = sem talentos
 local CLASSES = {
@@ -47,27 +47,39 @@ local CLASSES = {
 local className, CLASS = UnitClass("player")
 local C = CLASSES[CLASS] or CLASSES.WARRIOR
 
-local roleValues = { { "auto", "Automática (pelos talentos)" } }
-for _, v in ipairs(C.list) do roleValues[#roleValues + 1] = { v[1], v[2] } end
-
-
 Mod.options = {
-	{ type = "header", text = "Função" },
-	{ type = "cycle", label = "Sua função", values = roleValues, tip = "Muda o que vale mais na nota do item. Automática: a árvore com mais talentos. No druida, Fera conta como gato; escolha urso se você é tanque.",
-		get = function() return Mod.cdb.funcao end, set = function(v) Mod.cdb.funcao = v end },
-	{ type = "text", text = " ", dynamic = function() return (T("Comparando como: %s")):format("|cffffd100" .. Mod.RoleName() .. "|r") end },
+	{ type = "header", text = "Sua função" },
+	{ type = "text", text = " ", dynamic = function()
+		return (T("%s · Nível %d · Função ativa: %s")):format(className, UnitLevel("player"), "|cffffd100" .. Mod.RoleName() .. "|r")
+	end },
+	{ type = "check", key = "compararFuncoes", label = "Mostrar também as outras funções na dica do item",
+		visible = function() return #C.list > 1 and Mod.db.dica end },
 	{ type = "header", text = "Onde mostrar a setinha" },
 	{ type = "check", key = "bolsas", label = "Bolsas e banco" },
 	{ type = "check", key = "vendedor", label = "Itens do vendedor" },
 	{ type = "check", key = "missao", label = "Recompensas de missão" },
 	{ type = "check", key = "saque", label = "Janela de saque" },
-	{ type = "check", key = "dica", label = "Dica do item: quanto ele é melhor que o seu" },
+	{ type = "check", key = "dica", label = "Mostrar a comparação na dica do item" },
 	{ type = "header", text = "Ajustes" },
 	{ type = "check", key = "futuros", label = "Setinha amarela nos que ainda falta nível para usar" },
 	{ type = "slider", key = "minimo", label = "Só mostrar se for melhor em pelo menos", min = 1, max = 20, step = 1, format = function(v) return v .. "%" end },
 	{ type = "check", key = "proteger", label = "Nunca vender nem sugerir destruir um item melhor que o seu", tip = "Vale mesmo com a setinha escondida. A lista \"Sempre vender\" continua valendo." },
 	{ type = "text", text = "É uma estimativa pelos atributos. Efeitos especiais (chance ao acertar, ao usar) não entram na conta; a dica do item avisa." },
 }
+
+-- Todos os botões leem a mesma escolha por personagem. Marcar outra função
+-- substitui a anterior sem mudar os talentos nem a função do procurador de grupo.
+if #C.list > 1 then
+	local function Choice(key, label, half)
+		return { type = "check", key = "funcao", label = label, half = half,
+			get = function() return Mod.cdb.funcao == key end,
+			set = function() Mod.cdb.funcao = key end }
+	end
+	table.insert(Mod.options, 3, Choice("auto", "Automática (pelos talentos)"))
+	for i = #C.list, 1, -1 do
+		table.insert(Mod.options, 3, Choice(C.list[i][1], C.list[i][2], true))
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Função pelos talentos
@@ -129,8 +141,8 @@ local function Role()
 	return autoRole
 end
 
-function Mod.RoleName()
-	local role = Role()
+function Mod.RoleName(role)
+	role = role or Role()
 	for _, v in ipairs(C.list) do if v[1] == role then return T(v[2]) end end
 	return ""
 end
@@ -185,14 +197,17 @@ local SLOTS = {
 local KEYS = {
 	{ "DAMAGE_PER_SECOND", "DPS" }, { "FERAL_ATTACK_POWER", "FAP" }, { "RANGED_ATTACK_POWER", "RAP" }, { "ATTACK_POWER", "AP" },
 	{ "STRENGTH", "STR" }, { "AGILITY", "AGI" }, { "STAMINA", "STA" }, { "INTELLECT", "INT" }, { "SPIRIT", "SPI" },
-	{ "HEALING", "HEAL" }, { "SPELL_POWER", "SP" }, { "SPELL_DAMAGE", "SP" }, { "MANA_REGEN", "MP5" }, { "POWER_REGEN", "MP5" },
+	{ "HEALING", "HEAL" }, { "SPELL_POWER", "SP" }, { "SPELL_DAMAGE", "SD" }, { "MANA_REGEN", "MP5" }, { "POWER_REGEN", "MP5" },
 	{ "BLOCK_VALUE", "BLOCKV" }, { "DEFENSE", "DEF" }, { "DODGE", "DODGE" }, { "PARRY", "PARRY" }, { "BLOCK", "BLOCK" },
 	{ "CRIT", "CRIT" }, { "HASTE", "HASTE" }, { "EXPERTISE", "EXP" }, { "HIT", "HIT" },
 	{ "RESISTANCE0", "ARMOR" }, { "ARMOR", "ARMOR" },
 }
--- 1% de acerto/crítico vale uns 14 pontos; o cliente pode dar em % (número pequeno)
+-- Estimativa: o mesmo bônus em % vale menos pontos nos níveis iniciais.
+-- Não multiplique índices ("rating") nem guarde a conversão depois de subir de nível.
 local PERCENT = Set("CRIT", "HIT", "DODGE", "PARRY", "BLOCK", "HASTE")
-local PER = 14
+local function PerPoint()
+	return math.max(1, math.min(60, UnitLevel("player") or 1) * 14 / 60)
+end
 
 local function Has(s, ...)
 	for i = 1, select("#", ...) do
@@ -208,13 +223,16 @@ local function ParseEquip(text)
 	if not n then return nil end
 	-- só contra um tipo de inimigo ou por chance: não dá para comparar
 	if Has(s, "undead", "mortos vivos", "no muertos", "demon", "besta", "beast", "bestia", "chance to strike", "chance on", "chance de causar") then return nil end
-	local pct = s:find("%", 1, true) and PER or 1
+	local percent = s:find("%", 1, true)
+	local pct = percent and PerPoint() or 1
+	local spell = Has(s, "spell", "magi", "feitico", "hechizo")
+	local prefix = spell and "spell" or Has(s, "melee", "corpo a corpo", "cuerpo a cuerpo", "fisic", "physical") and "physical" or ""
 	if Has(s, "attack power", "poder de ataque") then
 		if Has(s, " cat", "felin", "forma de") then return "FAP", n end
 		if Has(s, "ranged", "longo alcance", "a distancia") then return "RAP", n end
 		return "AP", n
 	end
-	if Has(s, "critic") then return "CRIT", n * pct end
+	if Has(s, "critic") then return prefix .. "CRIT", n * pct end
 	if Has(s, "mana") and Has(s, "5 s") then return "MP5", n end
 	if Has(s, "defes", "defens") then return "DEF", n end
 	if Has(s, "dodge", "esquiv") then return "DODGE", n * pct end
@@ -223,12 +241,11 @@ local function ParseEquip(text)
 		if Has(s, "value", "valor") then return "BLOCKV", n end
 		return "BLOCK", n * pct
 	end
-	if Has(s, "chance to hit", "acert", "golpear") and pct ~= 1 then return "HIT", n * pct end
+	if Has(s, "chance to hit", "acert", "golpear", "chance for your spells to hit") and percent then return prefix .. "HIT", n * pct end
 	local heal, dmg = Has(s, "healing", "cura", "sanacion"), Has(s, "damage", "dano")
-	local spell = Has(s, "spell", "magi", "feitico", "hechizo")
 	-- dano de uma escola só
 	if dmg and Has(s, "fire", "fogo", "fuego", "frost", "gelo", "gelid", "escarcha", "shadow", "sombr", "nature", "natur", "arcan", "holy", "sagrad") then return nil end
-	if spell and dmg then return "SP", n end
+	if spell and dmg then return heal and "SP" or "SD", n end
 	if heal and not dmg then return "HEAL", n end
 	return nil
 end
@@ -276,8 +293,13 @@ local function Stats(link)
 		if value and type(key) == "string" and not key:find("RESISTANCE[1-9]") then
 			for _, k in ipairs(KEYS) do
 				if key:find(k[1], 1, true) then
-					if PERCENT[k[2]] and value <= 4 then value = value * PER end
-					s[k[2]] = math.max(s[k[2]] or 0, value)
+					local stat = k[2]
+					if PERCENT[stat] and not key:find("RATING", 1, true) and value <= 4 then value = value * PerPoint() end
+					if stat == "CRIT" or stat == "HIT" then
+						if Has(key, "SPELL") then stat = "spell" .. stat
+						elseif Has(key, "MELEE", "RANGED") then stat = "physical" .. stat end
+					end
+					s[stat] = math.max(s[stat] or 0, value)
 					any = true
 					break
 				end
@@ -285,6 +307,9 @@ local function Stats(link)
 		end
 	end
 	local lines = TooltipLines(link)
+	-- Em uma varredura, o nome pode chegar antes dos atributos e da dica.
+	-- Não grave nota zero na comparação enquanto o cliente carrega o item.
+	if not any and #lines == 0 and C_TooltipInfo and C_TooltipInfo.GetHyperlink then return nil end
 	local texts = {}
 	for _, t in ipairs(lines) do
 		if not any then
@@ -315,19 +340,30 @@ local function Stats(link)
 	return s
 end
 
-local function Score(s, slot)
-	local w = W[Role()]
-	local total = 0
+local function Score(s, slot, role)
+	local w = W[role]
+	local tank = role == "urso" or role == "tanque" or role == "paladinoTanque"
+	local magic = role == "cura" or role == "magia" or role == "bruxo"
+	local total, extra = 0, 0
 	for k, v in pairs(s) do
 		if k == "DPS" then
 			if slot == 18 then total = total + v * (w.RDPS or math.min(w.DPS or 0, 1))
 			else total = total + v * (w.DPS or 0) * (slot == 17 and 0.5 or 1) end
+		elseif k == "SP" or k == "HEAL" or k == "CRIT" or k == "HIT" then
+			-- Bônus genérico e específico podem descrever o mesmo efeito.
+		elseif not tank and (k == "STA" or k == "ARMOR") then
+			extra = extra + v * (w[k] or 0)
 		elseif w[k] and type(v) == "number" then
-			-- item com dano e cura: para quem cura, vale o maior dos dois
-			if not (k == "SP" and w.HEAL and (s.HEAL or 0) >= v) then total = total + v * w[k] end
+			total = total + v * w[k]
 		end
 	end
-	return total
+	local prefix = magic and "spell" or "physical"
+	total = total + math.max(s.CRIT or 0, s[prefix .. "CRIT"] or 0) * (w.CRIT or 0)
+	total = total + math.max(s.HIT or 0, s[prefix .. "HIT"] or 0) * (w.HIT or 0)
+	local power = role == "cura" and (s.HEAL or 0) or (s.SD or 0)
+	total = total + math.max(s.SP or 0, power) * (w.SP or 0)
+	-- Para dano e cura, só vigor ou armadura não justifica a seta.
+	return total + math.min(extra, total * 0.15)
 end
 
 ---------------------------------------------------------------------------
@@ -337,7 +373,7 @@ local cache = {}
 local pending = false -- algum item ainda não carregou
 
 -- o que está no lugar: nota, itemID (nil = vazio), é de duas mãos?  nota nil = carregando
-local function Equipped(slot)
+local function Equipped(slot, role)
 	local link = GetInventoryItemLink("player", slot)
 	if M.IsSecret(link) then return nil end
 	if not link then
@@ -346,10 +382,10 @@ local function Equipped(slot)
 	end
 	local s = Stats(Plain(link))
 	if not s then return nil end
-	return Score(s, slot), tonumber(link:match("item:(%d+)")), select(9, M.GetItemInfo(link)) == "INVTYPE_2HWEAPON"
+	return Score(s, slot, role), tonumber(link:match("item:(%d+)")), select(9, M.GetItemInfo(link)) == "INVTYPE_2HWEAPON", s.special
 end
 
-local function Compare(link)
+local function Compare(link, role)
 	local name, _, _, _, minLevel, _, _, _, loc, _, _, classID, sub = M.GetItemInfo(link)
 	if not name then return nil, true end
 	local slots = SLOTS[loc or ""]
@@ -358,46 +394,63 @@ local function Compare(link)
 	if not s then return nil, true end
 	if s.otherClass then return nil end
 	local id = tonumber(link:match("item:(%d+)"))
-	local main, _, mainTwo = Equipped(16)
 	local hands = slots[1] == 16 or slots[1] == 17
-	if hands and not main then return nil, true end
+	local mainTwo
+	if hands then
+		local main, _, two = Equipped(16, role)
+		if not main then return nil, true end
+		mainTwo = two
+	end
 	local best
 	for _, slot in ipairs(slots) do
 		-- mão secundária: não com arma de duas mãos; arma só para quem usa duas
 		if not (slot == 17 and (mainTwo or (classID == 2 and not M.IsSpellKnown(674)))) then
-			local old, eqID = Equipped(slot)
+			local old, eqID, _, special = Equipped(slot, role)
 			if not old then return nil, true end
-			if eqID and eqID == id then return nil end
+			local score = Score(s, slot, role)
+			-- A mesma peça pode ter outros atributos aleatórios. Ignore a
+			-- cópia equipada, mas compare a variante que muda a nota.
+			if eqID and eqID == id and score == old then return nil end
 			local empty = eqID == nil
 			if loc == "INVTYPE_2HWEAPON" then
-				local off, offID = Equipped(17)
+				local off, offID, _, offSpecial = Equipped(17, role)
 				if not off then return nil, true end
 				old, empty = old + off, empty and offID == nil
+				special = special or offSpecial
 			end
-			local gain = Score(s, slot) - old
-			if gain > 0.05 and (not best or gain > best.gain) then
-				best = { gain = gain, pct = old > 0.5 and gain / old * 100 or nil, empty = empty }
+			local gain = score - old
+			if not best or gain > best.gain then
+				best = { gain = gain, pct = old > 0 and gain / old * 100 or nil, empty = empty, special = s.special or special }
 			end
 		end
 	end
-	if not best or (best.pct and best.pct < (Mod.db.minimo or 2)) then return nil end
-	best.special = s.special
+	if not best then return nil end
 	best.level = (minLevel or 0) > (UnitLevel("player") or 1) and minLevel or nil
 	return best
 end
 
--- item melhor que o meu? { pct, empty, level, special } ou nil; segundo valor: ainda carregando
-function M.Upgrade(link)
+local function Evaluate(link, role)
 	if not Mod.active or M.IsSecret(link) or type(link) ~= "string" then return nil end
 	if not link:find("item:%d") then return nil end
 	link = Plain(link)
-	local c = cache[link]
+	cache[role] = cache[role] or {}
+	local c = cache[role][link]
 	if c ~= nil then return c or nil end
-	local ok, r, wait = pcall(Compare, link)
-	if not ok then r, wait = nil, false end
+	local ok, r, wait = pcall(Compare, link, role)
+	if not ok then return nil, true end
 	if wait then pending = true; return nil, true end
-	cache[link] = r or false
+	cache[role][link] = r or false
 	return r
+end
+
+local function Better(r)
+	return r and r.gain > 0.05 and (not r.pct or r.pct >= (Mod.db.minimo or 2))
+end
+
+-- As outras funções são só informativas. Setas e proteção usam a ativa.
+function M.Upgrade(link)
+	local r, wait = Evaluate(link, Role())
+	return Better(r) and r or nil, wait
 end
 
 -- proteção para Vendas e Destruir (na dúvida, protege)
@@ -496,6 +549,8 @@ end
 local function Invalidate()
 	wipe(cache)
 	autoRole = nil
+	local auction = M.byKey.leilao
+	if auction and auction.RefreshGear then auction.RefreshGear() end
 	QueueRefresh()
 end
 
@@ -505,16 +560,41 @@ local function TooltipLine(tt, itemID, link)
 		if not Num(itemID) then return end
 		link = "item:" .. itemID
 	end
-	local up = M.Upgrade(link)
-	if not up or (up.level and not Mod.db.futuros) then return end
-	local arrow = "|T" .. ARROW .. ":14:14:0:0:32:32:0:32:0:32:" .. (up.level and "255:209:0" or "38:255:38") .. "|t "
-	local text
-	if up.empty then text = T("Melhor: você não usa nada neste lugar")
-	elseif up.pct and up.pct < 1000 then text = (T("%d%% melhor que o seu")):format(math.floor(up.pct + 0.5))
-	else text = T("Bem melhor que o seu") end
-	if up.level then text = text .. "  " .. (T("(no nível %d)")):format(up.level) end
-	tt:AddLine(arrow .. text, up.level and 1 or 0.15, up.level and 0.82 or 1, up.level and 0 or 0.15)
-	if up.special then tt:AddLine(T("O efeito especial não entra na conta."), 0.6, 0.6, 0.6) end
+	local active = Role()
+	local first = Evaluate(link, active)
+	if not first or (first.level and not Mod.db.futuros) then return end
+	local function Line(role, result)
+		if not result then return end
+		local selected = role == active
+		local prefix, value = "", T("Sem ganho")
+		local color = "|cffaaaaaa"
+		if selected and Better(result) then
+			prefix = "|T" .. ARROW .. ":14:14:0:0:32:32:0:32:0:32:" .. (result.level and "255:209:0" or "38:255:38") .. "|t "
+		end
+		if result.pct then
+			local n = math.floor(math.abs(result.pct) + 0.5)
+			if n > 0 then
+				if result.pct < 0 then
+					value, color = "-" .. n .. "%", "|cffff7070"
+				else
+					value = selected and Better(result) and ("+" .. T("%d%% melhor que o seu"):format(n)) or ("+" .. n .. "%")
+				end
+			end
+		elseif result.gain > 0 then
+			value = result.empty and T("Espaço vazio") or T("Ganha atributos")
+		end
+		if result.gain > 0.05 then color = result.level and "|cffffd100" or "|cff40ff40" end
+		local suffix = selected and first.level and (" " .. T("(no nível %d)"):format(first.level)) or ""
+		tt:AddLine(prefix .. Mod.RoleName(role) .. "   " .. color .. value .. "|r" .. suffix,
+			selected and 1 or 0.75, selected and 0.82 or 0.75, selected and 0 or 0.75, true)
+	end
+	Line(active, first)
+	if Mod.db.compararFuncoes then
+		for _, v in ipairs(C.list) do
+			if v[1] ~= active then Line(v[1], Evaluate(link, v[1])) end
+		end
+	end
+	if first.special then tt:AddLine(T("O efeito especial não entra na conta."), 0.6, 0.6, 0.6) end
 	tt:Show()
 end
 
@@ -523,7 +603,10 @@ function Mod:OnOptionChanged() Invalidate() end
 function Mod:OnLoad()
 	M:OnItemTooltip(TooltipLine)
 	for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "SKILL_LINES_CHANGED" }) do
-		M:On(ev, function() Invalidate() end)
+		M:On(ev, function(event)
+			if event == "PLAYER_LEVEL_UP" then wipe(statCache) end
+			Invalidate()
+		end)
 	end
 	-- item que faltava carregar chegou
 	M:On("GET_ITEM_INFO_RECEIVED", function()

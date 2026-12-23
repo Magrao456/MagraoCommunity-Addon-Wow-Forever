@@ -3,6 +3,35 @@
 Criado por **Magrão Community** · Discord: **magrao_.** · Instagram: **@Oliveirareal7**
 Comunidade: https://discord.gg/BwWEpDnJC7
 
+## v1.3.18
+
+### Equipamentos
+- Em `/magrao` > **Itens e ouro** > **Melhorias** > **Sua função**, escolha como quer jogar com cada personagem. O druida pode escolher gato, urso, cura ou equilíbrio. **Automática** continua usando os talentos.
+- A dica mostra primeiro o ganho ou a perda estimada para a função ativa. Para ver só essa função, desmarque **Mostrar também as outras funções na dica do item**. Só a função ativa orienta as setas, a proteção de itens e a busca no leilão.
+- A conta considera classe, nível e atributos úteis à função, inclusive quando duas versões da mesma peça têm bônus diferentes. Para gato e urso, o dano da arma não aumenta a nota. Para dano e cura, vida e armadura sozinhas não fazem um item virar melhoria. Efeitos especiais ficam fora da conta.
+
+### Leilão
+- Clique em **Escanear tudo**, espere terminar e abra **Para mim**. A lista compara os anúncios com compra imediata com seu equipamento e mostra o que já pode usar. Pesquise pelo nome, filtre pelo espaço, marque **Posso pagar** ou alterne entre **Maior ganho** e **Menor preço**. **Escolher função** abre Melhorias sem precisar escanear de novo.
+- A lista vale por 24 horas no mesmo reino e mercado. Confira a oferta antes da compra. Em **Leilão**, use **Botões embaixo da janela do leilão** para exibir ou esconder o acesso.
+- O preço na dica e no carrinho separa as variantes e o mercado neutro do da facção. A busca detalhada atualiza o preço por unidade sem dividir de novo as mercadorias. Uma varredura completa limpa ofertas que sumiram. Para ocultar os preços, desmarque **Mostrar o preço do leilão na dica do item** em **Leilão**.
+
+### Treino
+- Ao falar com um treinador da sua classe, **Treino** confere o custo do posto oferecido. O sinal **~** indica uma estimativa e **?** indica valor desconhecido. Confira o total no treinador antes de confirmar **Aprender todas**. Ajuste os avisos em **Missões e nível** > **Treino**.
+
+### Mapa
+- O mapa centraliza em você ao mudar de continente ou ao concluir uma viagem registrada de zepelim ou navio, mesmo que estivesse fechado. Em combate, a troca aguarda o fim da luta. Depois, você pode explorar à vontade. Para desligar, desmarque **Centralizar o mapa ao mudar de continente ou chegar de zepelim ou navio** em **Mapa**.
+
+### Bolsas
+- A janela do Magrão agora **continua em combate**: aperte **B** para abrir ou fechar e use a poção (ou outro item) com o **botão direito**, sem trocar para a bolsa do WoW. Onde liga/desliga: `/magrao` > **Itens e ouro** > **Bolsas**. Se aparecer "A ação falhou devido a um AddOn", digite `/magraobloqueio` e mande o resultado para a gente.
+
+### Correções
+- **Dungeon Journal (e outros addons de mapa)** — ao mostrar um lugar no mapa, o Dungeon Journal abria a zona e o "Um mapa só" voltava para o continente, então a marca sumia. Agora o mapa fica na zona pedida até você ir para outro mapa ou fechar; ao reabrir, volta onde você tinha parado. Funciona sozinho, não há nada para ligar.
+- **Seta no "Rastrear" do Dungeon Journal** — clique em **Rastrear** numa masmorra: a seta do Magrão aponta para pegar ou entregar a missão dela mais perto e, sem nenhuma do lado de fora, para a entrada. Clique em **Rastreando** para tirar. Se você marcar outro destino, ele vale até clicar em Rastrear de novo. Dentro da masmorra não há seta. Onde liga/desliga: `/magrao` > **Mapa** ou **Navegação** > **Seta no "Rastrear" do Dungeon Journal**.
+- **Mapa em combate** — corrigido o "A ação falhou devido a um AddOn" que ainda aparecia ao abrir o mapa durante a luta, quando o jogo criava ícones novos.
+- **Compartilhar missões** — se o combate começar (ou já estiver em andamento), o envio de várias missões espera a luta acabar e continua sozinho. Uma missão só: clique de novo depois da luta.
+- **Janelas do jogo** — em combate o addon não tenta mais abrir o mapa, a página da missão ou o banco padrão (o jogo bloqueia); quando você clica, ele avisa ou espera. Nada para ligar ou desligar.
+- **Seta do grupo** — um nome de jogador que o jogo esconde durante a luta não causa mais erro.
+
 ## v1.3.17
 
 ### Treino

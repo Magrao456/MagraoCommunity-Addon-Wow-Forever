@@ -134,10 +134,13 @@ local function UpdateItem(win, b)
 			b.questTex:Hide()
 		end
 	end
-	-- recarga
+	-- recarga (em combate os números podem vir "secretos": um erro aqui deixaria os
+	-- itens seguintes da janela sem atualizar)
 	if b.cd and info and M.Container.GetContainerItemCooldown then
-		local start, dur, enable = M.Container.GetContainerItemCooldown(b.bag, b.slot)
-		CooldownFrame_Set(b.cd, start, dur, enable)
+		pcall(function()
+			local start, dur, enable = M.Container.GetContainerItemCooldown(b.bag, b.slot)
+			CooldownFrame_Set(b.cd, start, dur, enable)
+		end)
 	elseif b.cd then
 		b.cd:Hide()
 	end
@@ -676,6 +679,7 @@ local function CreateWindow(kind, title, bags)
 		win.defButton = def
 		def:SetText(T("Banco padrão"))
 		def:SetScript("OnClick", function()
+			if InCombatLockdown() then M.Print("saia do combate para abrir o banco padrão.") return end
 			showingDefaultBank = true
 			win:Hide()
 			pcall(ShowUIPanel, BankFrame)
@@ -772,19 +776,12 @@ local function Inv() return windows.inv end
 
 function Mod:ShowInv()
 	if not Inv() or Inv():IsShown() then return end
-	if InCombatLockdown() then
-		if OpenAllBags then OpenAllBags() end
-		return
-	end
 	PlaySound(862)
 	Inv():Show()
 end
 function Mod:HideInv() if Inv() then Inv():Hide() end end
 function Mod:ToggleInv() if Inv() then if Inv():IsShown() then self:HideInv() else self:ShowInv() end end end
-function M.ToggleBags()
-	if not Mod.active then return end
-	if InCombatLockdown() and ToggleAllBags then ToggleAllBags() else Mod:ToggleInv() end
-end
+function M.ToggleBags() if Mod.active then Mod:ToggleInv() end end
 
 ---------------------------------------------------------------------------
 -- Contagem de itens por personagem (tooltip)
@@ -855,7 +852,11 @@ end
 -- (o /magraobloqueio mostrou UseContainerItem proibido). Agora as funções são do jogo:
 -- as bolsas dele abrem e fecham normalmente, só que escondidas, e a janela do Magrão
 -- acompanha depois (hooksecurefunc roda depois da função do jogo e não marca nada).
-local hider, nativeBags
+-- Em combate a janela do Magrão continua valendo: os botões dela são os do jogo
+-- (ContainerFrameItemButtonTemplate), e o clique que usa a poção não lê nada que o
+-- addon tenha escrito. O que não pode em combate é o addon chamar OpenAllBags ou
+-- fechar as bolsas do jogo por conta própria: isso marca o código dele.
+local hider
 local function GameBagFrames()
 	local list = {}
 	if ContainerFrameCombinedBags then list[#list + 1] = ContainerFrameCombinedBags end
@@ -878,7 +879,7 @@ end
 
 -- fecha as bolsas do jogo (escondidas) quando a do Magrão fecha pelo X
 function Mod.HideGameBags()
-	if not hider or nativeBags or InCombatLockdown() then return end
+	if not hider or InCombatLockdown() then return end
 	for _, f in ipairs(GameBagFrames()) do
 		if f:IsShown() then pcall(f.Hide, f) end
 	end
@@ -893,34 +894,19 @@ local pending, toggled, wasShown = false, false, false
 local function Resolve()
 	pending = false
 	local inv = windows.inv
-	if not inv or nativeBags or InCombatLockdown() then toggled = false return end
+	if not inv then toggled = false return end
 	local open = GameInvOpen()
 	if toggled and open == wasShown then open = not wasShown end
 	toggled = false
 	if open then Mod:ShowInv() else Mod:HideInv() end
 end
 local function Schedule(isToggle)
-	if nativeBags or InCombatLockdown() then return end
 	if not pending then
 		pending = true
 		wasShown = windows.inv and windows.inv:IsShown() or false
 		C_Timer.After(0, Resolve)
 	end
 	if isToggle then toggled = true end
-end
-
--- Em combate, só o botão original do jogo deve receber o clique na poção.
--- O quadro intermediário já existe antes da luta. Mudar só sua visibilidade
--- preserva as bolsas abertas, sem recriar botões nem trocar pais em combate.
-local function CombatBags(combat)
-	nativeBags, toggled = combat, false
-	if combat then
-		Mod:HideInv()
-		if hider then hider:Show() end
-	elseif hider then
-		hider:Hide()
-		Schedule()
-	end
 end
 
 local function HookBlizzardBags()
@@ -962,12 +948,10 @@ function Mod:OnLoad()
 	if self.db.banco then CreateWindow("bank", T("Banco"), BankBags) end
 	self:ApplyPositions()
 	if not InCombatLockdown() then HookBlizzardBags() end
-	M:On("PLAYER_REGEN_DISABLED", function() CombatBags(true) end)
+	-- entrou no jogo (ou deu /reload) no meio da luta: liga quando ela acabar
 	M:On("PLAYER_REGEN_ENABLED", function()
 		if not hider then HookBlizzardBags() end
-		CombatBags(false)
 	end)
-	if InCombatLockdown() then CombatBags(true) end
 
 	M:On("BAG_UPDATE_DELAYED", function()
 		UpdateAll(windows.inv)
@@ -999,7 +983,7 @@ function Mod:OnLoad()
 		M:On("BANKFRAME_CLOSED", function()
 			bankOpen = false
 			windows.bank:Hide()
-			if BankFrame:IsShown() then HideUIPanel(BankFrame) end
+			if BankFrame:IsShown() and not InCombatLockdown() then HideUIPanel(BankFrame) end
 		end)
 	end
 	M:OnItemTooltip(TooltipCounts)

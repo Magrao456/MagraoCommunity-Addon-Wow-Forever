@@ -348,6 +348,8 @@ local function Finish(t1, wx, wy, inst)
 				Dock(from.key, from.side, t.t0)
 				Departed(from.key, from.side, t.t0)
 				Arrived(from.key, from.side, t.t0, t1, table.concat(path, ";"))
+				-- Cidade Baixa e Grom'gol ficam no mesmo continente.
+				if M.MapArrival and Mod.Routes()[from.key].sides[1].inst == Mod.Routes()[from.key].sides[2].inst then M.MapArrival() end
 				Announce(from.key, from.side)
 				if Share then Share(from.key) end
 				return true

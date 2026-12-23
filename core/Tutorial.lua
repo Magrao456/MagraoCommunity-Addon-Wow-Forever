@@ -62,6 +62,7 @@ local TUTORIALS = {
 	} },
 	mapa = { title = "Tutorial: Mapa", steps = {
 		{ title = "Um mapa só", text = "O mapa do addon mostra o continente inteiro, sem trocar de mapa, com o terreno visto de cima.", action = A.map },
+		{ title = "Depois da viagem", text = "Ao mudar de continente, o mapa volta para você, mesmo se estava fechado. Em combate, ele espera a luta acabar. Desmarque Centralizar o mapa nesta aba para desligar." },
 		{ title = "Andar e dar zoom", text = "Arraste com o botão esquerdo para andar. A rodinha aproxima e afasta seguindo o mouse. O botão direito volta para o continente." },
 		{ title = "Busca de locais", text = "Use a caixa |cffffd100Buscar local ou masmorra...|r no canto de baixo do mapa. Escolha o resultado e o mapa vai até lá, com zoom. Alt + arrastar move a caixa." },
 		{ title = "Onde estou", text = "O botão do bonequinho leva o mapa até você e acompanha enquanto você anda. Arrastar o mapa para de seguir." },
@@ -76,6 +77,7 @@ local TUTORIALS = {
 		{ title = "Ir até...", text = "O botão |cffffd100Ir até...|r, no canto esquerdo do mapa, segue alguém do grupo. A linha pontilhada mostra o caminho." },
 		{ title = "Comandos", text = "|cffffd100/caminho 45 60|r marca coordenadas da zona atual. |cffffd100/caminho missao|r vai até a entrega da missão selecionada. |cffffd100/caminho limpar|r apaga." },
 		{ title = "Outro continente", text = "Se o destino for em outro continente, a seta leva até o zepelim ou navio certo e diz qual pegar." },
+		{ title = "Dungeon Journal", text = "Clique em Rastrear numa masmorra: a seta leva até pegar ou entregar as missões dela e depois até a entrada." },
 		{ title = "Ao morrer", text = "A seta amarela aponta para o seu corpo. Ao reviver, ela volta para o destino de antes." },
 		{ title = "Mortes do grupo", text = "Se alguém do seu grupo morrer, uma caveira com o nome dele fica no lugar, no mapa e no minimapa (longe, ela fica na borda do minimapa apontando a direção). Clique na caveira do mapa para pôr a seta até o corpo." },
 	} },
@@ -103,6 +105,7 @@ local TUTORIALS = {
 		{ title = "Ajustes", text = "Nesta aba você escolhe o que aparece (objetivos, entregas, missões novas, missões cinzas) e o tamanho dos ícones." },
 	} },
 	transportes = { title = "Tutorial: Zepelins e navios", steps = {
+		{ title = "Depois da viagem", text = "O mapa acompanha a chegada em outro continente. No mesmo continente, mantenha a gravação de viagens ligada para reconhecer o desembarque." },
 		{ title = "Aprender viajando", text = "O jogo não diz onde o zepelim está. Viaje nele com a opção de gravar ligada: o addon guarda partida, chegada, parada e caminho. Uma ida e volta sem descer completa o horário." },
 		{ title = "No mapa", text = "Passe o mouse na torre para ver o destino, a espera e a chegada prevista. O sinal ~ indica uma estimativa. Clique para acompanhar a espera na seta e clique de novo para apagar.", action = A.map },
 		{ title = "Acertar o horário", text = "Se desacertar (reinício do servidor, outra camada), a próxima viagem corrige. Ou digite |cffffd100/magrao partiu|r na torre, na hora em que ele sair." },
@@ -136,6 +139,7 @@ local TUTORIALS = {
 		{ title = "Ajustes", text = "Escolha quando a janela abre, quantos espaços livres contam como bolsa cheia e quais qualidades entram na lista." },
 	} },
 	leilao = { title = "Tutorial: Leilão", steps = {
+		{ title = "Para mim", text = "Use Escanear tudo e espere terminar. Em Para mim, procure melhorias pelo nome ou espaço e marque Posso pagar para limitar pelo seu saldo. Use Escolher função para recalcular a lista. Os preços valem por até 24 horas." },
 		{ title = "Preço na dica do item", text = "Passe o mouse num item: a dica mostra o menor preço do leilão por unidade, o total da pilha e há quanto tempo foi visto. Vale mesmo longe do leilão." },
 		{ title = "Leilão ou vendedor?", text = "A dica mostra |cff40ff40Lucro no leilão|r quando anunciar paga mais que o vendedor, já sem a taxa de 5%, ou |cffff4040Prejuízo|r quando é melhor vender no vendedor. Em pilha, a conta é da pilha toda." },
 		{ title = "Seus itens, sozinho", text = "Ao abrir o leilão, o addon consulta os itens equipados e das bolsas, sem mexer na sua busca. Use |cffffd100Meus itens|r para consultar de novo." },
@@ -149,7 +153,7 @@ local TUTORIALS = {
 	melhorias = { title = "Tutorial: Melhorias", steps = {
 		{ title = "A setinha", text = "Um item melhor que o seu ganha uma setinha para cima. |cff40ff40Verde|r: dá para usar agora. |cffffd100Amarela|r: ainda falta nível.", action = A.bags },
 		{ title = "Quanto melhora", text = "Passe o mouse no item: a dica diz quantos por cento ele é melhor que o que você usa naquele lugar." },
-		{ title = "Sua função", text = "A conta usa os atributos que importam para a sua função, vista pelos talentos. Se não for a certa (ex.: druida urso), troque nesta aba." },
+		{ title = "Sua função", text = "Escolha a função deste personagem ou use Automática para seguir os talentos. As setas e o leilão usam a função ativa. A dica pode comparar as outras funções da sua classe." },
 		{ title = "Proteção", text = "Um item melhor que o seu não é vendido como lixo nem aparece para destruir. Dá para desligar nesta aba." },
 	} },
 	saque = { title = "Tutorial: Saque", steps = {
@@ -157,7 +161,7 @@ local TUTORIALS = {
 		{ title = "Tecla de saque", text = "Aperte a tecla escolhida (padrão |cffffd100G|r) perto de um corpo para saquear sem clicar nele. Troque a tecla nesta aba." },
 	} },
 	bolsas = { title = "Tutorial: Bolsas", steps = {
-		{ title = "Poções em combate", text = "Em combate, B abre as bolsas do WoW. Use a poção com o botão direito. Ao sair da luta, a bolsa unificada volta." },
+		{ title = "Poções em combate", text = "A bolsa unificada também funciona em combate: aperte B e use a poção com o botão direito." },
 		{ title = "Bolsas unificadas", text = "Aperte |cffffd100B|r: todas as bolsas, inclusive as de profissão, numa janela só.", action = A.bags },
 		{ title = "Buscar e organizar", text = "Digite na busca para achar um item. Os botões do topo organizam as bolsas." },
 		{ title = "Banco", text = "No banco, os baús também aparecem numa janela única." },
@@ -171,6 +175,7 @@ local TUTORIALS = {
 		{ title = "Ajustes", text = "Nesta aba: só mover segurando Shift, esconder o cantinho e voltar todas as janelas ao normal. Em combate, janelas protegidas do jogo não se movem." },
 	} },
 	treino = { title = "Tutorial: Treino", steps = {
+		{ title = "Custo do treino", text = "O sinal ~ indica uma estimativa e ? indica preço desconhecido. Fale com o treinador de classe para conferir o valor de cada posto disponível." },
 		{ title = "Aprender todas", text = "No treinador de classe, clique em Aprender todas e confirme o total. Se liberar novos postos, repita para comprá-los." },
 		{ title = "Atualizar barras", text = "Fora de combate, clique em Atualizar barras para trocar todos os postos baixos pelo maior aprendido. Para fazer isso a cada treino, ligue a atualização automática nesta aba." },
 		{ title = "O que treinar?", text = "No grimório (tecla |cffffd100P|r) aparece a aba |cffffd100O que treinar?|r, com as magias que você já pode aprender e o preço.", action = A.training },

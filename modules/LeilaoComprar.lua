@@ -292,7 +292,7 @@ local editing
 
 local function Each(e)
 	if cur and cur.e == e and cur.total and cur.qty and cur.qty > 0 then return cur.total / cur.qty, true end
-	local p = M.AuctionPrice and M.AuctionPrice(e.id)
+	local p = M.AuctionPrice and M.AuctionPrice(e.id, nil, e.suf)
 	return p
 end
 

@@ -61,7 +61,8 @@ local function Collect(maxLevel, includeKnown)
 				if Applies(s) then
 					local known = M.IsSpellKnown(s.id)
 					if includeKnown or not known then
-						out[#out + 1] = { id = s.id, level = level, cost = s.cost or 0, ok = RequirementsMet(s), known = known }
+						local cost, estimate = Mod.TrainingCost(s)
+						out[#out + 1] = { id = s.id, level = level, cost = cost, estimate = estimate, ok = RequirementsMet(s), known = known }
 					end
 				end
 			end
@@ -71,13 +72,25 @@ local function Collect(maxLevel, includeKnown)
 	return out
 end
 
-function M.TrainingAvailable()
-	local lvl = UnitLevel("player")
-	local n, cost = 0, 0
-	for _, s in ipairs(Collect(lvl)) do
-		if s.ok then n = n + 1; cost = cost + s.cost end
+local function CostText(cost, estimate)
+	if not cost then return "?" end
+	return (estimate and "~" or "") .. (cost == 0 and T("grátis") or M.Money(cost))
+end
+
+local function Total(list)
+	local n, cost, estimate = 0, 0, false
+	for _, s in ipairs(list) do
+		if s.ok then
+			n = n + 1
+			cost = cost and s.cost and cost + s.cost
+			estimate = estimate or s.estimate
+		end
 	end
-	return n, cost
+	return n, cost, estimate
+end
+
+function M.TrainingAvailable()
+	return Total(Collect(UnitLevel("player")))
 end
 
 -- Monta as seções: { {header = "..."}, {spell = s}, ... } e o resumo
@@ -86,10 +99,9 @@ local function Sections()
 	local lvl = UnitLevel("player")
 	local list = Collect(lvl + (db.proximosNiveis or 60), db.mostrarAprendidas)
 	local now, blocked, future, known = {}, {}, {}, {}
-	local nowCost = 0
 	for _, s in ipairs(list) do
 		if s.known then known[#known + 1] = s
-		elseif s.level <= lvl and s.ok then now[#now + 1] = s; nowCost = nowCost + s.cost
+		elseif s.level <= lvl and s.ok then now[#now + 1] = s
 		elseif s.level <= lvl then if db.mostrarRequisitos then blocked[#blocked + 1] = s end
 		else future[#future + 1] = s end -- dos próximos níveis mostra todas: o posto anterior vem antes na própria lista
 	end
@@ -118,7 +130,8 @@ local function Sections()
 	end
 	local summary
 	if #now > 0 then
-		summary = (T("%d |4magia:magias; agora · total %s")):format(#now, M.Money(nowCost))
+		local n, cost, estimate = Total(now)
+		summary = (T("%d |4magia:magias; agora · total %s")):format(n, CostText(cost, estimate))
 	elseif #out == 0 then
 		summary = M.ClassData[playerClass] and T("Nada para treinar por enquanto.") or T("Sem dados para a sua classe.")
 	else
@@ -144,6 +157,7 @@ local function ShowTip(self)
 	if not self.spellID then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetSpellByID(self.spellID)
+	if self.estimate then GameTooltip:AddLine(T("~ Preço estimado. Confira no treinador da sua classe."), 1, 0.82, 0, true) end
 	if self.blocked then GameTooltip:AddLine(T("Aprenda o posto anterior primeiro."), 1, 0.4, 0.4) end
 	if self.level then GameTooltip:AddLine(T("Nível ") .. self.level, 1, 0.82, 0) end
 	GameTooltip:Show()
@@ -208,11 +222,10 @@ local function Fill(l, width, cols)
 			r.name:SetFontObject((s.ok and s.level <= lvl and not s.known) and "GameFontHighlight" or "GameFontDisable")
 			if s.known then
 				r.cost:SetText("|cff999999" .. T("aprendida") .. "|r")
-			elseif s.cost > 0 then
-				r.cost:SetText(((GetMoney() >= s.cost) and "" or "|cffff4040") .. M.Money(s.cost))
 			else
-				r.cost:SetText("|cff999999" .. T("grátis") .. "|r")
+				r.cost:SetText((s.cost and GetMoney() < s.cost and "|cffff4040" or "") .. CostText(s.cost, s.estimate))
 			end
+			r.estimate = not s.known and s.estimate
 			r:SetWidth(colW - 4)
 			r:SetPoint("TOPLEFT", col * colW, -y)
 			r:EnableMouse(true)
@@ -415,11 +428,10 @@ local function FillCell(c, s)
 	c.rank:SetText(rank)
 	if s.known then
 		c.cost:SetText(T("aprendida"))
-	elseif s.cost > 0 then
-		c.cost:SetText((GetMoney() >= s.cost and "" or "|cff9a1010") .. M.Money(s.cost))
 	else
-		c.cost:SetText(T("grátis"))
+		c.cost:SetText((s.cost and GetMoney() < s.cost and "|cff9a1010" or "") .. CostText(s.cost, s.estimate))
 	end
+	c.estimate = not s.known and s.estimate
 	c.text:SetAlpha(lit and 1 or 0.75)
 	-- sem posto, o preço sobe para o lugar dele
 	c.rank:ClearAllPoints()
@@ -550,8 +562,8 @@ local function AttachNewBook()
 	tab:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(T("O que treinar?"))
-		local n, cost = M.TrainingAvailable()
-		GameTooltip:AddLine((T("%d |4magia:magias; agora · total %s")):format(n, M.Money(cost)), 1, 1, 1)
+		local n, cost, estimate = M.TrainingAvailable()
+		GameTooltip:AddLine((T("%d |4magia:magias; agora · total %s")):format(n, CostText(cost, estimate)), 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -642,9 +654,9 @@ function Mod:OnLogin()
 	M:On("PLAYER_LEVEL_UP", function()
 		C_Timer.After(2, function()
 			if not Mod.db.avisoNivel then return end
-			local n, cost = M.TrainingAvailable()
+			local n, cost, estimate = M.TrainingAvailable()
 			if n > 0 then
-				M.Print("você pode aprender %d |4magia:magias; no treinador (%s). Digite |cffffd100/magrao treino|r.", n, M.Money(cost))
+				M.Print("você pode aprender %d |4magia:magias; no treinador (%s). Digite |cffffd100/magrao treino|r.", n, CostText(cost, estimate))
 			end
 			Mod:Refresh()
 		end)

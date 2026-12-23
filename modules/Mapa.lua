@@ -12,7 +12,7 @@ local T = M.T
 local Mod = M:NewModule("mapa", T("Mapa"), {
 	semCoordsDuplicadas = false,
 	enabled = true,
-	busca = true, zoomBusca = true,
+	busca = true, zoomBusca = true, seguirViagem = true,
 	coords = true, niveis = true, nomesZonas = true, nomesVilas = true, botaoEu = true, bussola = true, esconderAreaAzul = true,
 	revelar = true, corRevelar = "AZUL", modoMapa = "TUDO", sombraMapa = 0.65, botaoModo = true,
 	voo = true, voosNomes = true, voosZonas = true, masmorras = true, portos = true, portosOutraFaccao = true, curandeiros = false, pedras = true,
@@ -55,6 +55,7 @@ Mod.options = {
 	{ type = "check", key = "mapaContinuo", label = "Um mapa só: nunca trocar de mapa", tip = "O mapa fica sempre no continente, já com zoom na região que o jogo abriria. Arraste e use a rodinha à vontade: tudo aparece com terreno, ícones e nomes, sem trocar de mapa." },
 	{ type = "check", key = "mapaUnico", label = "Mapa único: ver as zonas detalhadas direto no continente", tip = "Aproxime no continente e as zonas e cidades aparecem com todo o detalhe, sem precisar abrir cada uma." },
 	{ type = "check", key = "lembrarVista", label = "Abrir o mapa onde você parou", tip = "Ao fechar e abrir o mapa, ele volta na mesma região, com o mesmo zoom e no mesmo lugar." },
+	{ type = "check", key = "seguirViagem", label = "Centralizar o mapa ao mudar de continente ou chegar de zepelim ou navio" },
 	{ type = "check", key = "arrastarZonas", label = "Arrastar o mapa passa para as regiões vizinhas", tip = "Arraste o mapa da zona para o lado: ele continua mostrando o terreno das regiões em volta, sem trocar de mapa." },
 	{ type = "check", key = "terreno", label = "Terreno no zoom alto (texturas do minimapa)", tip = "Aproximando bastante, o mapa troca a imagem ampliada pelo terreno de verdade visto de cima, bem mais nítido." },
 	{ type = "check", key = "terrenoSempre", label = "Terreno detalhado já no zoom normal das zonas", indent = 20, tip = "Nas zonas e cidades o terreno aparece desde o começo, sem precisar aproximar.", requires = function() return Mod.db.terreno end },
@@ -1967,7 +1968,7 @@ function Mod.BackToContinent()
 	if btn and btn.down then return false end
 	local id = Map:GetMapID()
 	local info = id and C_Map.GetMapInfo(id)
-	if not info or info.mapType ~= 3 or id == Mod.PlayerCaveMap() then return false end
+	if not info or info.mapType ~= 3 or id == Mod.PlayerCaveMap() or id == Mod.otherMap then return false end
 	local cont = M.ContinentOf(id)
 	if not (cont and Rect(id, cont)) then return false end
 	Zoom.converting = true
@@ -2098,6 +2099,7 @@ local function SetupWheel()
 	c:HookScript("OnMouseWheel", OnWheel)
 	local driver = CreateFrame("Frame", nil, c)
 	driver:SetScript("OnUpdate", function(_, e)
+		if Follow.arrival then Follow.Arrive() end
 		if not QuestDetailsOpen() and Map:GetMapID() then
 			local lx, ly = GetScroll(c)
 			Mod.liveView = { mapID = Map:GetMapID(), scale = GetScale(c), x = lx, y = ly }
@@ -3179,6 +3181,7 @@ end
 
 local function OpenMap()
 	if not Map:IsShown() then
+		if InCombatLockdown() then M.Print("saia do combate para abrir o mapa.") return end
 		if ToggleWorldMap then ToggleWorldMap() else ShowUIPanel(Map) end
 	end
 end
@@ -3443,6 +3446,36 @@ local function InDungeon()
 	return kind == "party" or kind == "raid"
 end
 
+-- Só acompanha uma vez na chegada. O jogador continua livre para explorar
+-- o mapa depois, mesmo com a opção de lembrar a vista ligada.
+function Follow.Arrive()
+	if not Mod.db.seguirViagem then Follow.arrival = nil; return end
+	if not Follow.arrival or not Map or not Map:IsShown() or InCombatLockdown() or InDungeon() or QuestDetailsOpen() then return end
+	local here = C_Map.GetBestMapForUnit("player")
+	if M.IsSecret(here) or not here or not PlayerXY(here) then return end
+	Follow.arrival = nil
+	Mod.restoreView, Mod.lastView, Mod.beforeDetails, Fly, Zoom.anim = nil, nil, nil, nil, nil
+	Follow.Center(true)
+end
+
+function M.MapArrival()
+	if not Mod.active or not Mod.db.seguirViagem then return end
+	Mod.lastView, Mod.restoreView, Mod.beforeDetails = nil, nil, nil
+	Follow.arrival = true
+end
+
+local function CheckTravel()
+	if InDungeon() then return end
+	local here = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	if M.IsSecret(here) or not here then return end
+	local _, cont = ZoneAndContinent(here)
+	local info = not cont and C_Map.GetMapInfo(here)
+	if info and info.mapType == 2 then cont = here end
+	if not cont then return end
+	if Follow.continent and Follow.continent ~= cont then M.MapArrival() end
+	Follow.continent = cont
+end
+
 -- Ícones do mapa em combate. O addon troca o mapa (SetMapID, mapa único, zoom) fora
 -- de combate e isso deixa os ícones do jogo "marcados" (taint). Abrindo o mapa em
 -- combate, o jogo prepara os ícones com SetPassThroughButtons e SetPropagateMouseClicks,
@@ -3485,9 +3518,37 @@ function PinGuard.Setup()
 	if type(Map.AcquirePin) == "function" then
 		hooksecurefunc(Map, "AcquirePin", function() if InCombatLockdown() then PinGuard.On() end end)
 	end
+	-- o AcquirePin já chama as funções proibidas antes de terminar, então o gancho acima
+	-- chega tarde para um ícone recém-criado. O jogo chama MarkCanvasDirty no meio dele,
+	-- depois de pegar o ícone e antes de OnAcquired: é ali que o ícone novo é protegido.
+	local canvas = Map.ScrollContainer
+	if canvas and type(canvas.MarkCanvasDirty) == "function" then
+		hooksecurefunc(canvas, "MarkCanvasDirty", function() if InCombatLockdown() then PinGuard.On() end end)
+	end
 	if InCombatLockdown() then PinGuard.On() end
 end
 Mod.PinGuard = PinGuard
+
+-- Mapa pedido por outro addon (Dungeon Journal, raros...): a marca dele só existe na
+-- zona pedida, então o "um mapa só" e a vista guardada não podem tirar o mapa de lá.
+-- O pedido é reconhecido pela pilha de chamadas (um addon que não é o Magrão).
+local function AskedByOther()
+	if not debugstack then return false end
+	local ok, stack = pcall(debugstack, 2)
+	if not ok or type(stack) ~= "string" then return false end
+	for name in stack:gmatch("AddOns[/\\]([^/\\%]:]+)") do
+		if name ~= "MagraoCommunityAddon" and not name:find("^Blizzard_") then return true end
+	end
+	return false
+end
+
+local function WatchOtherAddons()
+	hooksecurefunc(Map, "SetMapID", function(_, id)
+		if Zoom.converting or not AskedByOther() then return end
+		Mod.otherMap = id
+		Mod.restoreView, Mod.restoreUntil, Follow.arrival, Zoom.anim, Fly = nil, nil, nil, nil, nil
+	end)
+end
 
 local initialized = false
 local function InitMap()
@@ -3501,6 +3562,7 @@ local function InitMap()
 		if not ok then M.Print("|cffff4040mapa: falha em %s:|r %s", name, tostring(err)) end
 	end
 	Safe("icones em combate", PinGuard.Setup)
+	Safe("outros addons", WatchOtherAddons)
 	Safe("barra", CreateCoordsBar)
 	if Mod.db.busca then Safe("busca", CreateSearch) end
 	Safe("janela", SetupWindow)
@@ -3511,6 +3573,7 @@ local function InitMap()
 	if Map:IsShown() then Safe("revelar", HookReveal) end -- senão é feito ao abrir o mapa
 	if Map.OnMapChanged then
 		hooksecurefunc(Map, "OnMapChanged", function()
+			if Mod.otherMap and Map:GetMapID() ~= Mod.otherMap then Mod.otherMap = nil end
 			if Mod.db.mapaContinuo and not InDungeon() and not Zoom.converting and not QuestDetailsOpen() and not InCombatLockdown() then
 				local id = Map:GetMapID()
 				local info = id and C_Map.GetMapInfo(id)
@@ -3519,7 +3582,7 @@ local function InitMap()
 					local _, cont = ZoneAndContinent(id)
 					if cont then
 						C_Timer.After(0, function()
-							if Map:GetMapID() ~= id or InDungeon() or Zoom.converting or QuestDetailsOpen() or InCombatLockdown() then return end
+							if Map:GetMapID() ~= id or Mod.otherMap == id or InDungeon() or Zoom.converting or QuestDetailsOpen() or InCombatLockdown() then return end
 							Zoom.converting = true
 							Zoom.anim = nil
 							pcall(Zoom.Switch, Map.ScrollContainer, cont, false)
@@ -3684,10 +3747,12 @@ local function InitMap()
 		-- volta para onde o mapa estava quando foi fechado
 		local v = Mod.lastView
 		if InDungeon() then Mod.restoreUntil, Mod.restoreView = nil, nil; return end
+		CheckTravel()
+		if Follow.arrival and Mod.db.seguirViagem then return end
 		local cave = Mod.PlayerCaveMap()
 		if cave then
 			C_Timer.After(0, function()
-				if Map:IsShown() and Map:GetMapID() ~= cave and not InDungeon() and not InCombatLockdown() then
+				if Map:IsShown() and Map:GetMapID() ~= cave and not Mod.otherMap and not InDungeon() and not InCombatLockdown() then
 					Zoom.converting = true
 					pcall(Map.SetMapID, Map, cave)
 					Zoom.converting = false
@@ -3710,10 +3775,13 @@ local function InitMap()
 			Mod.lastView, Mod.beforeDetails = OnContinent(Mod.beforeDetails), nil
 		elseif InDungeon() or (info and (info.mapType == 4 or info.mapType == 6)) then
 			-- mapa de masmorra: não vira a "vista guardada" de lá de fora
+		elseif Mod.otherMap then
+			-- zona aberta por outro addon: reabre onde você tinha parado
 		elseif id and c then
 			local x, y = GetScroll(c)
 			Mod.lastView = OnContinent({ mapID = id, scale = GetScale(c), x = x, y = y })
 		end
+		Mod.otherMap = nil
 	end)
 	Map:HookScript("OnHide", function() Follow.SetOn(false) end)
 	Map:HookScript("OnHide", function() Detail.Hide(); Terrain.HideAll() end)
@@ -3793,6 +3861,16 @@ function Mod:OnLoad()
 end
 
 function Mod:OnLogin()
+	CheckTravel()
+	local function Travel()
+		CheckTravel()
+		-- O mapa e a posição podem demorar a chegar após a tela de carga.
+		C_Timer.After(0.5, CheckTravel)
+		C_Timer.After(2, CheckTravel)
+	end
+	M:On("PLAYER_ENTERING_WORLD", Travel)
+	M:On("ZONE_CHANGED_NEW_AREA", Travel)
+	M:On("PLAYER_REGEN_ENABLED", function() CheckTravel(); Follow.Arrive() end)
 	-- a Blizzard pode trocar o script da rodinha depois do login: reforça
 	C_Timer.After(3, function() if Map and Map.ScrollContainer then Map.ScrollContainer:EnableMouseWheel(true) end end)
 	M:On("ZONE_CHANGED", RecordVisit)

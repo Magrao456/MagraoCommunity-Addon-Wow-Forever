@@ -24,7 +24,7 @@ local T = M.T
 
 local Mod = M:NewModule("navegacao", T("Navegação"), {
 	enabled = true,
-	seta = true, escalaSeta = 1, setaPessoal = true,
+	seta = true, escalaSeta = 1, setaPessoal = true, setaDungeonJournal = true,
 	linha = true, cliqueMapa = true, cliqueSimples = true, botaoGrupo = true, nomesGrupo = true, corpo = true, mortesGrupo = true, mortesChat = true,
 }, { manual = nil })
 Mod.description = T("Seta e linha no mapa até o destino. Ctrl + clique no mapa-múndi coloca a sua marcação pessoal (seta amarela); o botão \"Ir até...\" segue alguém do grupo.")
@@ -35,6 +35,7 @@ Mod.options = {
 	{ type = "check", key = "setaPessoal", label = "Seta amarela separada para a sua marcação pessoal", tip = "A sua marcação (Ctrl + clique no mapa) tem seta própria, amarela, e não mexe na seta da guia. Botão direito na seta ou no marcador apaga." },
 	{ type = "slider", key = "escalaSeta", label = "Tamanho da seta", min = 0.5, max = 2, step = 0.1, indent = 20, format = function(v) return math.floor(v * 100 + 0.5) .. "%" end },
 	{ type = "button", label = "Resetar posição da seta", func = function() Mod.db.posSeta = nil; Mod.db.posSetaPessoal = nil; if Mod.ApplyArrowPos then Mod.ApplyArrowPos() end end },
+	{ type = "check", key = "setaDungeonJournal", label = "Seta no \"Rastrear\" do Dungeon Journal", tip = "Ao clicar em Rastrear numa masmorra no Dungeon Journal, a seta aponta para pegar ou entregar as missões dela e depois para a entrada." },
 	{ type = "header", text = "Mapa-múndi" },
 	{ type = "check", key = "linha", label = "Linha pontilhada até o destino", tip = "Amarela: sua marcação. Verde: guia. Laranja: missão. Azul: membro do grupo." },
 	{ type = "check", key = "cliqueMapa", label = "Ctrl + clique em qualquer lugar do mapa: marcação pessoal", tip = "Funciona no mapa da zona, do continente e do mundo. Botão direito no marcador (ou na seta amarela) apaga. Também: /caminho 45 60 e /caminho limpar." },
@@ -173,6 +174,13 @@ local function Notify()
 	for i = 1, #listeners do pcall(listeners[i]) end
 end
 
+-- o nome pode vir secreto: comparar ou juntar com texto daria erro
+local function PlainName(unit)
+	local name = UnitName(unit)
+	if M.IsSecret(name) or type(name) ~= "string" then return nil end
+	return name
+end
+
 local function Normalize(source, wp)
 	local e = {
 		source = source, mapID = wp.mapID, x = wp.x, y = wp.y,
@@ -181,7 +189,7 @@ local function Normalize(source, wp)
 	}
 	if e.unit then
 		e.name = UnitName(e.unit)
-		if M.IsSecret(e.name) then e.name = nil end
+		if M.IsSecret(e.name) then e.name = nil end -- em combate o nome pode vir secreto
 		e.label = e.label or e.name
 	elseif not e.wx then
 		e.wx, e.wy, e.inst = MapToWorld(e.mapID, e.x, e.y)
@@ -347,7 +355,7 @@ local function UpdateArrow(self, wp)
 	if not self:IsShown() then self:Show() end
 	local col = COLORS[wp.source] or COLORS.guia
 	self.tex:SetVertexColor(col[1], col[2], col[3])
-	local label = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
+	local label = wp.unit and (PlainName(wp.unit) or wp.label or "") or (wp.label or "")
 	if wp.original and wp.original.pierDest and M.TransportPierStatus then
 		local status = M.TransportPierStatus(wp.mapID, wp.original.pierDest, true)
 		if status then label = label .. "\n" .. status end
@@ -360,8 +368,7 @@ local function UpdateArrow(self, wp)
 	if why == "far" then leg, land = Route(wp) end
 	if why == "far" and (leg or land) and self.told ~= wp then
 		self.told = wp
-		local name = wp.unit and (UnitName(wp.unit) or wp.label or "") or (wp.label or "")
-		if M.IsSecret(name) then name = "" end
+		local name = wp.unit and (PlainName(wp.unit) or wp.label or "") or (wp.label or "")
 		name = name:gsub("\n", " ")
 		if leg then
 			M.Print("%s fica em outro continente. %s.", name ~= "" and name or T("O destino"), RouteText(leg))
@@ -894,14 +901,8 @@ end
 Mod.GroupMembers = GroupMembers
 
 -- o nome pode vir secreto: comparar daria erro
-local function SafeName(unit)
-	local name = UnitName(unit)
-	if M.IsSecret(name) or type(name) ~= "string" then return nil end
-	return name
-end
-
 local function FollowUnit(unit)
-	local name = SafeName(unit) or unit
+	local name = PlainName(unit) or unit
 	M.NavSet("grupo", { unit = unit, label = name })
 	M.Print("seguindo %s.", name)
 end
@@ -943,8 +944,9 @@ local function ShowMenu()
 	for _, u in ipairs(GroupMembers()) do
 		local unit = u
 		local _, class = UnitClass(unit)
+		if M.IsSecret(class) then class = nil end
 		local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-		local name = UnitName(unit) or unit
+		local name = PlainName(unit) or unit
 		items[#items + 1] = { text = cc and ("|c" .. (cc.colorStr or "ffffffff") .. name .. "|r") or name, action = function() FollowUnit(unit) end }
 	end
 	if #items == 0 then items[1] = { text = T("|cff9a9a9aVocê não está em grupo|r") } end
@@ -984,9 +986,9 @@ end
 local function OnRoster()
 	local e = entries.grupo
 	if not e then return end
-	if e.unit and UnitExists(e.unit) and (not e.name or SafeName(e.unit) == e.name) then return end
+	if e.unit and UnitExists(e.unit) and (not e.name or PlainName(e.unit) == e.name) then return end
 	for _, u in ipairs(GroupMembers()) do
-		if e.name and SafeName(u) == e.name then e.unit = u; return end
+		if e.name and PlainName(u) == e.name then e.unit = u; return end
 	end
 	M.NavClear("grupo")
 	M.Print("%s não está mais no grupo.", e.name or "?")
@@ -1429,4 +1431,153 @@ function Mod:OnOptionChanged(key)
 	if key == "linha" then Refresh() end
 	if key == "setaPessoal" then current = Pick(); Refresh() end
 	if key == "escalaSeta" and personal then personal:SetScale(self.db.escalaSeta or 1) end
+end
+
+---------------------------------------------------------------------------
+-- "Rastrear" do Dungeon Journal: lá ele só abre a lista de missões na tela. Aqui a
+-- seta acompanha: pegar/entregar a missão mais perto e, sem nenhuma, a entrada.
+-- Lemos só o que o outro addon deixa visível; dentro da masmorra não há seta.
+---------------------------------------------------------------------------
+do
+	local known = {} -- masmorras que já estavam rastreadas na última olhada
+	local mine, key -- a nossa marcação e o alvo dela
+	local first = true
+
+	local function InInstance()
+		if not GetInstanceInfo then return false end
+		local _, kind = GetInstanceInfo()
+		return kind == "party" or kind == "raid"
+	end
+	local function Done(id)
+		return C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(id)
+	end
+	local function InLog(id)
+		local i = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id)
+		return i and i > 0
+	end
+	local function Valid(spot)
+		return type(spot) == "table" and spot.mapID and tonumber(spot.x) and tonumber(spot.y) and spot
+	end
+
+	-- onde ir agora por causa desta missão (nil = nada do lado de fora)
+	local function QuestSpot(dj, quest)
+		local id = quest.id
+		if Done(id) then return end
+		if InLog(id) then
+			if not (C_QuestLog.IsComplete and C_QuestLog.IsComplete(id)) then return end
+			return Valid(dj.TurnInSpotFor and dj.TurnInSpotFor(quest)), T("%s (entregar)")
+		end
+		-- cadeia: o primeiro passo que falta é o que se pega
+		for _, step in ipairs(dj.QUEST_PREREQ_CHAINS and dj.QUEST_PREREQ_CHAINS[id] or {}) do
+			if type(step) == "table" and step.id and not step.itemStep and not Done(step.id) then
+				local d = dj.QUEST_PREREQ_DETAILS and dj.QUEST_PREREQ_DETAILS[step.id] or {}
+				if InLog(step.id) then
+					if not (C_QuestLog.IsComplete and C_QuestLog.IsComplete(step.id)) then return end
+					return Valid(d.turninMap), T("%s (entregar)")
+				end
+				return Valid(d.map), T("%s (pegar)")
+			end
+		end
+		if quest.startItem then return end
+		return Valid(quest.startMap or (dj.QUEST_START_MAPS and dj.QUEST_START_MAPS[id])), T("%s (pegar)")
+	end
+
+	local function Candidates(dj, name)
+		local dungeon, list = dj.DB[name], {}
+		local faction = UnitFactionGroup("player")
+		local level = UnitLevel("player")
+		for _, quest in ipairs(dungeon.quests or {}) do
+			if type(quest) == "table" and type(quest.id) == "number" and not quest.repeatable and not quest.hideFromMainList
+				and (not quest.faction or quest.faction == "Both" or quest.faction == faction)
+				and (InLog(quest.id) or not quest.requires or not level or level >= quest.requires) then
+				local spot, fmt = QuestSpot(dj, quest)
+				if spot then
+					local title = dj.LocalizeQuestField and dj.LocalizeQuestField(quest.id, "name", quest.name) or quest.name
+					list[#list + 1] = { mapID = spot.mapID, x = spot.x, y = spot.y, label = fmt:format(title or "?") }
+				end
+			end
+		end
+		local e = #list == 0 and Valid(dungeon.entrance)
+		if e then list[1] = { mapID = e.mapID, x = e.x, y = e.y, label = (T("Entrada: %s")):format(dj.LocalizeDungeonName and dj.LocalizeDungeonName(name) or name) } end
+		return list
+	end
+
+	local function Key(c) return c.mapID .. ":" .. c.x .. ":" .. c.y .. ":" .. c.label end
+
+	-- fica no alvo atual enquanto ele valer (andando, a seta não fica trocando)
+	local function Choose(list)
+		local best, bestD
+		for _, c in ipairs(list) do
+			if Key(c) == key then return c end
+			local wx, wy, inst = MapToWorld(c.mapID, c.x, c.y)
+			local d = wx and M.NavDistance({ wx = wx, wy = wy, inst = inst }) or math.huge
+			if not bestD or d < bestD then best, bestD = c, d end
+		end
+		return best
+	end
+
+	local function Release()
+		if mine and entries.quest == mine then M.NavClear("quest") end
+		mine, key = nil, nil
+	end
+
+	function Mod.DungeonJournalTick()
+		local dj = _G.ForeverDungeonJournal_NS
+		local db = _G.ForeverDungeonJournalCharacterDB
+		if not (dj and dj.DB and db) then return end
+		if not Mod.active or not Mod.db.setaDungeonJournal then Release(); known, first = {}, true; return end
+		local now, newest = {}, nil
+		local tracked = type(db.trackedDungeons) == "table" and db.trackedDungeons or {}
+		for _, name in ipairs(tracked) do
+			if dj.DB[name] then
+				now[name] = true
+				if not known[name] then newest = name end
+			end
+		end
+		local clicked = newest and not first
+		known, first = now, false
+		if entries.corpo then return end -- morto: a seta está no corpo
+		if InInstance() then Release(); return end
+		-- você marcou outro destino por cima: a seta é sua até clicar em Rastrear de novo
+		if mine and entries.quest ~= mine then
+			local e = entries.quest
+			if e and e.mapID .. ":" .. e.x .. ":" .. e.y .. ":" .. tostring(e.label) == key then
+				mine, e.dungeon = e, mine.dungeon -- voltou depois de reviver
+			else
+				mine, Mod.djDungeon = nil, nil
+			end
+		end
+		local name = clicked and newest or (mine and now[mine.dungeon] and mine.dungeon) or nil
+		if not name then
+			Release()
+			-- ao entrar no jogo, ou ao parar de rastrear a anterior: só se a seta está livre
+			if entries.manual or entries.quest or entries.grupo or (not newest and not Mod.djDungeon) then return end
+			name = newest or tracked[#tracked]
+			if not (name and now[name]) then Mod.djDungeon = nil; return end
+		end
+		if clicked then key = nil end
+		local pick = Choose(Candidates(dj, name))
+		if not pick then
+			Release()
+			if clicked then M.Print("Dungeon Journal: não sei onde ficam as missões nem a entrada desta masmorra.") end
+			return
+		end
+		if not clicked and mine and Key(pick) == key then return end
+		key = Key(pick)
+		pick.keep, pick.dungeon = true, name
+		mine = M.NavSet("quest", pick)
+		if mine then
+			mine.dungeon = name
+			Mod.djDungeon = name
+			M.Print((T("Dungeon Journal: seta em %s")):format(pick.label))
+		end
+	end
+
+	local driver, acc = CreateFrame("Frame"), 0
+	driver:SetScript("OnUpdate", function(_, elapsed)
+		acc = acc + (elapsed or 0)
+		if acc < 1 then return end
+		acc = 0
+		Mod.DungeonJournalTick()
+	end)
 end

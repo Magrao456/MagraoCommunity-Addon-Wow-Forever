@@ -594,6 +594,8 @@ local function OpenDetails(qid)
 	if not qid then return end
 	local mapMod = M.byKey and M.byKey.mapa
 	if mapMod and mapMod.db and mapMod.db.janelaDetalhes and M.ShowQuestWindow and M.ShowQuestWindow(qid) then return end
+	-- a página do jogo é uma janela protegida: addon não abre em combate
+	if InCombatLockdown() then return end
 	local idx = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid)
 	if not idx or idx == 0 then return end
 	local qf = QuestMapFrame
